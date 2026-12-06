@@ -482,6 +482,7 @@ nav a{transition:background-color .25s,color .25s}
   <div id="dtL"></div>
  </section>
  <section id="s-filmy" hidden>
+  <div class="seg" id="flSeg" role="group" aria-label="Która lista"><button type="button" data-fv="todo" aria-pressed="true">🍿 Chcę obejrzeć</button><button type="button" data-fv="done" aria-pressed="false">✓ Obejrzane</button></div>
   <form class="add" id="flF" autocomplete="off">
    <div class="row">
     <input type="text" id="flT" class="grow" placeholder="Tytuł filmu lub serialu, np. Iron Man" maxlength="120" aria-label="Tytuł">
@@ -497,7 +498,7 @@ nav a{transition:background-color .25s,color .25s}
    </div>
    <textarea id="flNote" rows="2" maxlength="300" placeholder="Notatka (nie musisz wpisywać), np. polecił Marek" aria-label="Notatka"></textarea>
    <div class="row">
-    <button class="primary" type="submit" id="flBtn">Dodaj do obejrzenia</button>
+    <button class="primary" type="submit" id="flBtn">Dodaj do „Chcę obejrzeć”</button>
     <button type="button" id="flCancel" hidden>Anuluj</button>
    </div>
   </form>
@@ -1142,21 +1143,26 @@ $('#flT').addEventListener('input',()=>{clearTimeout(flTimer);if(flEdit)return;f
 $('#flT').addEventListener('keydown',e=>{if(e.key==='Enter'&&!flEdit&&!$('#flYear').value&&!$('#flDir').value){e.preventDefault();clearTimeout(flTimer);flSearch()}});
 $('#flFind').addEventListener('click',()=>{clearTimeout(flTimer);flSearch()});
 function flResetForm(){flEdit=null;flSeq++;flFound=[];['#flT','#flYear','#flDir','#flRun','#flPlat','#flNote'].forEach(q=>$(q).value='');$('#flType').value='film';
- $('#flF').dataset.seasons='';$('#flF').dataset.original='';$('#flHint').textContent='';$('#flBtn').textContent='Dodaj do obejrzenia';$('#flCancel').hidden=true}
+ $('#flF').dataset.seasons='';$('#flF').dataset.original='';$('#flHint').textContent='';$('#flBtn').textContent=flAddLabel();$('#flCancel').hidden=true}
+let flView='todo';try{if(localStorage.getItem('mojdzien-filmy-widok')==='done')flView='done'}catch(e){}
+function flAddLabel(){return flView==='done'?'Dodaj do „Obejrzane”':'Dodaj do „Chcę obejrzeć”'}
+$('#flSeg').addEventListener('click',e=>{const b=e.target.closest('[data-fv]');if(!b)return;flView=b.dataset.fv;try{localStorage.setItem('mojdzien-filmy-widok',flView)}catch(err){}if(!flEdit)$('#flBtn').textContent=flAddLabel();renderFilms()});
 $('#flF').addEventListener('submit',e=>{
  e.preventDefault();clearTimeout(flTimer);const title=$('#flT').value.trim();if(!title){$('#flT').focus();return}
  const n=v=>{v=parseInt(v,10);return v>0?v:null};
  const vals={title,type:$('#flType').value==='serial'?'serial':'film',year:n($('#flYear').value),director:$('#flDir').value.trim(),runtime:n($('#flRun').value),
   platforms:$('#flPlat').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8),note:$('#flNote').value.trim(),seasons:n($('#flF').dataset.seasons),original:$('#flF').dataset.original||''};
  let f=flEdit&&data.films.find(x=>x.id===flEdit);
- if(f)Object.assign(f,vals);else{f={id:'f'+newId(),...vals,watched:false,created:Date.now()};data.films.push(f)}
+ if(f)Object.assign(f,vals);else{f={id:'f'+newId(),...vals,watched:flView==='done',created:Date.now()};data.films.push(f);if(flView==='done')showToastPlain('Dodano do „Obejrzane”')}
  save('films',f);flResetForm();$('#flT').focus();renderAll();
 });
 $('#flCancel').addEventListener('click',flResetForm);
 $('#flq').addEventListener('input',()=>renderFilms());
 function renderFilms(){
  if(!$('#flL'))return;const F=data.films,q=$('#flq').value.trim().toLowerCase();
- if(!F.length){$('#flL').innerHTML='<div class="empty"><b>Do obejrzenia</b>Wpisz tytuł filmu lub serialu, a rok, reżyser, czas trwania i platforma uzupełnią się same.</div>';return}
+ const nT=F.filter(f=>!f.watched).length,nD=F.length-nT;
+ $('#flSeg').querySelectorAll('[data-fv]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.fv===flView));b.textContent=(b.dataset.fv==='todo'?'🍿 Chcę obejrzeć':'✓ Obejrzane')+' ('+(b.dataset.fv==='todo'?nT:nD)+')'});
+ if(!F.length){$('#flL').innerHTML='<div class="empty"><b>'+(flView==='done'?'Obejrzane':'Chcę obejrzeć')+'</b>Wpisz tytuł filmu lub serialu, a rok, reżyser, czas trwania i platforma uzupełnią się same.</div>';return}
  const vis=F.filter(f=>!q||[f.title,f.original,f.director,(f.platforms||[]).join(' '),f.note].join(' ').toLowerCase().includes(q));
  if(!vis.length){$('#flL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
  const card=f=>{const meta=[f.year,f.type==='serial'?'serial'+(f.seasons?' ('+f.seasons+' sez.)':''):'film',f.director?(f.type==='serial'?'twórca: ':'reż. ')+f.director:'',f.runtime?(f.type==='serial'?'odcinek ':'')+flTime(f.runtime):''].filter(Boolean).join(' · ');
@@ -1169,14 +1175,14 @@ function renderFilms(){
   <button class="x" data-del aria-label="Usuń">×</button></li>`};
  const byNew=(a,b)=>(b.created||0)-(a.created||0);
  const todo=vis.filter(f=>!f.watched).sort(byNew),done=vis.filter(f=>f.watched).sort(byNew);
- $('#flL').innerHTML=(todo.length?`<h2>Do obejrzenia <small>${todo.length}</small></h2><ul>${todo.map(card).join('')}</ul>`:'<p class="empty">Wszystko obejrzane. 🍿</p>')
-  +(done.length?`<details><summary>Obejrzane (${done.length})</summary><ul>${done.map(card).join('')}</ul></details>`:'');
+ const list=flView==='done'?done:todo;
+ $('#flL').innerHTML=list.length?`<ul>${list.map(card).join('')}</ul>`:'<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':flView==='done'?'Nic jeszcze nie jest obejrzane. Odhacz kółkiem film z listy „Chcę obejrzeć”.':'Lista „Chcę obejrzeć” jest pusta. Dopisz film lub serial powyżej. 🍿')+'</p>';
 }
 $('#flL').addEventListener('click',e=>{
  if(e.target.closest('a'))return;
  const li=e.target.closest('li');if(!li)return;const f=data.films.find(x=>x.id===li.dataset.id);if(!f)return;
  if(e.target.closest('[data-del]')){if(flEdit===f.id)flResetForm();delItem('films',f,f.title);return}
- if(e.target.closest('[data-tog]')){f.watched=!f.watched;save('films',f);renderAll();return}
+ if(e.target.closest('[data-tog]')){f.watched=!f.watched;save('films',f);renderAll();showToastPlain(f.watched?'Przeniesiono do „Obejrzane”':'Przeniesiono do „Chcę obejrzeć”');return}
  if(e.target.closest('[data-edit]')){flResetForm();flEdit=f.id;$('#flT').value=f.title;$('#flType').value=f.type;$('#flYear').value=f.year||'';$('#flDir').value=f.director||'';$('#flRun').value=f.runtime||'';
   $('#flPlat').value=(f.platforms||[]).join(', ');$('#flNote').value=f.note||'';$('#flF').dataset.seasons=f.seasons||'';$('#flF').dataset.original=f.original||'';
   $('#flBtn').textContent='Zapisz zmiany';$('#flCancel').hidden=false;$('#flF').scrollIntoView({behavior:'smooth',block:'center'});$('#flT').focus()}

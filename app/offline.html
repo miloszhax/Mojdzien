@@ -821,7 +821,7 @@ function enterWeb(name,pin,d,token){
  try{localStorage.setItem(SKEY,JSON.stringify(webUser))}catch(e){}
  $('#status').textContent=webBackend==='remote'?'Profil „'+name+'”: wpisy zapisują się na serwerze i są widoczne na każdym urządzeniu po zalogowaniu.':'Profil „'+name+'”: wpisy zapisują się tylko w tej przeglądarce.';
  if(CVX_URL&&webBackend==='remote')$('#status').textContent='Profil „'+name+'”: wpisy zapisują się w bazie i zmieniają się na żywo na każdym urządzeniu.';
- $('#webM').classList.remove('on');renderAll();cvxWatch();
+ $('#webM').classList.remove('on');renderAll();cvxWatch();szAvail();
 }
 function webLoginScreen(msg){
  $('#wErr').textContent=msg||'';$('#wPin').value='';
@@ -853,7 +853,7 @@ async function webSave(){
  if(r.status===401){webOutNow('Sesja wygasła, zaloguj się ponownie.');return}
  if(!r.ok){$('#status').textContent=webErr(r)+' Zmiana zostanie zapisana przy następnej próbie.';webDirty=true}
 }
-function webOutNow(msg){if(cvxUnsub){try{cvxUnsub()}catch(e){}cvxUnsub=null}webUser=null;try{localStorage.removeItem(SKEY)}catch(e){}mode='webwait';setData({});renderAll();webLoginScreen(msg)}
+function webOutNow(msg){if(cvxUnsub){try{cvxUnsub()}catch(e){}cvxUnsub=null}webUser=null;try{localStorage.removeItem(SKEY)}catch(e){}mode='webwait';setData({});renderAll();webLoginScreen(msg);szAvail()}
 addEventListener('focus',async()=>{
  if(mode!=='web'||!webUser||editing||webDirty||webSaving||webBackend!=='remote'||CVX_URL)return;
  const r=await webCall('login',webUser.name,webUser.pin);
@@ -1141,20 +1141,45 @@ function szShrink(file){return new Promise((ok,no)=>{const img=new Image(),u=URL
  img.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error('blob')),'image/jpeg',.82)};
  img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};img.src=u})}
+/* Szafa na własnej stronie: zdjęcia w Convexie, AI przez /api/mojdzien/szafa (Gemini) */
+let szWebOk;
+function szWeb(){return mode==='web'&&!!CVX_URL&&!!cvx&&!!(webUser&&webUser.token)}
+async function szWebAvail(){if(!WEB||!API||!CVX_URL)return false;if(szWebOk===undefined)szWebOk=fetch('/api/mojdzien/szafa',{cache:'no-store'}).then(r=>r.ok).catch(()=>false);return szWebOk}
+async function szApi(body){const r=await fetch('/api/mojdzien/szafa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok)throw{code:r.status===429?'rate_limited':'http'};return r.json()}
+function szB64(blob){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]||'');f.onerror=no;f.readAsDataURL(blob)})}
+async function szBackend(){
+ if(szWeb())return{
+  upload:async blob=>{const F=convex.anyApi.files;const u=await cvx.mutation(F.uploadUrl,{token:webUser.token});if(!u.ok)throw{code:'http'};
+   const r=await fetch(u.url,{method:'POST',headers:{'Content-Type':blob.type},body:blob});if(!r.ok)throw{code:'http'};const {storageId}=await r.json();
+   const g=await cvx.mutation(F.saved,{token:webUser.token,storageId});return{id:storageId,url:g.url||''}},
+  del:async id=>{try{await cvx.mutation(convex.anyApi.files.remove,{token:webUser.token,storageId:id})}catch(e){}},
+  describe:async blob=>(await szApi({action:'describe',image:await szB64(blob)})).items,
+  outfit:async(want,inv)=>szApi({action:'outfit',want,today:today(),inventory:inv})};
+ const assets=await szAssetsGet(),sample=await szSampleGet();if(!assets||!sample)return null;
+ return{
+  upload:async blob=>{const up=await assets.upload(blob);return{id:String(up.id),url:String(up.url||'')}},
+  del:async id=>{try{await assets.delete(id)}catch(e){}},
+  describe:async blob=>{const v=await sample.json(SZ_DESC,{images:[blob],modelTier:'default'});return v&&v.items},
+  outfit:async(want,inv)=>sample.json('Jesteś stylistą. Kamil chce się ubrać tak: "'+want.replace(/"/g,"'")+'". Dziś jest '+today()+' (Polska). '
+   +'Ubrania w jego szafie (id | kategoria | nazwa | kolor | styl | sezon):\n'+inv.map(x=>[x.id,x.cat,x.name,x.color,x.style,x.season].join(' | ')).join('\n')+'\n'
+   +'Dobierz do 3 różnych kompletnych strojów WYŁĄCZNIE z tych ubrań (góra + dół albo sukienka, do tego buty, okrycie i dodatki, jeśli pasują i są). Kolory mają do siebie pasować. '
+   +'Zwróć wyłącznie JSON: {"outfits":[{"title":"krótka nazwa stroju","items":["id",...],"why":"jedno lub dwa zdania po polsku, dlaczego to pasuje"}],"missing":"czego brakuje w szafie do tego stylu albo pusty tekst"}.',{modelTier:'default'})};
+}
+const SZ_DESC='To zdjęcie z szafy Kamila. Wypisz każde widoczne ubranie, buty lub dodatek osobno (najwyżej 25). Pomiń tło, wieszaki i meble. '
+ +'Zwróć wyłącznie JSON: {"items":[{"name":"krótka nazwa po polsku z kolorem, np. granatowa bluza z kapturem","cat":"jedna z: '+SZ_CATS.join(', ')+'","color":"główny kolor","style":"styl, np. sportowy, elegancki, casual, streetwear","season":"np. lato, zima, cały rok"}]}. Jeśli nie ma ubrań, zwróć {"items":[]}.';
 function szErr(e){return e&&e.code==='rate_limited'?'Za dużo próśb naraz, spróbuj za chwilę.':e&&e.code==='not_granted'?'Claude nie ma zgody na tę funkcję. Spróbuj ponownie i zezwól.':'Coś poszło nie tak. Spróbuj ponownie.'}
 $('#szFile').addEventListener('change',async e=>{
  const files=[...e.target.files].slice(0,20);e.target.value='';if(!files.length||szBusy)return;
- const assets=await szAssetsGet(),sample=await szSampleGet();if(!assets||!sample){$('#szSt').textContent='Dodawanie zdjęć działa tylko w Claude.';return}
+ const be=await szBackend();if(!be){$('#szSt').textContent='Dodawanie zdjęć nie jest tu dostępne.';return}
  szBusy=true;let added=0;
  for(let i=0;i<files.length;i++){
   $('#szSt').textContent='Rozpoznaję ubrania na zdjęciu '+(i+1)+' z '+files.length+'…';
   try{
-   const blob=await szShrink(files[i]);const up=await assets.upload(blob);
-   const v=await sample.json('To zdjęcie z szafy Kamila. Wypisz każde widoczne ubranie, buty lub dodatek osobno (najwyżej 25). Pomiń tło, wieszaki i meble. '
-    +'Zwróć wyłącznie JSON: {"items":[{"name":"krótka nazwa po polsku z kolorem, np. granatowa bluza z kapturem","cat":"jedna z: '+SZ_CATS.join(', ')+'","color":"główny kolor","style":"styl, np. sportowy, elegancki, casual, streetwear","season":"np. lato, zima, cały rok"}]}. Jeśli nie ma ubrań, zwróć {"items":[]}.',
-    {images:[blob],modelTier:'default'});
-   const list=(v&&Array.isArray(v.items)?v.items:[]).slice(0,25);
-   if(!list.length){await assets.delete(up.id).catch(()=>{});continue}
+   const blob=await szShrink(files[i]);const items=await be.describe(blob);
+   const list=(Array.isArray(items)?items:[]).slice(0,25);
+   if(!list.length)continue;
+   const up=await be.upload(blob);
    for(const x of list){const it={id:'w'+newId(),photo:String(up.id),url:String(up.url||''),name:String(x.name||'ubranie').slice(0,80),cat:SZ_CATS.includes(x.cat)?x.cat:'Dodatki',
     color:String(x.color||'').slice(0,40),style:String(x.style||'').slice(0,60),season:String(x.season||'').slice(0,40),created:Date.now()};data.wardrobe.push(it);save('wardrobe',it);added++}
    renderSzafa();
@@ -1167,14 +1192,10 @@ $('#szF').addEventListener('submit',async e=>{
  e.preventDefault();if(szBusy)return;const want=$('#szStyle').value.trim();
  if(!want){$('#szStyle').focus();$('#szSt').textContent='Napisz, w jakim stylu chcesz się ubrać.';return}
  if(data.wardrobe.length<2){$('#szSt').textContent='Najpierw dodaj zdjęcia ubrań.';return}
- const sample=await szSampleGet();if(!sample){$('#szSt').textContent='Dobieranie strojów działa tylko w Claude.';return}
+ const be=await szBackend();if(!be){$('#szSt').textContent='Dobieranie strojów nie jest tu dostępne.';return}
  szBusy=true;$('#szSt').textContent='Dobieram strój…';$('#szGo').disabled=true;
  try{
-  const inv=data.wardrobe.map(x=>[x.id,x.cat,x.name,x.color,x.style,x.season].join(' | ')).join('\n');
-  const v=await sample.json('Jesteś stylistą. Kamil chce się ubrać tak: "'+want.replace(/"/g,"'")+'". Dziś jest '+today()+' (Polska). '
-   +'Ubrania w jego szafie (id | kategoria | nazwa | kolor | styl | sezon):\n'+inv+'\n'
-   +'Dobierz do 3 różnych kompletnych strojów WYŁĄCZNIE z tych ubrań (góra + dół albo sukienka, do tego buty, okrycie i dodatki, jeśli pasują i są). Kolory mają do siebie pasować. '
-   +'Zwróć wyłącznie JSON: {"outfits":[{"title":"krótka nazwa stroju","items":["id",...],"why":"jedno lub dwa zdania po polsku, dlaczego to pasuje"}],"missing":"czego brakuje w szafie do tego stylu albo pusty tekst"}.',{modelTier:'default'});
+  const v=await be.outfit(want,data.wardrobe.map(x=>({id:x.id,cat:x.cat,name:x.name,color:x.color,style:x.style,season:x.season})));
   const ids=new Set(data.wardrobe.map(x=>x.id));
   szLast={want,outfits:(v&&Array.isArray(v.outfits)?v.outfits:[]).map(o=>({title:String(o.title||'Strój').slice(0,80),why:String(o.why||'').slice(0,300),items:(Array.isArray(o.items)?o.items:[]).map(String).filter(i=>ids.has(i))})).filter(o=>o.items.length).slice(0,3),missing:String((v&&v.missing)||'').slice(0,300)};
   $('#szSt').textContent=szLast.outfits.length?'':'Nie udało się dobrać stroju z tych ubrań. Dodaj więcej zdjęć albo opisz styl inaczej.';
@@ -1193,11 +1214,17 @@ $('#szL').addEventListener('click',async e=>{
  const card=e.target.closest('.szI');if(!card)return;const x=data.wardrobe.find(w=>w.id===card.dataset.id);if(!x)return;
  if(e.target.closest('[data-szdel]')){
   data.wardrobe=data.wardrobe.filter(w=>w!==x);remove('wardrobe',x.id);if(szLast)szLast.outfits.forEach(o=>o.items=o.items.filter(i=>i!==x.id));
-  if(x.photo&&!data.wardrobe.some(w=>w.photo===x.photo)){const a=await szAssetsGet();if(a)a.delete(x.photo).catch(()=>{})}
+  if(x.photo&&!data.wardrobe.some(w=>w.photo===x.photo)){const be=await szBackend();if(be)be.del(x.photo)}
   renderAll();showToastPlain('Usunięto: '+x.name);return}
  if(e.target.closest('[data-szn]'))openModal({title:'Popraw nazwę',text:'Kategoria: '+x.cat,name:true,nameLabel:'Nazwa ubrania',nameMax:80,nameVal:x.name,ok:'Zapisz'},n=>{n=String(n||'').trim().slice(0,80);if(!n)return'Wpisz nazwę.';x.name=n;save('wardrobe',x);renderAll();return null});
 });
-(async()=>{const a=await szAssetsGet(),s=await szSampleGet();const on=!!(a&&s);$('#szOff').hidden=on;$('#szOn').hidden=!on})();
+async function szAvail(){
+ let on=false,msg='';
+ if(WEB&&API){const ok=await szWebAvail();on=ok&&szWeb();msg=!ok?'Szafa na tej stronie jeszcze nie jest włączona.':!on?'Zaloguj się na swój profil (menu Profil), żeby korzystać z Szafy.':''}
+ else{const a=await szAssetsGet(),s=await szSampleGet();on=!!(a&&s);msg='Ta zakładka działa w aplikacji Mój dzień w Claude, bo do rozpoznawania ubrań na zdjęciach potrzebna jest AI.'}
+ $('#szOff').hidden=on;$('#szOn').hidden=!on;if(!on)$('#szOff').innerHTML='<b>Szafa</b>'+esc(msg);
+}
+szAvail();
 
 /* ---------- FILMY I SERIALE ---------- */
 var flEdit=null,flTimer=null,flSeq=0,flSample;

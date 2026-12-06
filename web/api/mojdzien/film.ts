@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- luźne odpowiedzi zewnętrznych API (TMDB, Wikidata), czytane defensywnie */
 /**
  * Wyszukiwarka filmów i seriali dla zakładki „Filmy” w „Mój dzień”
- * (kuplaptopa.pl/mojdzien). GET ?q=tytuł zwraca do 6 pozycji:
+ * (mojdzien-xi.vercel.app). GET ?q=tytuł zwraca do 6 pozycji:
  * tytuł, rodzaj, rok, reżyser (twórca serialu), czas trwania i platformy.
  *
  * Źródła:
@@ -25,7 +25,7 @@ export type Film = {
   platforms: string[];
 };
 
-const UA = "kuplaptopa-mojdzien/1.0 (https://kuplaptopa.pl/mojdzien)";
+const UA = "mojdzien/1.0 (https://mojdzien-xi.vercel.app)";
 const LIMIT = 8; // TMDB
 const WD_LIMIT = 30; // Wikidata: cała seria (np. James Bond ma ok. 25 filmów)
 

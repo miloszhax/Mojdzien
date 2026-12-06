@@ -33,4 +33,3 @@ Folder `web/` to ta sama aplikacja jako strona. Vercel buduje ją sam po każdej
 - `web/index.html`: aplikacja,
 - `web/api/mojdzien`: profile z nazwą i PIN-em (wymaga bazy Upstash Redis podpiętej w Vercel, zakładka Storage),
 - `web/api/mojdzien/film`: wyszukiwanie filmów (Wikidata, a z kluczem `TMDB_API_KEY` także platformy),
-- promocje w zakładce Kody są pobierane z kuplaptopa.pl.

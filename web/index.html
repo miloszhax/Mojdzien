@@ -258,6 +258,14 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .gfMore{border:1px dashed var(--line);background:none;color:var(--ink);border-radius:10px;padding:7px 10px;font:inherit;cursor:pointer}
 .gfP{font-weight:700;white-space:nowrap;align-self:center;margin-right:4px}
 #dbAmt{width:90px;flex:none!important}#dbF .lbl2{flex:none}#dbWho{min-width:0}
+.famBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px;font-size:14px;color:var(--soft)}
+.famBar b{color:var(--ink);letter-spacing:.12em;font-family:ui-monospace,monospace;font-size:16px}
+.famBar .sp{flex:1}
+.famJoin{background:var(--card);border-radius:16px;padding:14px;margin:6px 0 12px}
+.famJoin p{margin:0 0 10px;color:var(--soft);font-size:14px}
+.famJoin .row+.row{margin-top:10px}
+.famJoin input{text-transform:uppercase;letter-spacing:.12em}
+.t small.by{display:block;color:var(--soft);font-size:12px;font-weight:400}
 .seg{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
 .seg button{flex:1;min-width:140px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:9px 10px;font:inherit;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--pen);border-color:var(--pen);color:#fff;font-weight:700}
@@ -415,6 +423,8 @@ nav a{transition:background-color .25s,color .25s}
  </section>
 
  <section id="s-zakupy" hidden>
+  <div class="seg" id="shopMode" role="group" aria-label="Która lista" hidden><button type="button" data-sm="me" aria-pressed="true">Moja lista</button><button type="button" data-sm="fam" aria-pressed="false">👪 Rodzinna</button></div>
+  <div class="famBar" id="famBar" hidden></div>
   <form class="add" id="shopF" autocomplete="off"><div class="row">
    <input type="text" id="shopT" class="grow" placeholder="Co kupić? np. mleko 2 l" maxlength="120" aria-label="Produkt">
    <button class="primary" type="submit">Dodaj</button>
@@ -944,20 +954,70 @@ $('#nextD').addEventListener('click',()=>{planDay=shift(planDay,1);renderPlan()}
 $('#todayD').addEventListener('click',()=>{planDay=today();renderPlan()});
 
 /* ---------- ZAKUPY ---------- */
+/* wspólna lista rodziny: tylko na własnej stronie (z bazą), kod listy zapamiętany na urządzeniu */
+const FAM=WEB&&!!API,FKEY='mojdzien-wspolna',FMKEY='mojdzien-wspolna-tryb';
+let shopMode='me',famCode=null,famItems=[],famErr='',famTimer=0,famBusy=0;
+try{famCode=localStorage.getItem(FKEY)||null;if(FAM&&localStorage.getItem(FMKEY)==='fam')shopMode='fam'}catch(e){}
+function famWho(){return(typeof webUser!=='undefined'&&webUser&&webUser.name)||''}
+async function famReq(method,body,q){
+ try{const r=await fetch('/api/mojdzien/wspolne'+(q||''),method==='GET'?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));return{ok:r.ok,status:r.status,...j}}catch(e){return{ok:false,status:0}}
+}
+async function famLoad(){
+ if(!famCode||famBusy)return;const code=famCode;
+ const r=await famReq('GET',null,'?code='+encodeURIComponent(code));
+ if(code!==famCode||famBusy)return;
+ if(r.ok){famItems=Array.isArray(r.items)?r.items:[];famErr=''}
+ else if(r.status===404){famErr='Nie ma listy o tym kodzie.';famItems=[]}
+ else famErr='Brak połączenia, pokazuję ostatnio wczytaną listę.';
+ if(shopMode==='fam')renderShop();
+}
+function famPoll(){clearInterval(famTimer);if(shopMode==='fam'&&famCode&&FAM)famTimer=setInterval(()=>{if(!document.hidden&&!$('#s-zakupy').hidden)famLoad()},4000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&shopMode==='fam')famLoad()});
+async function famOp(body,fail){famBusy++;const r=await famReq('POST',{code:famCode,...body});famBusy--;if(!r.ok)showToastPlain(fail||'Nie udało się zapisać. Sprawdź internet.');famLoad()}
+function famSet(code){famCode=code;famItems=[];famErr='';try{code?localStorage.setItem(FKEY,code):localStorage.removeItem(FKEY)}catch(e){}renderShop();famLoad();famPoll()}
+function setShopMode(m){shopMode=m;try{localStorage.setItem(FMKEY,m)}catch(e){}renderShop();if(m==='fam')famLoad();famPoll()}
+if(FAM&&shopMode==='fam'&&famCode){famLoad();famPoll()}
+$('#shopMode').addEventListener('click',e=>{const b=e.target.closest('[data-sm]');if(b)setShopMode(b.dataset.sm)});
+$('#famBar').addEventListener('click',async e=>{
+ if(e.target.closest('[data-fshare]')){
+  const txt='Dołącz do naszej wspólnej listy zakupów w aplikacji Mój dzień: '+location.origin+'/#zakupy . Wejdź w Zakupy, „Rodzinna”, i wpisz kod: '+famCode;
+  if(navigator.share){try{await navigator.share({text:txt});return}catch(err){if(err&&err.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(txt);showToastPlain('Skopiowano zaproszenie z kodem '+famCode)}catch(err){showToastPlain('Kod listy: '+famCode)}
+ }
+ if(e.target.closest('[data-fleave]'))openModal({title:'Odłączyć ten telefon od wspólnej listy?',text:'Lista zostanie u innych. Wrócisz do niej, wpisując kod '+famCode+'.',ok:'Odłącz'},()=>{famSet(null);return null});
+});
 $('#shopF').addEventListener('submit',e=>{
  e.preventDefault();const v=$('#shopT').value.trim();if(!v)return;
+ if(shopMode==='fam'&&FAM){if(!famCode)return;const it={id:'s'+newId(),t:v.slice(0,120),got:false,created:Date.now(),by:famWho()};famItems.push(it);popId=it.id;$('#shopT').value='';$('#shopT').focus();renderShop();famOp({action:'put',item:it});return}
  const it={id:'s'+newId(),t:v,got:false,created:Date.now()};data.shop.push(it);save('shop',it);
  $('#shopT').value='';$('#shopT').focus();renderAll();
 });
 function renderShop(){
- const S=data.shop;
- if(!S.length){$('#shopL').innerHTML='<div class="empty"><b>Lodówka pełna?</b>Dopisz, czego brakuje, a w sklepie odhaczaj kupione.</div>';return}
+ const fam=FAM&&shopMode==='fam';
+ $('#shopMode').hidden=!FAM;$('#shopMode').querySelectorAll('[data-sm]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sm===(fam?'fam':'me'))));
+ $('#famBar').hidden=!(fam&&famCode);$('#shopF').hidden=fam&&!famCode;
+ if(fam&&famCode)$('#famBar').innerHTML=`<span>Kod listy: <b>${esc(famCode)}</b></span><span class="sp"></span><button type="button" class="chip" data-fshare>Zaproś rodzinę</button><button type="button" class="chip" data-fleave>Odłącz</button>`;
+ if(fam&&!famCode){$('#shopL').innerHTML=`<div class="famJoin"><p>Wspólną listę widać na telefonach wszystkich, którzy znają jej kod. Gdy ktoś coś dopisze albo odhaczy w sklepie, u reszty pojawi się to po kilku sekundach.</p>
+  <div class="row"><button type="button" class="primary" data-fnew>Utwórz wspólną listę</button></div>
+  <div class="row"><input type="text" class="grow" id="famIn" placeholder="Kod od rodziny, np. K7M2QX" maxlength="8" autocomplete="off" aria-label="Kod listy"><button type="button" data-fjoin>Dołącz</button></div></div>`;return}
+ const S=fam?famItems:data.shop;
+ if(!S.length){$('#shopL').innerHTML=(fam&&famErr?`<p class="empty">${esc(famErr)}</p>`:'')+'<div class="empty"><b>Lodówka pełna?</b>Dopisz, czego brakuje, a w sklepie odhaczaj kupione.'+(fam?' Wszyscy z kodem widzą tę listę.':'')+'</div>';return}
  const need=S.filter(s=>!s.got).sort((a,b)=>a.created-b.created),got=S.filter(s=>s.got);
- const li=s=>`<li class="${s.got?'done':''}${fx(s.id)}" data-id="${esc(s.id)}"><button class="ck" data-tog aria-label="Kupione"><span>${s.got?'✓':''}</span></button><div class="body"><div class="t">${esc(s.t)}</div></div><button class="x" data-del aria-label="Usuń">×</button></li>`;
- $('#shopL').innerHTML=`<h2>Do kupienia <small>${need.length}</small></h2>`+(need.length?`<ul>${need.map(li).join('')}</ul>`:'<p class="empty">Wszystko kupione!</p>')
+ const li=s=>`<li class="${s.got?'done':''}${fx(s.id)}" data-id="${esc(s.id)}"><button class="ck" data-tog aria-label="Kupione"><span>${s.got?'✓':''}</span></button><div class="body"><div class="t">${esc(s.t)}${fam&&s.by?`<small class="by">od: ${esc(s.by)}</small>`:''}</div></div><button class="x" data-del aria-label="Usuń">×</button></li>`;
+ $('#shopL').innerHTML=(fam&&famErr?`<p class="lbl">${esc(famErr)}</p>`:'')+`<h2>Do kupienia <small>${need.length}</small></h2>`+(need.length?`<ul>${need.map(li).join('')}</ul>`:'<p class="empty">Wszystko kupione!</p>')
   +(got.length?`<h2>W koszyku <small>${got.length}</small></h2><ul>${got.map(li).join('')}</ul><div class="tools"><button type="button" data-clear>Wyczyść kupione</button></div>`:'');
 }
-$('#shopL').addEventListener('click',e=>{
+$('#shopL').addEventListener('click',async e=>{
+ if(FAM&&shopMode==='fam'){
+  if(e.target.closest('[data-fnew]')){const r=await famReq('POST',{action:'create'});if(r.ok&&r.code){famSet(r.code);showToastPlain('Utworzono listę. Kod: '+r.code+'. Naciśnij „Zaproś rodzinę”.')}else showToastPlain('Nie udało się utworzyć listy. Sprawdź internet.');return}
+  if(e.target.closest('[data-fjoin]')){const c=($('#famIn').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6){showToastPlain('Kod ma 6 znaków');return}
+   const r=await famReq('GET',null,'?code='+c);if(r.ok){famSet(c);showToastPlain('Dołączono do wspólnej listy')}else showToastPlain(r.status===404?'Nie ma listy o tym kodzie':'Nie udało się połączyć. Sprawdź internet.');return}
+  if(e.target.closest('[data-clear]')){const ids=famItems.filter(s=>s.got).map(s=>s.id);famItems=famItems.filter(s=>!s.got);renderShop();if(ids.length)famOp({action:'del',ids});return}
+  const li=e.target.closest('li');if(!li)return;const s=famItems.find(x=>x.id===li.dataset.id);if(!s)return;
+  if(e.target.closest('[data-del]')){famItems=famItems.filter(x=>x!==s);renderShop();famOp({action:'del',ids:[s.id]});showToastPlain('Usunięto: '+s.t)}
+  else if(e.target.closest('[data-tog]')||e.target.closest('.body')){popId=s.id;s.got=!s.got;renderShop();famOp({action:'put',item:s})}
+  return}
  if(e.target.closest('[data-clear]')){data.shop.filter(s=>s.got).forEach(s=>remove('shop',s.id));data.shop=data.shop.filter(s=>!s.got);lsWrite();renderAll();return}
  const li=e.target.closest('li');if(!li)return;const s=data.shop.find(x=>x.id===li.dataset.id);if(!s)return;
  if(e.target.closest('[data-del]'))delItem('shop',s,s.t);

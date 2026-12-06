@@ -1,0 +1,5 @@
+{
+  "name": "moj-dzien-web",
+  "private": true,
+  "engines": { "node": ">=20" }
+}

@@ -24,3 +24,13 @@ npm run dist:win   # instalator Windows (najlepiej na Windowsie)
 ```
 
 Kopia offline to `app/offline.html` (ten sam plik co aplikacja w Claude).
+
+## Strona internetowa (Vercel)
+
+Folder `web/` to ta sama aplikacja jako strona. Vercel buduje ją sam po każdej zmianie w `main`
+(projekt z katalogiem głównym `web`).
+
+- `web/index.html`: aplikacja,
+- `web/api/mojdzien`: profile z nazwą i PIN-em (wymaga bazy Upstash Redis podpiętej w Vercel, zakładka Storage),
+- `web/api/mojdzien/film`: wyszukiwanie filmów (Wikidata, a z kluczem `TMDB_API_KEY` także platformy),
+- promocje w zakładce Kody są pobierane z kuplaptopa.pl.

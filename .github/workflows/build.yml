@@ -3,6 +3,7 @@ name: Zbuduj aplikację
 on:
   push:
     branches: [main]
+    paths-ignore: ["web/**"]
     tags: ["v*"]
   workflow_dispatch:
 

@@ -236,6 +236,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .plus{align-self:flex-start;border:1px dashed var(--line);background:none;color:var(--soft);min-height:36px;font-size:14px;opacity:.0}
 .hr:hover .plus,.plus:focus-visible{opacity:1}
 @media(hover:none){.plus{opacity:.6}}
+.dtG{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.dtG span{font-size:13px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--pen) 12%,var(--paper));color:var(--ink)}.dtG b{color:var(--pen)}.dtG .dtGs{background:none;color:var(--soft)}
 /* nawyki */
 .hab{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .hab .top2{display:flex;gap:10px;align-items:center}
@@ -1191,6 +1192,14 @@ $('#dtF').addEventListener('submit',e=>{
 });
 $('#dtCancel').addEventListener('click',dtResetForm);
 $('#dtq').addEventListener('input',()=>renderDates());
+/* prezenty pasujące do daty: ta sama nazwa (dla kogo, okazja albo opis prezentu) */
+const dtNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,' ').trim();
+function dtGifts(d){const n=dtNorm(d.name);if(!n)return[];const w=' '+n+' ';
+ return data.gifts.filter(g=>{if(g.given)return false;const who=dtNorm(g.who),oc=dtNorm(g.occasion);
+  return[who,oc,dtNorm(g.desc),dtNorm(g.who+' '+g.occasion),dtNorm(g.occasion+' '+g.who)].includes(n)||(who.length>=3&&w.includes(' '+who+' '))||dtStem(who,n)})}
+/* odmiana: „mama” pasuje do „Urodziny mamy”, „Kasia” do „Imieniny Kasi” */
+function dtStem(who,n){const ws=who.split(' ').filter(Boolean),ns=n.split(' ');if(!ws.length||ws.some(x=>x.length<3))return false;
+ return ws.every(x=>{const st=x.slice(0,Math.max(3,x.length-1));return ns.some(y=>y.startsWith(st)&&Math.abs(y.length-x.length)<=2)})}
 function renderDates(){
  if(!$('#dtL'))return;const D=data.dates,td=today(),q=$('#dtq').value.trim().toLowerCase();
  if(!D.length){$('#dtL').innerHTML='<div class="empty"><b>Ważne daty</b>Urodziny, rocznice, wizyty, terminy. Wpisz nazwę i datę, a tu zobaczysz, ile dni zostało.</div>';return}
@@ -1204,7 +1213,7 @@ function renderDates(){
   let info=nice(n);if(d.yearly){const yrs=+n.slice(0,4)-+d.date.slice(0,4);info+=' · co roku'+(yrs>0?' · '+yrs+' '+dtLat(yrs):'')}
   return`<li class="dtC${left<0?' done':''}${fx(d.id)}" data-id="${esc(d.id)}">
   <div class="dtLeft">${esc(big)}${sm?`<small>${sm}</small>`:''}</div>
-  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(d.name)}</div><div class="when ${left>=0&&left<=7?'late':''}">${esc(info)}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}</div>
+  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(d.name)}</div><div class="when ${left>=0&&left<=7?'late':''}">${esc(info)}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}${(gs=>gs.length?`<div class="dtG">${gs.map(g=>`<span>🎁 ${esc(g.desc)}${+g.price?` · <b>${zl(+g.price)}</b>`:''}</span>`).join('')}${gs.length>1&&gs.some(g=>+g.price)?`<span class="dtGs">razem ${zl(gs.reduce((a,g)=>a+(+g.price||0),0))}</span>`:''}</div>`:'')(dtGifts(d))}</div>
   <button class="x" data-del aria-label="Usuń datę">×</button></li>`};
  $('#dtL').innerHTML=(up.length?`<h2>Nadchodzące <small>${up.length}</small></h2><ul>${up.map(card).join('')}</ul>`:'<p class="empty">Brak nadchodzących dat.</p>')
   +(past.length?`<details><summary>Minione (${past.length})</summary><ul>${past.map(card).join('')}</ul></details>`:'');

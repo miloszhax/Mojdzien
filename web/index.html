@@ -355,6 +355,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .szSt{font-size:14px;color:var(--soft);margin:8px 0}
 .szBg{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px;min-height:32px;cursor:pointer}.szBg input{width:20px;height:20px}
 #fdU{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;min-height:44px;background:var(--bg);color:var(--ink)}#fdS a,.fdI a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}.fdL{display:grid;gap:10px;max-height:58vh;overflow:auto;margin:8px 0}.fdI{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--bg)}.fdI img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#fff}.fdI b{display:block;font-size:14px;line-height:1.3}.fdI small{color:var(--soft)}.fdI .row{gap:6px;margin-top:6px;flex-wrap:wrap}.fdI button,.fdI a{min-height:36px;font-size:13px;padding:0 10px}
+.zm{position:fixed;inset:0;z-index:90;background:rgba(10,10,12,.94);display:flex;flex-direction:column}.zm[hidden]{display:none}.zmS{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;min-height:0}.zmS>div{flex:0 0 100%;scroll-snap-align:center;overflow:auto;display:grid;place-items:center;touch-action:pinch-zoom pan-x pan-y}.zmS img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .2s;cursor:zoom-in}.zmS img.big{transform:scale(2.2);cursor:zoom-out}.zmB{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));color:#fff;font-size:14px}#zmX{width:48px;height:48px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:26px;cursor:pointer}.szI img{cursor:zoom-in}
 .szMF{display:grid;gap:8px;margin-top:8px}.szMF input,.szMF select,.szMF textarea,.vtL input,.vtL textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}.szMF .row>*{min-width:0;flex:1}.szPv{display:flex;gap:6px;flex-wrap:wrap}.szPv img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}.szPh{position:relative;display:inline-block}.szPh .x{position:absolute;top:3px;right:3px;width:24px;height:24px;min-height:0;min-width:0;display:grid;place-items:center;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;padding:0}#vtF .row,#fdF .row{flex-wrap:wrap;gap:8px}#vtF .row>*,#fdF .row>*{flex:1 1 130px;min-height:44px;justify-content:center;text-align:center}.vtL{display:grid;gap:4px;font-weight:600;font-size:14px;margin:6px 0}.szTag{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:var(--line);font-size:11px;color:var(--ink)}.szTag.sale{background:#0aa58b;color:#fff}.szTag.sold{background:#888;color:#fff}.szI .szAct{display:flex;gap:4px;padding:0 6px 6px}.szI .szAct button{flex:1;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;cursor:pointer}
 .szGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:8px 0 18px}
 .szI{position:relative;background:var(--card);border-radius:12px;overflow:hidden;font-size:13px}
@@ -852,6 +853,7 @@ nav a{transition:background-color .25s,color .25s}
  <div class="row" id="fdP" hidden><input type="url" id="fdU" class="grow" placeholder="Wklej link do produktu ze sklepu" aria-label="Link do produktu"><button type="button" id="fdGo">Wstaw zdjęcie</button></div>
  <div class="row"><button type="button" id="fdNo" hidden>Wróć do mojego zdjęcia</button><button type="button" class="primary" id="fdX">Zamknij</button></div>
 </form></div>
+<div class="zm" id="zmM" hidden><div class="zmS" id="zmS"></div><div class="zmB"><span id="zmN"></span><button type="button" id="zmX" aria-label="Zamknij">×</button></div></div>
 <div class="alarm" id="alarm" role="alert"><div>Przypomnienie</div><p id="alarmT"></p><button type="button" id="alarmB">OK, dzięki</button></div>
 
 <script>
@@ -1634,7 +1636,7 @@ function szCard(x){const tags=[x.size?'<span class="szTag">'+esc(x.size)+'</span
 function renderSzafa(){
  if(!$('#szL'))return;
  const W=data.wardrobe,by=id=>W.find(x=>x.id===id);
- $('#szOut').innerHTML=szLast&&szLast.outfits.length?`<h2>Propozycje: ${esc(szLast.want)}</h2>`+szLast.outfits.map(o=>`<div class="card"><h3>${esc(o.title)}</h3><div class="szGrid">${o.items.map(by).filter(Boolean).map(x=>`<div class="szI">${szUrl(x)?`<img src="${esc(szUrl(x))}" alt="" loading="lazy">`:''}<div class="n">${esc(x.name)}</div></div>`).join('')}</div>${o.why?`<p>${esc(o.why)}</p>`:''}</div>`).join('')+(szLast.missing?`<p class="lbl">Brakuje: ${esc(szLast.missing)}</p>`:''):'';
+ $('#szOut').innerHTML=szLast&&szLast.outfits.length?`<h2>Propozycje: ${esc(szLast.want)}</h2>`+szLast.outfits.map(o=>`<div class="card"><h3>${esc(o.title)}</h3><div class="szGrid">${o.items.map(by).filter(Boolean).map(x=>`<div class="szI" data-id="${esc(x.id)}">${szImg(x)?`<img src="${esc(szImg(x))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<div class="n">${esc(x.name)}</div></div>`).join('')}</div>${o.why?`<p>${esc(o.why)}</p>`:''}</div>`).join('')+(szLast.missing?`<p class="lbl">Brakuje: ${esc(szLast.missing)}</p>`:''):'';
  if(!W.length){$('#szL').innerHTML='<div class="empty"><b>Pusta szafa</b>Zrób zdjęcia swoich ubrań (po kilka naraz albo całą półkę) i dodaj je przyciskiem „Dodaj zdjęcia ubrań”. Claude sam rozpozna, co na nich jest.</div>';return}
  $('#szL').innerHTML=SZ_CATS.map(c=>{const L=W.filter(x=>x.cat===c).sort((a,b)=>(b.created||0)-(a.created||0));return L.length?`<h2>${esc(c)} <small>${L.length}</small></h2><div class="szGrid">${L.map(szCard).join('')}</div>`:''}).join('');
 }
@@ -1646,6 +1648,7 @@ $('#szL').addEventListener('click',async e=>{
   renderAll();showToastPlain('Usunięto: '+x.name);return}
  if(e.target.closest('[data-szvt]')){vtOpen(x);return}
  if(e.target.closest('[data-szfind]')){fdOpen(x);return}
+ if(e.target.closest('img')){zmOpen(x);return}
  if(e.target.closest('[data-szn],[data-szed]'))edOpen('Edytuj rzecz',[{k:'name',label:'Nazwa',val:x.name,max:80},{k:'cat',label:'Kategoria',type:'select',val:x.cat,opts:SZ_CATS.map(c=>[c,c])},{k:'size',label:'Rozmiar',val:x.size||'',max:20},{k:'price',label:'Cena (zł)',type:'number',val:x.price||''},{k:'brand',label:'Marka',val:x.brand||'',max:40},{k:'cond',label:'Stan',type:'select',val:x.cond||'',opts:[['','nie podano'],...SZ_COND.map(c=>[c,c])]},{k:'desc',label:'Opis',type:'textarea',val:x.desc||'',max:600}],v=>{if(!v.name)return'Wpisz nazwę.';
   Object.assign(x,{name:v.name.slice(0,80),cat:SZ_CATS.includes(v.cat)?v.cat:x.cat,size:v.size.slice(0,20),price:trN(v.price),brand:v.brand.slice(0,40),cond:SZ_COND.includes(v.cond)?v.cond:'',desc:v.desc.slice(0,600)});save('wardrobe',x);renderAll();return null});
 });
@@ -1693,6 +1696,13 @@ $('#fdL').addEventListener('click',e=>{const b=e.target.closest('[data-fdok]');i
  x.shop={title:String(o.title||'').slice(0,140),url:o.url,image:o.image,site:String(o.site||'').slice(0,60)};save('wardrobe',x);$('#fdM').classList.remove('on');renderAll();showToastPlain('Wstawiono zdjęcie ze sklepu '+x.shop.site)});
 $('#fdNo').addEventListener('click',()=>{if(!fdCur)return;delete fdCur.shop;delete fdCur._res;save('wardrobe',fdCur);$('#fdM').classList.remove('on');renderAll()});
 $('#fdX').addEventListener('click',()=>{if(fdCur)delete fdCur._res;fdCur=null;$('#fdM').classList.remove('on')});
+/* Szafa: podgląd zdjęć na pełnym ekranie */
+$('#szOut').addEventListener('click',e=>{const c=e.target.closest('.szI');if(!c||!e.target.closest('img'))return;const x=data.wardrobe.find(w=>w.id===c.dataset.id);if(x)zmOpen(x)});
+function zmOpen(x){const ph=[...new Set([x.shop&&/^https:\/\//.test(x.shop.image||'')?x.shop.image:'',szUrl(x),...(x.more||[]).map(m=>/^https:\/\/|^\/_blob\//.test(String(m.url||''))?m.url:(m.id?'/_blob/'+encodeURIComponent(m.id):''))].filter(Boolean))];if(!ph.length)return;
+ $('#zmS').innerHTML=ph.map(u=>`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`).join('');$('#zmN').textContent=x.name+(ph.length>1?' · '+ph.length+' zdjęcia (przesuń)':'');$('#zmM').hidden=false;$('#zmX').focus()}
+function zmClose(){$('#zmM').hidden=true;$('#zmS').innerHTML=''}
+$('#zmS').addEventListener('click',e=>{const im=e.target.closest('img');if(im){im.classList.toggle('big');if(im.classList.contains('big'))im.style.transformOrigin=(e.offsetX/im.clientWidth*100)+'% '+(e.offsetY/im.clientHeight*100)+'%';return}zmClose()});
+$('#zmX').addEventListener('click',zmClose);addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#zmM').hidden)zmClose()});
 /* Szafa: ręczne dodawanie rzeczy (zdjęcia + rozmiar + cena) i wystawianie na Vinted */
 var szMFiles=[],vtCur=null;
 $('#szMC').innerHTML=SZ_CATS.map(c=>`<option>${esc(c)}</option>`).join('');$('#szMC').value='Góra';

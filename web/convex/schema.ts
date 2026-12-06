@@ -32,6 +32,7 @@ export default defineSchema({
     lon: v.number(),
     acc: v.number(),
     at: v.number(),
+    src: v.optional(v.string()),
   }).index("by_key", ["key"]),
   // from udostępnia swoje położenie profilowi to.
   shares: defineTable({

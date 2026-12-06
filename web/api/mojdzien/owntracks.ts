@@ -28,7 +28,7 @@ export async function POST(request: Request): Promise<Response> {
     });
     const j: any = await r.json().catch(() => null);
     const st = j?.value?.status;
-    console.log("owntracks", r.status, st);
+    console.log("owntracks", r.status, st, j?.value?.name || "-", "dokl." + Math.round(acc) + "m");
     if (st === 401) return out({ error: "Zły klucz" }, 401);
   } catch (e) {
     console.log("owntracks blad", String(e));

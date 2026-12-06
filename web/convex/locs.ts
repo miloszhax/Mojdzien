@@ -28,10 +28,10 @@ export const view = query({
     for (const s of toMe) {
       const l = await myLoc(ctx, s.from);
       const p = await profile(ctx, s.from);
-      others.push({ name: p?.name || s.from, lat: l?.lat ?? null, lon: l?.lon ?? null, acc: l?.acc ?? null, at: l?.at ?? null });
+      others.push({ name: p?.name || s.from, lat: l?.lat ?? null, lon: l?.lon ?? null, acc: l?.acc ?? null, at: l?.at ?? null, src: l?.src ?? "web" });
     }
     const me = await myLoc(ctx, key);
-    return { sharingWith: names, others, me: me ? { lat: me.lat, lon: me.lon, acc: me.acc, at: me.at } : null };
+    return { sharingWith: names, others, me: me ? { lat: me.lat, lon: me.lon, acc: me.acc, at: me.at, src: me.src ?? "web" } : null };
   },
 });
 
@@ -67,16 +67,16 @@ export const unshare = mutation({
   },
 });
 
-async function saveLoc(ctx: any, key: string, lat: number, lon: number, acc: number) {
+async function saveLoc(ctx: any, key: string, lat: number, lon: number, acc: number, src = "web") {
   if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return { ok: false, status: 400 };
   const mine = await ctx.db.query("shares").withIndex("by_from", (q: any) => q.eq("from", key)).first();
   if (!mine) return { ok: false, status: 409 }; // nikomu nie udostępnia: nie zapisuj położenia
   const p = await profile(ctx, key);
-  const row = { key, name: p?.name || key, lat, lon, acc: Math.min(Math.max(0, acc || 0), 100000), at: Date.now() };
+  const row = { key, name: p?.name || key, lat, lon, acc: Math.min(Math.max(0, acc || 0), 100000), at: Date.now(), src };
   const l = await myLoc(ctx, key);
   if (l) await ctx.db.patch(l._id, row);
   else await ctx.db.insert("locs", row);
-  return { ok: true, status: 200 };
+  return { ok: true, status: 200, name: row.name };
 }
 
 export const set = mutation({
@@ -131,7 +131,7 @@ export const track = mutation({
     if (!/^[0-9a-f]{48}$/.test(secret)) return { ok: false, status: 401 };
     const t = await ctx.db.query("trackers").withIndex("by_secret", (q) => q.eq("secret", secret)).unique();
     if (!t) return { ok: false, status: 401 };
-    return await saveLoc(ctx, t.key, lat, lon, acc);
+    return await saveLoc(ctx, t.key, lat, lon, acc, "ot");
   },
 });
 

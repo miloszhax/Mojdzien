@@ -23,10 +23,13 @@ export const MEAL_PROMPT =
   'Zwróć wyłącznie JSON: {"meal":{"name":"krótka nazwa po polsku","grams":waga porcji w gramach,"kcal":liczba,"protein":białko g,"fat":tłuszcz g,"carbs":węglowodany g,"fiber":błonnik g,"sugar":cukry g,"note":"krótka uwaga po polsku albo pusty tekst"}}. ' +
   'Jeśli to nie jest jedzenie ani napój, zwróć {"meal":null}.';
 
-export function adviceText(eaten: string, goals: string, meals: string[], time: string): string {
+const DIETS: Record<string, string> = { zb: "zbilansowana", wb: "wysokobiałkowa", nw: "niskowęglowodanowa", keto: "keto", wege: "wegetariańska", vegan: "wegańska", sr: "śródziemnomorska" };
+
+export function adviceText(eaten: string, goals: string, meals: string[], time: string, diet = ""): string {
+  const d = Object.prototype.hasOwnProperty.call(DIETS, diet) ? `Dieta: ${DIETS[diet]}, propozycje muszą do niej pasować. ` : "";
   return (
     `Jesteś dietetykiem. Jest godzina ${time || "nieznana"}. Dziś zjedzono: ${meals.join("; ") || "nic"}. ` +
-    `Suma dnia (g, kcal): ${eaten}. Cele dzienne: ${goals}. ` +
+    `Suma dnia (g, kcal): ${eaten}. Cele dzienne: ${goals}. ${d}` +
     "Napisz krótko po polsku (2 do 4 zdań), czego jeszcze dziś brakuje do dobrego bilansu, a czego jest za dużo. Bez form zależnych od płci. " +
     'Podaj 2 do 4 konkretnych propozycji na resztę dnia (np. „jogurt naturalny z orzechami”). Zwróć wyłącznie JSON: {"advice":"tekst","ideas":["propozycja"]}.'
   );
@@ -65,7 +68,7 @@ export async function POST(request: Request): Promise<Response> {
       const K = ["kcal", "protein", "fat", "carbs", "fiber", "sugar"];
       const pick = (o: unknown) => K.map((k) => `${k}: ${num((o as Record<string, unknown> | null)?.[k])}`).join(", ");
       const meals = (Array.isArray(body.meals) ? body.meals : []).slice(0, 30).map((m) => s((m as Record<string, unknown>)?.name, 80)).filter(Boolean);
-      const v = (await askGemini([{ text: adviceText(pick(body.eaten), pick(body.goals), meals, s(body.time, 5)) }])) as { advice?: unknown; ideas?: unknown[] };
+      const v = (await askGemini([{ text: adviceText(pick(body.eaten), pick(body.goals), meals, s(body.time, 5), typeof body.diet === "string" ? body.diet : "") }])) as { advice?: unknown; ideas?: unknown[] };
       return json({ advice: s(v?.advice, 800), ideas: (Array.isArray(v?.ideas) ? v.ideas : []).slice(0, 5).map((x) => s(x, 160)) });
     }
     return json({ error: "zle-zadanie" }, 400);

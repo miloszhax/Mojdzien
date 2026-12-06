@@ -543,6 +543,19 @@ nav a{transition:background-color .25s,color .25s}
   <div class="row" style="margin:0 0 12px"><button type="button" class="primary" id="jdAsk">🧠 Czego mi dziś brakuje?</button></div>
   <div id="jdAdv"></div>
   <div id="jdL"></div>
+  <details class="jdGoals" id="jdMe"><summary>Moje dane (policz zapotrzebowanie)</summary>
+   <div class="flGrid">
+    <label>Płeć <select data-me="sex"><option value="">wybierz</option><option value="k">kobieta</option><option value="m">mężczyzna</option></select></label>
+    <label>Wiek (lata) <input type="number" data-me="age" min="10" max="110" inputmode="numeric"></label>
+    <label>Wzrost (cm) <input type="number" data-me="height" min="100" max="250" inputmode="numeric"></label>
+    <label>Waga (kg) <input type="number" data-me="weight" min="25" max="350" step="0.1" inputmode="decimal"></label>
+    <label>Aktywność <select data-me="act"><option value="1.2">prawie bez ruchu</option><option value="1.375">lekka (1-3 treningi)</option><option value="1.55" selected>średnia (3-5 treningów)</option><option value="1.725">duża (6-7 treningów)</option><option value="1.9">bardzo duża (praca fizyczna)</option></select></label>
+    <label>Cel <select data-me="aim"><option value="-500">schudnąć szybciej</option><option value="-250">schudnąć powoli</option><option value="0" selected>utrzymać wagę</option><option value="250">przytyć powoli</option><option value="400">budować mięśnie</option></select></label>
+    <label>Dieta <select data-me="diet"><option value="zb">zbilansowana</option><option value="wb">wysokobiałkowa</option><option value="nw">niskowęglowodanowa</option><option value="keto">keto</option><option value="wege">wegetariańska</option><option value="vegan">wegańska</option><option value="sr">śródziemnomorska</option></select></label>
+   </div>
+   <div class="row" style="margin-top:8px"><button type="button" class="primary" id="jdCalc">Policz moje cele</button></div>
+   <p class="lbl" id="jdMeOut">Po kliknięciu cele dzienne poniżej ustawią się same. Możesz je potem zmienić ręcznie.</p>
+  </details>
   <details class="jdGoals" id="jdGoals"><summary>Moje cele dzienne</summary>
    <div class="flGrid">
     <label>Kalorie (kcal) <input type="number" data-goal="kcal" min="0" max="10000" inputmode="numeric"></label>
@@ -552,7 +565,7 @@ nav a{transition:background-color .25s,color .25s}
     <label>Błonnik (g) <input type="number" data-goal="fiber" min="0" max="200" inputmode="numeric"></label>
     <label>Cukry, najwyżej (g) <input type="number" data-goal="sugar" min="0" max="1000" inputmode="numeric"></label>
    </div>
-   <p class="lbl">Domyślne cele są dla przeciętnej dorosłej osoby. Wartości posiłków są szacunkowe.</p>
+   <p class="lbl">Domyślne cele są dla przeciętnej dorosłej osoby; dokładniejsze policzysz w „Moje dane”. Wartości posiłków są szacunkowe.</p>
   </details>
   </div>
  </section>
@@ -1283,7 +1296,7 @@ async function jdAI(kind,arg){
  const sample=await szSampleGet();if(!sample)throw{code:'not_granted'};
  if(kind==='meal')return sample.json((arg.text?'Opis posiłku: "'+arg.text.replace(/"/g,"'")+'". ':'')+JD_MEAL,arg.blob?{images:[arg.blob],modelTier:'default'}:{modelTier:'default'});
  const K=JD_K.map(([k])=>k),pick=o=>K.map(k=>k+': '+jdNum(o[k])).join(', ');
- return sample.json('Jesteś dietetykiem. Jest godzina '+arg.time+'. Dziś zjedzono: '+(arg.meals.map(m=>m.name).join('; ')||'nic')+'. Suma dnia (g, kcal): '+pick(arg.eaten)+'. Cele dzienne: '+pick(arg.goals)+'. '
+ return sample.json('Jesteś dietetykiem. Jest godzina '+arg.time+'. Dziś zjedzono: '+(arg.meals.map(m=>m.name).join('; ')||'nic')+'. Suma dnia (g, kcal): '+pick(arg.eaten)+'. Cele dzienne: '+pick(arg.goals)+'. '+(JD_DIET[arg.diet]?'Dieta: '+JD_DIET[arg.diet][0]+', propozycje muszą do niej pasować. ':'')
   +'Napisz krótko po polsku (2 do 4 zdań), czego jeszcze dziś brakuje do dobrego bilansu, a czego jest za dużo. Bez form zależnych od płci. '
   +'Podaj 2 do 4 konkretnych propozycji na resztę dnia (np. „jogurt naturalny z orzechami”). Zwróć wyłącznie JSON: {"advice":"tekst","ideas":["propozycja"]}.',{modelTier:'default'});
 }
@@ -1308,7 +1321,7 @@ $('#jdAsk').addEventListener('click',async()=>{
  if(!meals.length){$('#jdSt').textContent='Najpierw dodaj, co dziś zjedzono.';return}
  jdBusy=true;$('#jdAsk').disabled=true;$('#jdAdv').innerHTML='<p class="szSt">Sprawdzam bilans…</p>';
  const eaten={};JD_K.forEach(([k])=>eaten[k]=meals.reduce((a,m)=>a+jdNum(m[k]),0));
- try{const v=await jdAI('advice',{eaten,goals:jdGoals(),meals:meals.map(m=>({name:m.name})),time:jdDay===today()?new Date().toTimeString().slice(0,5):'koniec dnia'});
+ try{const v=await jdAI('advice',{eaten,goals:jdGoals(),diet:jdMe().diet||'',meals:meals.map(m=>({name:m.name})),time:jdDay===today()?new Date().toTimeString().slice(0,5):'koniec dnia'});
   jdAdvice={advice:String((v&&v.advice)||'').slice(0,800),ideas:(v&&Array.isArray(v.ideas)?v.ideas:[]).map(x=>String(x).slice(0,160)).slice(0,5)}}
  catch(e){jdAdvice={advice:szErr(e),ideas:[]}}
  jdBusy=false;$('#jdAsk').disabled=false;renderJedzenie();
@@ -1316,11 +1329,32 @@ $('#jdAsk').addEventListener('click',async()=>{
 $('#jdGoals').addEventListener('change',e=>{const i=e.target.closest('[data-goal]');if(!i)return;
  let g=data.meals.find(m=>m.id==='goals');if(!g){g={id:'goals',created:Date.now()};data.meals.push(g)}
  g[i.dataset.goal]=jdNum(i.value)||0;save('meals',g);renderJedzenie()});
+/* zapotrzebowanie: wzór Mifflina-St Jeora, makro wg diety */
+const JD_DIET={zb:['zbilansowana',1.6,.30],wb:['wysokobiałkowa',2.0,.28],nw:['niskowęglowodanowa',1.8,.45],keto:['keto',1.6,.72],wege:['wegetariańska',1.5,.30],vegan:['wegańska',1.5,.30],sr:['śródziemnomorska',1.5,.35]};
+function jdMe(){const g=data.meals.find(m=>m.id==='goals');return(g&&g.me)||{}}
+function jdNeed(me){
+ const w=+me.weight,h=+me.height,a=+me.age;if(!(me.sex&&w>=25&&w<=350&&h>=100&&h<=250&&a>=10&&a<=110))return null;
+ const D=JD_DIET[me.diet]||JD_DIET.zb,bmr=10*w+6.25*h-5*a+(me.sex==='m'?5:-161),tdee=bmr*(+me.act||1.55);
+ const kcal=Math.max(me.sex==='m'?1500:1200,Math.round((tdee+(+me.aim||0))/10)*10);
+ let protein=Math.round(Math.min(w*D[1]*(+me.aim<0?1.1:1),kcal*.35/4)),fat=Math.round(kcal*D[2]/9),carbs=Math.round((kcal-protein*4-fat*9)/4);
+ if(me.diet==='keto'){carbs=25;fat=Math.round((kcal-protein*4-carbs*4)/9)}
+ const fiber=me.diet==='keto'?20:Math.max(25,Math.round(kcal/1000*14)),sugar=me.diet==='keto'||me.diet==='nw'?Math.round(Math.min(25,carbs*.3)):Math.round(kcal*.1/4);
+ return{kcal,protein,fat,carbs:Math.max(0,carbs),fiber,sugar,bmr:Math.round(bmr),tdee:Math.round(tdee),bmi:w/((h/100)**2)}
+}
+function jdMeText(n,me){if(!n)return'Uzupełnij płeć, wiek, wzrost i wagę.';
+ const b=n.bmi,bl=b<18.5?'niedowaga':b<25?'waga prawidłowa':b<30?'nadwaga':'otyłość';
+ return'Podstawowa przemiana materii: '+n.bmr+' kcal. Z aktywnością: '+n.tdee+' kcal. Cel dzienny: '+n.kcal+' kcal (dieta '+(JD_DIET[me.diet]||JD_DIET.zb)[0]+'). BMI '+b.toFixed(1).replace('.',',')+' ('+bl+'). To szacunek, nie porada lekarska.'}
+$('#jdMe').addEventListener('change',e=>{const i=e.target.closest('[data-me]');if(!i)return;
+ let g=data.meals.find(m=>m.id==='goals');if(!g){g={id:'goals',created:Date.now()};data.meals.push(g)}
+ g.me={...(g.me||{}),[i.dataset.me]:i.value};save('meals',g)});
+$('#jdCalc').addEventListener('click',()=>{const me=jdMe(),n=jdNeed(me);$('#jdMeOut').textContent=jdMeText(n,me);if(!n)return;
+ const g=data.meals.find(m=>m.id==='goals');JD_K.forEach(([k])=>g[k]=n[k]);g.calcAt=Date.now();save('meals',g);jdAdvice=null;renderJedzenie();$('#jdMeOut').textContent=jdMeText(n,me)+' Cele dzienne zaktualizowane.'});
 $('#jdL').addEventListener('click',e=>{const b=e.target.closest('[data-jdel]');if(!b)return;const m=data.meals.find(x=>x.id===b.dataset.jdel);if(m){jdAdvice=null;delItem('meals',m,m.name)}});
 function renderJedzenie(){
  if(!$('#jdL'))return;const td=today(),g=jdGoals();
  $('#jdDate').textContent=jdDay===td?'Dziś, '+nice(jdDay):jdDay===shift(td,-1)?'Wczoraj, '+nice(jdDay):nice(jdDay);$('#jdNext').disabled=jdDay>=td;
  document.querySelectorAll('#jdGoals [data-goal]').forEach(i=>{if(document.activeElement!==i)i.value=g[i.dataset.goal]});
+ {const me=jdMe();document.querySelectorAll('#jdMe [data-me]').forEach(i=>{if(document.activeElement!==i&&me[i.dataset.me]!=null)i.value=me[i.dataset.me]})}
  const M=data.meals.filter(m=>m.date===jdDay&&m.id!=='goals').sort((a,b)=>(a.created||0)-(b.created||0));
  const sum={};JD_K.forEach(([k])=>sum[k]=M.reduce((a,m)=>a+jdNum(m[k]),0));
  $('#jdSum').innerHTML=JD_K.map(([k,l,u])=>{const p=g[k]?Math.min(100,sum[k]/g[k]*100):0,over=k==='sugar'?sum[k]>g[k]:sum[k]>g[k]*1.1;

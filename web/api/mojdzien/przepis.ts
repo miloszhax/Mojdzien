@@ -73,7 +73,8 @@ export async function POST(request: Request): Promise<Response> {
       const v = (await askGemini([{ text: searchPrompt(q) }])) as { recipes?: unknown[] };
       return json({ recipes: (Array.isArray(v?.recipes) ? v.recipes : []).slice(0, 5).map(cleanRecipe).filter(Boolean) });
     } catch (e) {
-      const st = (e as { status?: number }).status === 429 ? 429 : 502;
+      const es = (e as { status?: number }).status;
+      const st = es === 429 ? 429 : es === 503 ? 503 : 502;
       return json({ error: st === 429 ? "limit" : "blad-ai" }, st);
     }
   }
@@ -89,7 +90,8 @@ export async function POST(request: Request): Promise<Response> {
     const v = (await askGemini(parts)) as { recipe?: unknown };
     return json({ recipe: cleanRecipe(v?.recipe) });
   } catch (e) {
-    const st = (e as { status?: number }).status === 429 ? 429 : 502;
+    const es = (e as { status?: number }).status;
+      const st = es === 429 ? 429 : es === 503 ? 503 : 502;
     return json({ error: st === 429 ? "limit" : "blad-ai" }, st);
   }
 }

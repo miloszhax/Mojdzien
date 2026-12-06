@@ -28,30 +28,50 @@ async function model(k: string): Promise<string> {
   return (modelCache = any);
 }
 
-/** Pyta Gemini i zwraca odpowiedź jako JSON. parts: [{text}] i/lub [{inline_data:{mime_type,data}}]. */
+/** Pyta Gemini i zwraca odpowiedź jako JSON. parts: [{text}] i/lub [{inline_data:{mime_type,data}}].
+ *  Gdy model jest przeciążony (503/500), ponawia raz, a potem próbuje lżejszego modelu. */
 export async function askGemini(parts: unknown[]): Promise<unknown> {
   const k = geminiKey();
-  const m = await model(k);
-  const t0 = Date.now();
-  const call = (fast: boolean) =>
-    fetch(`${API}/models/${m}:generateContent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": k },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        // szybko: bez długiego „myślenia” (Gemini 3: thinkingLevel; starsze modele odrzucają to pole, wtedy ponów bez niego)
-        generationConfig: { responseMimeType: "application/json", temperature: 0.4, ...(fast && !noFast ? { thinkingConfig: { thinkingLevel: "minimal" } } : {}) },
-      }),
-    });
-  let r = await call(true);
-  if (r.status === 400 && !noFast) {
-    noFast = true;
-    r = await call(false);
+  const main = await model(k);
+  const tries = [main, main, ...(main === "gemini-flash-lite-latest" ? [] : ["gemini-flash-lite-latest"])];
+  let last = 0;
+  for (let i = 0; i < tries.length; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 700));
+    const m = tries[i];
+    const t0 = Date.now();
+    const call = (fast: boolean) =>
+      fetch(`${API}/models/${m}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": k },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts }],
+          // szybko: bez długiego „myślenia” (Gemini 3: thinkingLevel; starsze modele odrzucają to pole, wtedy ponów bez niego)
+          generationConfig: { responseMimeType: "application/json", temperature: 0.4, ...(fast && !noFast ? { thinkingConfig: { thinkingLevel: "minimal" } } : {}) },
+        }),
+        signal: AbortSignal.timeout(25000),
+      });
+    let r: Response;
+    try {
+      r = await call(true);
+      if (r.status === 400 && !noFast) {
+        noFast = true;
+        r = await call(false);
+      }
+    } catch {
+      console.log(`gemini ${m} timeout ${Date.now() - t0} ms`);
+      last = 504;
+      continue;
+    }
+    console.log(`gemini ${m} ${r.status} ${Date.now() - t0} ms`);
+    if (r.status === 429) throw Object.assign(new Error("limit"), { status: 429 });
+    if (r.status === 503 || r.status === 500 || r.status === 404) {
+      last = r.status;
+      continue;
+    }
+    if (!r.ok) throw new Error(`gemini ${r.status}`);
+    const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+    return JSON.parse(text.replace(/^```(json)?|```$/g, "").trim());
   }
-  console.log(`gemini ${m} ${r.status} ${Date.now() - t0} ms`);
-  if (r.status === 429) throw Object.assign(new Error("limit"), { status: 429 });
-  if (!r.ok) throw new Error(`gemini ${r.status}`);
-  const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
-  return JSON.parse(text.replace(/^```(json)?|```$/g, "").trim());
+  throw Object.assign(new Error(`gemini ${last}`), { status: last === 503 ? 503 : 502 });
 }

@@ -73,7 +73,8 @@ export async function POST(request: Request): Promise<Response> {
     }
     return json({ error: "zle-zadanie" }, 400);
   } catch (e) {
-    const st = (e as { status?: number }).status === 429 ? 429 : 502;
+    const es = (e as { status?: number }).status;
+    const st = es === 429 ? 429 : es === 503 ? 503 : 502;
     return json({ error: st === 429 ? "limit" : "blad-ai" }, st);
   }
 }

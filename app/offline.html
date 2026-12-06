@@ -1386,7 +1386,7 @@ async function jdAI(kind,arg){
  if(jdWeb()){
   const body=kind==='meal'?{action:'analyze',text:arg.text||'',image:arg.blob?await szB64(arg.blob):undefined}:{action:'advice',...arg};
   const r=await fetch('/api/mojdzien/jedzenie',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!r.ok)throw{code:r.status===429?'rate_limited':'http'};return r.json();
+  if(!r.ok)throw{code:r.status===429?'rate_limited':r.status===503?'busy':'http'};return r.json();
  }
  const sample=await szSampleGet();if(!sample)throw{code:'not_granted'};
  if(kind==='meal')return sample.json((arg.text?'Opis posiłku: "'+arg.text.replace(/"/g,"'")+'". ':'')+JD_MEAL,arg.blob?{images:[arg.blob],modelTier:'default'}:{modelTier:'default'});
@@ -1476,7 +1476,7 @@ let szWebOk;
 function szWeb(){return mode==='web'&&!!CVX_URL&&!!cvx&&!!(webUser&&webUser.token)}
 async function szWebAvail(){if(!WEB||!API||!CVX_URL)return false;if(szWebOk===undefined)szWebOk=fetch('/api/mojdzien/szafa',{cache:'no-store'}).then(r=>r.ok).catch(()=>false);return szWebOk}
 async function szApi(body){const r=await fetch('/api/mojdzien/szafa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- if(!r.ok)throw{code:r.status===429?'rate_limited':'http'};return r.json()}
+ if(!r.ok)throw{code:r.status===429?'rate_limited':r.status===503?'busy':'http'};return r.json()}
 function szB64(blob){return new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(String(f.result).split(',')[1]||'');f.onerror=no;f.readAsDataURL(blob)})}
 async function szBackend(){
  if(szWeb())return{
@@ -1498,7 +1498,7 @@ async function szBackend(){
 }
 const SZ_DESC='To zdjęcie z szafy Kamila. Wypisz każde widoczne ubranie, buty lub dodatek osobno (najwyżej 25). Pomiń tło, wieszaki i meble. '
  +'Zwróć wyłącznie JSON: {"items":[{"name":"krótka nazwa po polsku z kolorem, np. granatowa bluza z kapturem","cat":"jedna z: '+SZ_CATS.join(', ')+'","color":"główny kolor","style":"styl, np. sportowy, elegancki, casual, streetwear","season":"np. lato, zima, cały rok"}]}. Jeśli nie ma ubrań, zwróć {"items":[]}.';
-function szErr(e){return e&&e.code==='rate_limited'?'Za dużo próśb naraz, spróbuj za chwilę.':e&&e.code==='not_granted'?'Claude nie ma zgody na tę funkcję. Spróbuj ponownie i zezwól.':'Coś poszło nie tak. Spróbuj ponownie.'}
+function szErr(e){return e&&e.code==='busy'?'AI Google jest teraz przeciążone. Spróbuj ponownie za minutę.':e&&e.code==='rate_limited'?'Za dużo próśb naraz, spróbuj za chwilę.':e&&e.code==='not_granted'?'Claude nie ma zgody na tę funkcję. Spróbuj ponownie i zezwól.':'Coś poszło nie tak. Spróbuj ponownie.'}
 $('#szFile').addEventListener('change',async e=>{
  const files=[...e.target.files].slice(0,20);e.target.value='';if(!files.length||szBusy)return;
  const be=await szBackend();if(!be){$('#szSt').textContent='Dodawanie zdjęć nie jest tu dostępne.';return}
@@ -1571,7 +1571,7 @@ const PR_PROMPT=(name,text,img)=>'Jesteś kucharzem. '+(name?'Danie: "'+name.rep
  +'"ingredients":[{"item":"składnik, np. mąka pszenna","amount":"ilość, np. 200 g"}],"steps":["krok 1","krok 2"],"tip":"krótka rada albo pusty tekst"}}. Jeśli to nie jest jedzenie ani napój, zwróć {"recipe":null}.';
 async function prAI(name,text,blob){
  if(prWeb()){const r=await fetch('/api/mojdzien/przepis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'recipe',name,text,image:blob?await szB64(blob):undefined})});
-  if(!r.ok)throw{code:r.status===429?'rate_limited':'http'};return(await r.json()).recipe}
+  if(!r.ok)throw{code:r.status===429?'rate_limited':r.status===503?'busy':'http'};return(await r.json()).recipe}
  const sample=await szSampleGet();if(!sample)throw{code:'not_granted'};
  const v=await sample.json(PR_PROMPT(name,text,!!blob),blob?{images:[blob],modelTier:'default'}:{modelTier:'default'});return v&&v.recipe;
 }
@@ -1588,16 +1588,16 @@ const PR_SEARCH=q=>'Kamil szuka przepisu: "'+q.replace(/"/g,"'")+'". Podaj 4 ró
  +'Zwróć wyłącznie JSON po polsku: {"recipes":[{"name":"nazwa dania","desc":"jedno krótkie zdanie, czym się wyróżnia","emoji":"jedno emoji","time":minuty (liczba),"servings":liczba porcji,"ingredients":[{"item":"składnik","amount":"ilość"}],"steps":["krok"],"tip":"krótka rada albo pusty tekst"}]}. Jeśli hasło nie dotyczy jedzenia ani napojów, zwróć {"recipes":[]}.';
 async function prSearchAI(q){
  if(prWeb()){const r=await fetch('/api/mojdzien/przepis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'search',name:q})});
-  if(!r.ok)throw{code:r.status===429?'rate_limited':'http'};return(await r.json()).recipes}
+  if(!r.ok)throw{code:r.status===429?'rate_limited':r.status===503?'busy':'http'};return(await r.json()).recipes}
  const sample=await szSampleGet();if(!sample)throw{code:'not_granted'};const v=await sample.json(PR_SEARCH(q),{modelTier:'quick',cache:true});return v&&v.recipes}
 $('#prF').addEventListener('submit',async e=>{
  e.preventDefault();if(prBusy)return;const q=$('#prN').value.trim();
  if(!q){$('#prN').focus();$('#prSt').textContent='Wpisz, czego szukasz, np. pizza.';return}
- prBusy=true;$('#prGo').disabled=true;prFound=null;$('#prRes').innerHTML='';$('#prSt').textContent='Szukam przepisów na „'+q+'”…';
- try{const list=(await prTimeout(prSearchAI(q),60000)||[]).map(prClean).filter(Boolean).slice(0,5);
+ prBusy=true;$('#prGo').disabled=true;prFound=null;$('#prRes').innerHTML='';$('#prSt').textContent='Szukam przepisów na „'+q+'”…';const slow=setTimeout(()=>{if(prBusy)$('#prSt').textContent='Wciąż szukam… AI jest teraz zajęte, to może potrwać do minuty.'},12000);
+ try{const list=(await prTimeout(prSearchAI(q),90000)||[]).map(prClean).filter(Boolean).slice(0,5);
   prFound={q,list:list.map((r,i)=>({...r,k:i}))};$('#prSt').textContent=list.length?'Wybierz przepis i kliknij „Zapisz”, żeby mieć go na przyszłość.':'Nic nie znalazłem. Wpisz nazwę dania inaczej.'}
  catch(err){$('#prSt').textContent=prErr(err)}
- prBusy=false;$('#prGo').disabled=false;renderPrRes();
+ clearTimeout(slow);prBusy=false;$('#prGo').disabled=false;renderPrRes();
 });
 function renderPrRes(){
  const box=$('#prRes');if(!prFound||!prFound.list.length){box.innerHTML='';return}

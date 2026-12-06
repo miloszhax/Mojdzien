@@ -252,6 +252,9 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .prIng label{display:flex;gap:10px;align-items:center;flex:1;cursor:pointer}.prIng input{width:20px;height:20px;accent-color:var(--pen)}
 .prSteps{list-style:none;padding:0;counter-reset:k}.prSteps li{margin:0 0 10px;line-height:1.5;counter-increment:k}.prSteps li::before{content:counter(k) ". ";font-weight:700;color:var(--pen)}
 .prTip{background:var(--card);border-radius:12px;padding:10px 14px;margin:10px 0}
+.prOpt{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:12px;margin:0 0 10px}
+.prOpt .h{display:flex;gap:12px;align-items:center}.prOpt .e{font-size:38px;line-height:1}.prOpt .t{flex:1}.prOpt .t b{display:block;font-size:17px}.prOpt .t small{color:var(--soft)}
+.prOpt .d{color:var(--soft);font-size:14px;margin:6px 0 0}.prOpt .prBtns{margin:10px 0 0}.prOpt .more{margin-top:10px;font-size:14.5px}.prOpt .more h3{font-size:15px;margin:10px 0 4px}
 .prBtns{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .wx{font:500 15px/1.2 Lexend,system-ui,sans-serif;margin-left:12px;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bandInk) 35%,transparent);background:color-mix(in srgb,var(--bandInk) 10%,transparent);color:inherit;vertical-align:.25em;cursor:pointer;white-space:nowrap}
 .wx small{opacity:.8;font-size:12.5px}
@@ -604,13 +607,15 @@ nav a{transition:background-color .25s,color .25s}
   <div id="prOff" class="empty" hidden></div>
   <div id="prOn">
   <form class="add" id="prF" autocomplete="off">
-   <input type="text" id="prN" maxlength="120" placeholder="Nazwa dania, np. naleśniki z serem" aria-label="Nazwa dania">
-   <details class="prOwn"><summary>Mam własny przepis (wklej, nie musisz)</summary>
-    <textarea id="prT" rows="5" maxlength="6000" placeholder="Wklej albo wpisz przepis babci: składniki i jak zrobić. AI tylko go uporządkuje." aria-label="Własny przepis"></textarea></details>
-   <div class="row"><button class="primary" type="submit" id="prGo">🍳 Dodaj przepis</button>
-    <label class="szUp chip link">📷 <span id="prPh">Zdjęcie dania</span><input type="file" id="prFile" accept="image/*" hidden></label></div>
+   <div class="row"><input type="search" id="prN" class="grow" maxlength="120" placeholder="Czego szukasz? np. pizza, naleśniki" aria-label="Nazwa dania" enterkeyhint="search">
+    <button class="primary" type="submit" id="prGo">🔍 Szukaj</button></div>
+   <details class="prOwn" id="prMore"><summary>Mam własny przepis albo zdjęcie dania</summary>
+    <textarea id="prT" rows="5" maxlength="6000" placeholder="Wklej albo wpisz przepis babci: składniki i jak zrobić. AI tylko go uporządkuje." aria-label="Własny przepis"></textarea>
+    <div class="row"><button type="button" id="prOwnGo">✍️ Zapisz mój przepis</button>
+    <label class="szUp chip link">📷 <span id="prPh">Przepis ze zdjęcia dania</span><input type="file" id="prFile" accept="image/*" hidden></label></div></details>
    <div class="szSt" id="prSt" aria-live="polite"></div>
   </form>
+  <div id="prRes"></div>
   <div class="tools" id="prTools"><input type="search" id="prq" placeholder="Szukaj przepisu lub składnika" aria-label="Szukaj przepisu"></div>
   <div id="prL"></div>
   <div id="prD" hidden></div>
@@ -1515,7 +1520,7 @@ async function szAvail(){
 }
 szAvail();jdAvail();
 /* ---------- PRZEPISY: zdjęcie dania, składniki i kroki ---------- */
-let prBusy=false,prOpen=null,prPhoto=null,prWebOk;
+let prBusy=false,prOpen=null,prWebOk;
 function prWeb(){return WEB&&!!API&&location.protocol!=='file:'}
 async function prAvail(){
  let on,msg='';
@@ -1537,32 +1542,63 @@ async function prAI(name,text,blob){
 function prClean(r){if(!r||typeof r!=='object')return null;const s=(v,n)=>String(v??'').trim().slice(0,n),n=(v,m)=>{v=Math.round(+v);return v>0&&v<=m?v:0};
  const ing=(Array.isArray(r.ingredients)?r.ingredients:[]).slice(0,40).map(i=>({item:s(i&&i.item,80),amount:s(i&&i.amount,40)})).filter(i=>i.item);
  const steps=(Array.isArray(r.steps)?r.steps:[]).slice(0,30).map(x=>s(x,400)).filter(Boolean);if(!ing.length&&!steps.length)return null;
- return{name:s(r.name,80)||'Przepis',emoji:s(r.emoji,8),time:n(r.time,2000),servings:n(r.servings,50),ingredients:ing,steps,tip:s(r.tip,300)}}
+ return{name:s(r.name,80)||'Przepis',desc:s(r.desc,200),emoji:s(r.emoji,8),time:n(r.time,2000),servings:n(r.servings,50),ingredients:ing,steps,tip:s(r.tip,300)}}
 async function prPhotoUp(blob){/* zdjęcie zapisujemy tam, gdzie Szafa: Claude assets albo Convex po zalogowaniu */
  try{if(WEB&&API&&!szWeb())return null;const be=await szBackend();if(!be)return null;return await be.upload(blob)}catch(e){return null}}
-$('#prFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';prPhoto=f||null;$('#prPh').textContent=f?'Zdjęcie wybrane ✓':'Zdjęcie dania';
- if(f&&!$('#prN').value.trim()&&!$('#prT').value.trim())$('#prSt').textContent='Możesz od razu kliknąć „Dodaj przepis”: AI rozpozna danie ze zdjęcia.'});
+let prFound=null;
+function prTimeout(p,ms){return Promise.race([p,new Promise((_,no)=>setTimeout(()=>no({code:'timeout'}),ms))])}
+const prErr=e=>e&&e.code==='timeout'?'AI nie odpowiedziało na czas. Spróbuj jeszcze raz.':szErr(e);
+const PR_SEARCH=q=>'Kamil szuka przepisu: "'+q.replace(/"/g,"'")+'". Podaj 4 różne, sprawdzone przepisy pasujące do tego hasła (np. klasyczny, szybki, fit, wariant regionalny), z produktów dostępnych w polskim sklepie. Kroki krótkie i konkretne (najwyżej 8). '
+ +'Zwróć wyłącznie JSON po polsku: {"recipes":[{"name":"nazwa dania","desc":"jedno krótkie zdanie, czym się wyróżnia","emoji":"jedno emoji","time":minuty (liczba),"servings":liczba porcji,"ingredients":[{"item":"składnik","amount":"ilość"}],"steps":["krok"],"tip":"krótka rada albo pusty tekst"}]}. Jeśli hasło nie dotyczy jedzenia ani napojów, zwróć {"recipes":[]}.';
+async function prSearchAI(q){
+ if(prWeb()){const r=await fetch('/api/mojdzien/przepis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'search',name:q})});
+  if(!r.ok)throw{code:r.status===429?'rate_limited':'http'};return(await r.json()).recipes}
+ const sample=await szSampleGet();if(!sample)throw{code:'not_granted'};const v=await sample.json(PR_SEARCH(q),{modelTier:'quick',cache:true});return v&&v.recipes}
 $('#prF').addEventListener('submit',async e=>{
- e.preventDefault();if(prBusy)return;const name=$('#prN').value.trim(),text=$('#prT').value.trim();
- if(!name&&!text&&!prPhoto){$('#prN').focus();$('#prSt').textContent='Wpisz nazwę dania, wklej przepis albo dodaj zdjęcie.';return}
- prBusy=true;$('#prGo').disabled=true;$('#prSt').textContent=text?'Porządkuję przepis…':prPhoto&&!name?'Rozpoznaję danie na zdjęciu…':'Szukam przepisu…';
- try{
-  const blob=prPhoto?await szShrink(prPhoto):null;
-  const r=prClean(await prAI(name,text,blob));
-  if(!r){$('#prSt').textContent='Nie udało się ułożyć przepisu. Spróbuj inaczej opisać danie.'}
-  else{const nm=name?name[0].toUpperCase()+name.slice(1):r.name,it={id:'r'+newId(),...r,name:nm,own:!!text,created:Date.now()};
-   if(blob){$('#prSt').textContent='Zapisuję zdjęcie…';const up=await prPhotoUp(blob);if(up){it.photo=String(up.id);it.url=String(up.url||'')}}
-   data.recipes.push(it);save('recipes',it);popId=it.id;$('#prN').value='';$('#prT').value='';prPhoto=null;$('#prPh').textContent='Zdjęcie dania';
-   $('#prSt').textContent='Dodano: '+it.name+'. Kliknij kafelek, żeby zobaczyć przepis.'+(blob&&!it.photo&&WEB&&API?' Zdjęcie zapisze się po zalogowaniu na profil.':'');renderAll()}
- }catch(err){$('#prSt').textContent=szErr(err)}
- prBusy=false;$('#prGo').disabled=false;
+ e.preventDefault();if(prBusy)return;const q=$('#prN').value.trim();
+ if(!q){$('#prN').focus();$('#prSt').textContent='Wpisz, czego szukasz, np. pizza.';return}
+ prBusy=true;$('#prGo').disabled=true;prFound=null;$('#prRes').innerHTML='';$('#prSt').textContent='Szukam przepisów na „'+q+'”…';
+ try{const list=(await prTimeout(prSearchAI(q),60000)||[]).map(prClean).filter(Boolean).slice(0,5);
+  prFound={q,list:list.map((r,i)=>({...r,k:i}))};$('#prSt').textContent=list.length?'Wybierz przepis i kliknij „Zapisz”, żeby mieć go na przyszłość.':'Nic nie znalazłem. Wpisz nazwę dania inaczej.'}
+ catch(err){$('#prSt').textContent=prErr(err)}
+ prBusy=false;$('#prGo').disabled=false;renderPrRes();
 });
+function renderPrRes(){
+ const box=$('#prRes');if(!prFound||!prFound.list.length){box.innerHTML='';return}
+ box.innerHTML=`<h2>Propozycje: ${esc(prFound.q)} <small>${prFound.list.length}</small></h2>`+prFound.list.map(r=>{const saved=data.recipes.some(x=>x.fromQ===prFound.q&&x.name===r.name);
+  return`<div class="prOpt" data-k="${r.k}"><div class="h"><div class="e" aria-hidden="true">${esc(r.emoji||'🍽️')}</div><div class="t"><b>${esc(r.name)}</b><small>${[r.time?flTime(r.time):'',r.servings?r.servings+' porc.':'',r.ingredients.length+' składników'].filter(Boolean).join(' · ')}</small></div></div>
+  ${r.desc?`<p class="d">${esc(r.desc)}</p>`:''}
+  <details class="more"><summary>Pokaż składniki i kroki</summary><h3>Składniki</h3><ul>${r.ingredients.map(i=>`<li>${esc(i.item)}${i.amount?' · '+esc(i.amount):''}</li>`).join('')}</ul><h3>Przygotowanie</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>
+  <div class="prBtns"><button type="button" class="primary" data-prsave ${saved?'disabled':''}>${saved?'✓ Zapisany':'💾 Zapisz'}</button></div></div>`}).join('')+`<div class="prBtns"><button type="button" data-prclose>Zamknij propozycje</button></div>`;
+}
+$('#prRes').addEventListener('click',e=>{
+ if(e.target.closest('[data-prclose]')){prFound=null;$('#prSt').textContent='';renderPrRes();return}
+ const b=e.target.closest('[data-prsave]');if(!b||!prFound)return;const r=prFound.list[+b.closest('.prOpt').dataset.k];if(!r)return;
+ const {k,...rest}=r;const it={id:'r'+newId(),...rest,fromQ:prFound.q,created:Date.now()};data.recipes.push(it);save('recipes',it);popId=it.id;
+ showToastPlain('Zapisano: '+it.name);renderAll();renderPrRes();
+});
+$('#prFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)prAddOwn(f)});
+$('#prOwnGo').addEventListener('click',()=>{if(!$('#prT').value.trim()){$('#prT').focus();$('#prSt').textContent='Wklej albo wpisz swój przepis.';return}prAddOwn(null)});
+async function prAddOwn(file){
+ if(prBusy)return;const text=$('#prT').value.trim(),name=$('#prN').value.trim();
+ prBusy=true;$('#prOwnGo').disabled=true;$('#prSt').textContent=text?'Porządkuję przepis…':'Rozpoznaję danie na zdjęciu…';
+ try{
+  const blob=file?await szShrink(file):null;
+  const r=prClean(await prTimeout(prAI(text?name:'',text,blob),60000));
+  if(!r){$('#prSt').textContent='Nie udało się ułożyć przepisu. Spróbuj inaczej.'}
+  else{const it={id:'r'+newId(),...r,own:!!text,created:Date.now()};
+   if(blob){$('#prSt').textContent='Zapisuję zdjęcie…';const up=await prPhotoUp(blob);if(up){it.photo=String(up.id);it.url=String(up.url||'')}}
+   data.recipes.push(it);save('recipes',it);popId=it.id;$('#prT').value='';$('#prMore').open=false;
+   $('#prSt').textContent='Dodano: '+it.name+'. Kliknij kafelek, żeby zobaczyć przepis.'+(blob&&!it.photo&&WEB&&API?' Zdjęcie zapisze się po zalogowaniu na profil.':'');renderAll()}
+ }catch(err){$('#prSt').textContent=prErr(err)}
+ prBusy=false;$('#prOwnGo').disabled=false;
+}
 $('#prq').addEventListener('input',()=>renderPrzepisy());
 function prPic(r,big){const u=szUrl(r);return u?`<img class="${big?'prBig':'ph'}" src="${esc(u)}" alt="">`:`<div class="${big?'prBig':'ph'}" aria-hidden="true">${esc(r.emoji||'🍽️')}</div>`}
 function renderPrzepisy(){
  if(!$('#prL'))return;const R=data.recipes,q=$('#prq').value.trim().toLowerCase();
  const cur=prOpen&&R.find(r=>r.id===prOpen);if(!cur)prOpen=null;
- $('#prL').hidden=!!cur;$('#prTools').hidden=!!cur||!R.length;$('#prF').hidden=!!cur;$('#prD').hidden=!cur;
+ $('#prL').hidden=!!cur;$('#prRes').hidden=!!cur;$('#prTools').hidden=!!cur||!R.length;$('#prF').hidden=!!cur;$('#prD').hidden=!cur;
  if(cur){$('#prD').innerHTML=`<div class="prHead"><button type="button" data-prback>← Wszystkie przepisy</button></div>${prPic(cur,true)}
   <div class="prHead"><h2>${esc(cur.name)}</h2></div>
   <div class="prMeta">${cur.time?`<span>⏱️ ${esc(flTime(cur.time))}</span>`:''}${cur.servings?`<span>🍽️ ${cur.servings} ${cur.servings===1?'porcja':cur.servings<5?'porcje':'porcji'}</span>`:''}<span>🧾 ${cur.ingredients.length} składników</span>${cur.own?'<span>✍️ mój przepis</span>':''}</div>
@@ -1571,7 +1607,7 @@ function renderPrzepisy(){
   <h2>Przygotowanie</h2><ol class="prSteps">${cur.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
   ${cur.tip?`<div class="prTip">💡 ${esc(cur.tip)}</div>`:''}
   <div class="prBtns"><label class="chip link">📷 ${cur.photo?'Zmień zdjęcie':'Dodaj zdjęcie'}<input type="file" accept="image/*" data-prphoto hidden></label><button type="button" data-prdel>Usuń przepis</button></div>`;return}
- if(!R.length){$('#prL').innerHTML='<div class="empty"><b>Książka kucharska</b>Wpisz nazwę dania (np. „pierogi ruskie”), wklej własny przepis albo zrób zdjęcie dania. AI przygotuje składniki i kroki, a Ty zobaczysz je po kliknięciu w kafelek.</div>';return}
+ if(!R.length){$('#prL').innerHTML='<div class="empty"><b>Książka kucharska</b>Wpisz, czego szukasz (np. „pizza”), wybierz jeden z kilku przepisów i zapisz go na przyszłość. Możesz też wkleić własny przepis albo zrobić zdjęcie dania.</div>';return}
  const vis=R.filter(r=>!q||(r.name+' '+r.ingredients.map(i=>i.item).join(' ')).toLowerCase().includes(q)).sort((a,b)=>(b.created||0)-(a.created||0));
  $('#prL').innerHTML=vis.length?`<h2>Przepisy <small>${vis.length}</small></h2><div class="prGrid">${vis.map(r=>`<button type="button" class="prC${fx(r.id)}" data-pr="${esc(r.id)}">${prPic(r)}<div class="n">${esc(r.name)}<small>${[r.time?flTime(r.time):'',r.ingredients.length+' składników'].filter(Boolean).join(' · ')}</small></div></button>`).join('')}</div>`:'<div class="empty">Nic nie pasuje do wyszukiwania.</div>';
 }

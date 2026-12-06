@@ -1,6 +1,7 @@
 /** Wspólne wywołanie Gemini (klucz GEMINI_API_KEY, opcjonalnie GEMINI_MODEL). */
 const API = "https://generativelanguage.googleapis.com/v1beta";
 let modelCache: string | null = null;
+let noFast = false;
 
 export function geminiKey(): string {
   return (process.env.GEMINI_API_KEY || "").trim();
@@ -31,11 +32,23 @@ async function model(k: string): Promise<string> {
 export async function askGemini(parts: unknown[]): Promise<unknown> {
   const k = geminiKey();
   const m = await model(k);
-  const r = await fetch(`${API}/models/${m}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": k },
-    body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } }),
-  });
+  const t0 = Date.now();
+  const call = (fast: boolean) =>
+    fetch(`${API}/models/${m}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": k },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        // szybko: bez długiego „myślenia” (Gemini 3: thinkingLevel; starsze modele odrzucają to pole, wtedy ponów bez niego)
+        generationConfig: { responseMimeType: "application/json", temperature: 0.4, ...(fast && !noFast ? { thinkingConfig: { thinkingLevel: "minimal" } } : {}) },
+      }),
+    });
+  let r = await call(true);
+  if (r.status === 400 && !noFast) {
+    noFast = true;
+    r = await call(false);
+  }
+  console.log(`gemini ${m} ${r.status} ${Date.now() - t0} ms`);
   if (r.status === 429) throw Object.assign(new Error("limit"), { status: 429 });
   if (!r.ok) throw new Error(`gemini ${r.status}`);
   const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };

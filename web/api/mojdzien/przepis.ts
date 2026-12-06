@@ -3,6 +3,7 @@
  * AI (Gemini, lib/gemini) układa przepis: składniki i kroki.
  *
  * GET                                                   -> {ok} albo 503, gdy brak klucza
+ * POST {action:"search", name}                         -> {recipes:[recipe, ...]} (4 propozycje do wyboru)
  * POST {action:"recipe", name?, text?, image?:"base64"} -> {recipe:{name,emoji,time,servings,ingredients:[{item,amount}],steps:[...],tip}}
  */
 
@@ -26,6 +27,15 @@ export function recipePrompt(name: string, text: string, hasImage: boolean): str
   );
 }
 
+export function searchPrompt(name: string): string {
+  return (
+    `Kamil szuka przepisu: "${name.replace(/"/g, "'")}". Podaj 4 różne, sprawdzone przepisy pasujące do tego hasła (np. klasyczny, szybki, fit, wariant regionalny), z produktów dostępnych w polskim sklepie. ` +
+    "Kroki krótkie i konkretne (najwyżej 8). " +
+    'Zwróć wyłącznie JSON po polsku: {"recipes":[{"name":"nazwa dania","desc":"jedno krótkie zdanie, czym się wyróżnia","emoji":"jedno emoji","time":minuty (liczba),"servings":liczba porcji,' +
+    '"ingredients":[{"item":"składnik","amount":"ilość"}],"steps":["krok"],"tip":"krótka rada albo pusty tekst"}]}. Jeśli hasło nie dotyczy jedzenia ani napojów, zwróć {"recipes":[]}.'
+  );
+}
+
 export function cleanRecipe(r: unknown) {
   if (!r || typeof r !== "object") return null;
   const o = r as Record<string, unknown>;
@@ -39,7 +49,7 @@ export function cleanRecipe(r: unknown) {
     .filter((i) => i.item);
   const steps = (Array.isArray(o.steps) ? o.steps : []).slice(0, 30).map((x) => s(x, 400)).filter(Boolean);
   if (!ingredients.length && !steps.length) return null;
-  return { name: s(o.name, 80) || "Przepis", emoji: s(o.emoji, 8), time: n(o.time, 2000), servings: n(o.servings, 50), ingredients, steps, tip: s(o.tip, 300) };
+  return { name: s(o.name, 80) || "Przepis", desc: s(o.desc, 200), emoji: s(o.emoji, 8), time: n(o.time, 2000), servings: n(o.servings, 50), ingredients, steps, tip: s(o.tip, 300) };
 }
 
 export async function GET(): Promise<Response> {
@@ -55,6 +65,17 @@ export async function POST(request: Request): Promise<Response> {
     body = JSON.parse(raw) as Record<string, unknown>;
   } catch {
     return json({ error: "zle-zadanie" }, 400);
+  }
+  if (body.action === "search") {
+    const q = s(body.name, 120);
+    if (!q) return json({ error: "zle-dane" }, 400);
+    try {
+      const v = (await askGemini([{ text: searchPrompt(q) }])) as { recipes?: unknown[] };
+      return json({ recipes: (Array.isArray(v?.recipes) ? v.recipes : []).slice(0, 5).map(cleanRecipe).filter(Boolean) });
+    } catch (e) {
+      const st = (e as { status?: number }).status === 429 ? 429 : 502;
+      return json({ error: st === 429 ? "limit" : "blad-ai" }, st);
+    }
   }
   if (body.action !== "recipe") return json({ error: "zle-zadanie" }, 400);
   const img = typeof body.image === "string" ? body.image.replace(/^data:image\/\w+;base64,/, "") : "";

@@ -129,6 +129,7 @@ html[data-wyglad=kafelki] nav a[data-tab=kody]::before{content:"🏷️";backgro
 html[data-wyglad=kafelki] nav a[data-tab=loginy]::before{content:"🔑";background:linear-gradient(160deg,#8e8e93,#3a3a3c)}
 html[data-wyglad=kafelki] nav a[data-tab=daty]::before{content:"📅";background:linear-gradient(160deg,#ffffff,#e5e5ea)}
 html[data-wyglad=kafelki] nav a[data-tab=filmy]::before{content:"🎬";background:linear-gradient(160deg,#ff8a65,#c62828)}
+html[data-wyglad=kafelki] nav a[data-tab=szafa]::before{content:"👕";background:linear-gradient(160deg,#7fd1c7,#22867a)}
 html[data-wyglad=kafelki] nav a[data-tab=dlugi]::before{content:"💸";background:linear-gradient(160deg,#a8e063,#2e9e5b)}
 html[data-wyglad=kafelki] nav a[aria-current=page]{background:none;color:#fff;font-weight:700}
 html[data-wyglad=kafelki] nav a[aria-current=page]::before{outline:3px solid #fff;outline-offset:3px}
@@ -255,6 +256,19 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .dtC .body{cursor:pointer}
 #dbDesc,#gfDesc{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:8px 0}
 #dbAmt,#gfPrice{width:90px;flex:none!important}#gfF .lbl2{flex:none}#gfWho,#gfOcc{min-width:0}
+#szStyle{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:0 0 8px}
+.szUp{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.szSt{font-size:14px;color:var(--soft);margin:8px 0}
+.szGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:8px 0 18px}
+.szI{position:relative;background:var(--card);border-radius:12px;overflow:hidden;font-size:13px}
+.szI img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--line)}
+.szI .n{padding:6px 8px;line-height:1.25;cursor:pointer}
+.szI .n small{display:block;color:var(--soft);font-size:11.5px}
+.szI .x{position:absolute;top:4px;right:4px;background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:50%;width:28px;height:28px;font-size:17px;line-height:1;cursor:pointer}
+.szOut .card{background:var(--card);border-radius:16px;padding:12px 14px;margin:0 0 12px}
+.szOut h3{margin:0 0 8px;font-size:17px}
+.szOut p{margin:8px 0 0;font-size:14px;color:var(--soft)}
+.szOut .szGrid{margin:0}
 .gfTot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 14px}.gfTot span{white-space:nowrap}.gfMore{white-space:nowrap}.gfTot b{font-size:17px}
 .gfMore{border:1px dashed var(--line);background:none;color:var(--ink);border-radius:10px;padding:7px 10px;font:inherit;cursor:pointer}
 .gfP{font-weight:700;white-space:nowrap;align-self:center;margin-right:4px}
@@ -379,6 +393,7 @@ nav a{transition:background-color .25s,color .25s}
   <a href="#daty" data-tab="daty">Daty</a>
   <a href="#dlugi" data-tab="dlugi">Długi</a>
   <a href="#filmy" data-tab="filmy">Filmy</a>
+  <a href="#szafa" data-tab="szafa">Szafa</a>
  </nav>
 </div></header>
 
@@ -481,6 +496,19 @@ nav a{transition:background-color .25s,color .25s}
   <div class="tools"><input type="search" id="dtq" placeholder="Szukaj w datach" aria-label="Szukaj dat"></div>
   <div id="dtL"></div>
  </section>
+ <section id="s-szafa" hidden>
+  <div id="szOff" class="empty" hidden><b>Szafa</b>Ta zakładka działa w aplikacji Mój dzień w Claude (także w aplikacji Claude na telefonie), bo do rozpoznawania ubrań na zdjęciach potrzebna jest AI.</div>
+  <div id="szOn">
+  <form class="add" id="szF" autocomplete="off">
+   <textarea id="szStyle" rows="2" maxlength="300" placeholder="W jakim stylu chcesz się ubrać? np. elegancko na kolację, wygodnie na spacer w zimny dzień" aria-label="Styl"></textarea>
+   <div class="row"><button class="primary" type="submit" id="szGo">✨ Dobierz strój</button>
+    <label class="szUp chip link">📷 Dodaj zdjęcia ubrań<input type="file" id="szFile" accept="image/*" multiple hidden></label></div>
+   <div class="szSt" id="szSt" aria-live="polite"></div>
+  </form>
+  <div class="szOut" id="szOut"></div>
+  <div id="szL"></div>
+  </div>
+ </section>
  <section id="s-filmy" hidden>
   <div class="seg" id="flSeg" role="group" aria-label="Która lista"><button type="button" data-fv="todo" aria-pressed="true">🍿 Chcę obejrzeć</button><button type="button" data-fv="done" aria-pressed="false">✓ Obejrzane</button></div>
   <form class="add" id="flF" autocomplete="off">
@@ -573,7 +601,7 @@ nav a{transition:background-color .25s,color .25s}
 </form></div>
 <div class="modal" id="modal"><form id="modalF" autocomplete="off">
  <h3 id="mT"></h3><p id="mP"></p>
- <label id="mNameL">Imię lub nazwa profilu<input type="text" id="mName" maxlength="30"></label>
+ <label id="mNameL"><span id="mNameT">Imię lub nazwa profilu</span><input type="text" id="mName" maxlength="30"></label>
  <label id="mPinL">PIN (4 cyfry)<input type="password" id="mPin" inputmode="numeric" pattern="[0-9]*" maxlength="4"></label>
  <div class="err" id="mErr"></div>
  <div class="row"><button type="submit" class="primary" id="mOk">OK</button><button type="button" id="mCancel">Anuluj</button></div>
@@ -596,8 +624,8 @@ const nice=s=>{const d=parseLocal(s);return d.getDate()+' '+MON[d.getMonth()]};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- dane i zapis ---------- */
-const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts'];
-const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[]};
+const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts','wardrobe'];
+const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[],wardrobe:[]};
 let mode=null,cols=null,editing=null,lastDeleted=null,toastTimer=0,soundOn=false,audioCtx=null;
 const LS='moj-dzien-v1';
 function lsWrite(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}}
@@ -677,7 +705,7 @@ function renderProfiles(){
  const show=cloud&&all.length>1;$('#profN').hidden=!show;$('#profN').textContent=': '+pName(curP);
 }
 function openModal(o,cb){
- $('#mT').textContent=o.title;$('#mP').textContent=o.text||'';$('#mNameL').hidden=!o.name;$('#mPinL').hidden=!o.pin;
+ $('#mT').textContent=o.title;$('#mP').textContent=o.text||'';$('#mNameL').hidden=!o.name;$('#mNameT').textContent=o.nameLabel||'Imię lub nazwa profilu';$('#mName').maxLength=o.nameMax||30;$('#mPinL').hidden=!o.pin;
  $('#mName').value=o.nameVal||'';$('#mPin').value='';$('#mErr').textContent='';$('#mOk').textContent=o.ok||'OK';
  modalCb=cb;$('#modal').classList.toggle('warn',!!o.warn);$('#modal').classList.add('on');setTimeout(()=>(o.name?$('#mName'):$('#mPin')).focus(),50);
 }
@@ -865,7 +893,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=docum
 document.querySelectorAll('details.menu').forEach(m=>m.addEventListener('toggle',()=>{if(m.open)document.querySelectorAll('details.menu[open]').forEach(o=>{if(o!==m)o.open=false})}));
 
 /* ---------- zakładki ---------- */
-const TABS=['zadania','plan','zakupy','prezenty','nawyki','kody','loginy','daty','dlugi','filmy'];
+const TABS=['zadania','plan','zakupy','prezenty','nawyki','kody','loginy','daty','dlugi','filmy','szafa'];
 function route(){
  const t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'zadania';
  TABS.forEach(n=>{$('#s-'+n).hidden=n!==t;document.querySelector(`[data-tab=${n}]`).toggleAttribute('aria-current',n===t);
@@ -1102,6 +1130,74 @@ $('#dtL').addEventListener('click',e=>{
  if(e.target.closest('[data-edit]')){dtEdit=d.id;$('#dtName').value=d.name;$('#dtDate').value=d.date;$('#dtDesc').value=d.desc||'';$('#dtYear').checked=!!d.yearly;
   $('#dtBtn').textContent='Zapisz zmiany';$('#dtCancel').hidden=false;$('#dtF').scrollIntoView({behavior:'smooth',block:'center'});$('#dtName').focus()}
 });
+
+/* ---------- SZAFA: zdjęcia ubrań + dobieranie strojów przez Claude ---------- */
+const SZ_CATS=['Góra','Dół','Sukienka / kombinezon','Okrycie','Buty','Dodatki'];
+let szAssets,szSampleP,szBusy=false,szLast=null;
+function szAssetsGet(){if(szAssets===undefined)szAssets=(async()=>{try{return await claude.use('assets')}catch(e){return null}})();return szAssets}
+function szSampleGet(){if(szSampleP===undefined)szSampleP=(async()=>{try{return await claude.use('sample')}catch(e){return null}})();return szSampleP}
+const szUrl=x=>{const u=String(x.url||'');return/^https:\/\/|^\/_blob\//.test(u)?u:(x.photo?'/_blob/'+encodeURIComponent(x.photo):'')};
+function szShrink(file){return new Promise((ok,no)=>{const img=new Image(),u=URL.createObjectURL(file);
+ img.onload=()=>{const m=1280,k=Math.min(1,m/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error('blob')),'image/jpeg',.82)};
+ img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};img.src=u})}
+function szErr(e){return e&&e.code==='rate_limited'?'Za dużo próśb naraz, spróbuj za chwilę.':e&&e.code==='not_granted'?'Claude nie ma zgody na tę funkcję. Spróbuj ponownie i zezwól.':'Coś poszło nie tak. Spróbuj ponownie.'}
+$('#szFile').addEventListener('change',async e=>{
+ const files=[...e.target.files].slice(0,20);e.target.value='';if(!files.length||szBusy)return;
+ const assets=await szAssetsGet(),sample=await szSampleGet();if(!assets||!sample){$('#szSt').textContent='Dodawanie zdjęć działa tylko w Claude.';return}
+ szBusy=true;let added=0;
+ for(let i=0;i<files.length;i++){
+  $('#szSt').textContent='Rozpoznaję ubrania na zdjęciu '+(i+1)+' z '+files.length+'…';
+  try{
+   const blob=await szShrink(files[i]);const up=await assets.upload(blob);
+   const v=await sample.json('To zdjęcie z szafy Kamila. Wypisz każde widoczne ubranie, buty lub dodatek osobno (najwyżej 25). Pomiń tło, wieszaki i meble. '
+    +'Zwróć wyłącznie JSON: {"items":[{"name":"krótka nazwa po polsku z kolorem, np. granatowa bluza z kapturem","cat":"jedna z: '+SZ_CATS.join(', ')+'","color":"główny kolor","style":"styl, np. sportowy, elegancki, casual, streetwear","season":"np. lato, zima, cały rok"}]}. Jeśli nie ma ubrań, zwróć {"items":[]}.',
+    {images:[blob],modelTier:'default'});
+   const list=(v&&Array.isArray(v.items)?v.items:[]).slice(0,25);
+   if(!list.length){await assets.delete(up.id).catch(()=>{});continue}
+   for(const x of list){const it={id:'w'+newId(),photo:String(up.id),url:String(up.url||''),name:String(x.name||'ubranie').slice(0,80),cat:SZ_CATS.includes(x.cat)?x.cat:'Dodatki',
+    color:String(x.color||'').slice(0,40),style:String(x.style||'').slice(0,60),season:String(x.season||'').slice(0,40),created:Date.now()};data.wardrobe.push(it);save('wardrobe',it);added++}
+   renderSzafa();
+  }catch(err){$('#szSt').textContent='Zdjęcie '+(i+1)+': '+szErr(err);await new Promise(r=>setTimeout(r,1500))}
+ }
+ szBusy=false;$('#szSt').textContent=added?'Dodano '+added+' '+(added===1?'rzecz':added<5?'rzeczy':'rzeczy')+' do szafy. Kliknij nazwę, żeby ją poprawić.':'Nie rozpoznałem ubrań na zdjęciach. Spróbuj zdjęcia z lepszym światłem.';
+ renderAll();
+});
+$('#szF').addEventListener('submit',async e=>{
+ e.preventDefault();if(szBusy)return;const want=$('#szStyle').value.trim();
+ if(!want){$('#szStyle').focus();$('#szSt').textContent='Napisz, w jakim stylu chcesz się ubrać.';return}
+ if(data.wardrobe.length<2){$('#szSt').textContent='Najpierw dodaj zdjęcia ubrań.';return}
+ const sample=await szSampleGet();if(!sample){$('#szSt').textContent='Dobieranie strojów działa tylko w Claude.';return}
+ szBusy=true;$('#szSt').textContent='Dobieram strój…';$('#szGo').disabled=true;
+ try{
+  const inv=data.wardrobe.map(x=>[x.id,x.cat,x.name,x.color,x.style,x.season].join(' | ')).join('\n');
+  const v=await sample.json('Jesteś stylistą. Kamil chce się ubrać tak: "'+want.replace(/"/g,"'")+'". Dziś jest '+today()+' (Polska). '
+   +'Ubrania w jego szafie (id | kategoria | nazwa | kolor | styl | sezon):\n'+inv+'\n'
+   +'Dobierz do 3 różnych kompletnych strojów WYŁĄCZNIE z tych ubrań (góra + dół albo sukienka, do tego buty, okrycie i dodatki, jeśli pasują i są). Kolory mają do siebie pasować. '
+   +'Zwróć wyłącznie JSON: {"outfits":[{"title":"krótka nazwa stroju","items":["id",...],"why":"jedno lub dwa zdania po polsku, dlaczego to pasuje"}],"missing":"czego brakuje w szafie do tego stylu albo pusty tekst"}.',{modelTier:'default'});
+  const ids=new Set(data.wardrobe.map(x=>x.id));
+  szLast={want,outfits:(v&&Array.isArray(v.outfits)?v.outfits:[]).map(o=>({title:String(o.title||'Strój').slice(0,80),why:String(o.why||'').slice(0,300),items:(Array.isArray(o.items)?o.items:[]).map(String).filter(i=>ids.has(i))})).filter(o=>o.items.length).slice(0,3),missing:String((v&&v.missing)||'').slice(0,300)};
+  $('#szSt').textContent=szLast.outfits.length?'':'Nie udało się dobrać stroju z tych ubrań. Dodaj więcej zdjęć albo opisz styl inaczej.';
+ }catch(err){$('#szSt').textContent=szErr(err)}
+ szBusy=false;$('#szGo').disabled=false;renderSzafa();
+});
+function szCard(x){return`<div class="szI" data-id="${esc(x.id)}">${szUrl(x)?`<img src="${esc(szUrl(x))}" alt="" loading="lazy">`:''}<div class="n" data-szn>${esc(x.name)}<small>${esc([x.color,x.style].filter(Boolean).join(' · '))}</small></div><button type="button" class="x" data-szdel aria-label="Usuń ${esc(x.name)}">×</button></div>`}
+function renderSzafa(){
+ if(!$('#szL'))return;
+ const W=data.wardrobe,by=id=>W.find(x=>x.id===id);
+ $('#szOut').innerHTML=szLast&&szLast.outfits.length?`<h2>Propozycje: ${esc(szLast.want)}</h2>`+szLast.outfits.map(o=>`<div class="card"><h3>${esc(o.title)}</h3><div class="szGrid">${o.items.map(by).filter(Boolean).map(x=>`<div class="szI">${szUrl(x)?`<img src="${esc(szUrl(x))}" alt="" loading="lazy">`:''}<div class="n">${esc(x.name)}</div></div>`).join('')}</div>${o.why?`<p>${esc(o.why)}</p>`:''}</div>`).join('')+(szLast.missing?`<p class="lbl">Brakuje: ${esc(szLast.missing)}</p>`:''):'';
+ if(!W.length){$('#szL').innerHTML='<div class="empty"><b>Pusta szafa</b>Zrób zdjęcia swoich ubrań (po kilka naraz albo całą półkę) i dodaj je przyciskiem „Dodaj zdjęcia ubrań”. Claude sam rozpozna, co na nich jest.</div>';return}
+ $('#szL').innerHTML=SZ_CATS.map(c=>{const L=W.filter(x=>x.cat===c).sort((a,b)=>(b.created||0)-(a.created||0));return L.length?`<h2>${esc(c)} <small>${L.length}</small></h2><div class="szGrid">${L.map(szCard).join('')}</div>`:''}).join('');
+}
+$('#szL').addEventListener('click',async e=>{
+ const card=e.target.closest('.szI');if(!card)return;const x=data.wardrobe.find(w=>w.id===card.dataset.id);if(!x)return;
+ if(e.target.closest('[data-szdel]')){
+  data.wardrobe=data.wardrobe.filter(w=>w!==x);remove('wardrobe',x.id);if(szLast)szLast.outfits.forEach(o=>o.items=o.items.filter(i=>i!==x.id));
+  if(x.photo&&!data.wardrobe.some(w=>w.photo===x.photo)){const a=await szAssetsGet();if(a)a.delete(x.photo).catch(()=>{})}
+  renderAll();showToastPlain('Usunięto: '+x.name);return}
+ if(e.target.closest('[data-szn]'))openModal({title:'Popraw nazwę',text:'Kategoria: '+x.cat,name:true,nameLabel:'Nazwa ubrania',nameMax:80,nameVal:x.name,ok:'Zapisz'},n=>{n=String(n||'').trim().slice(0,80);if(!n)return'Wpisz nazwę.';x.name=n;save('wardrobe',x);renderAll();return null});
+});
+(async()=>{const a=await szAssetsGet(),s=await szSampleGet();const on=!!(a&&s);$('#szOff').hidden=on;$('#szOn').hidden=!on})();
 
 /* ---------- FILMY I SERIALE ---------- */
 var flEdit=null,flTimer=null,flSeq=0,flSample;
@@ -1447,7 +1543,7 @@ function renderHead(){
 }
 let seen=new Set(),seenReady=false,popId=null;
 function fx(id){return(seenReady&&!seen.has(id)?' new':'')+(popId===id?' pop':'')}
-function renderAll(){renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();
+function renderAll(){renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();
  seen=new Set();KINDS.forEach(k=>data[k].forEach(x=>seen.add(x.id)));seenReady=true;popId=null}
 
 /* ---------- cofnij usunięcie ---------- */

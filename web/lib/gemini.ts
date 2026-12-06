@@ -81,7 +81,7 @@ export async function askGemini(parts: unknown[]): Promise<unknown> {
 /** Gemini z wyszukiwarką Google (grounding). Zwraca tekst odpowiedzi i linki ze źródeł. */
 export async function askGeminiSearch(parts: unknown[]): Promise<{ text: string; links: { uri: string; title: string }[] }> {
   const k = geminiKey();
-  const models = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+  const models = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite"];
   let last = 0;
   for (const m of models) {
     const t0 = Date.now();
@@ -100,6 +100,11 @@ export async function askGeminiSearch(parts: unknown[]): Promise<{ text: string;
     }
     console.log(`gemini-search ${m} ${r.status} ${Date.now() - t0} ms`);
     if (!r.ok) {
+      try {
+        console.log(`gemini-search ${m} body ${(await r.text()).replace(/\s+/g, " ").slice(0, 300)}`);
+      } catch {
+        /* bez treści */
+      }
       last = r.status;
       if (r.status === 429 || r.status >= 500 || r.status === 404 || r.status === 400) continue;
       break;

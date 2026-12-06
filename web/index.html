@@ -169,6 +169,7 @@ html[data-kolor=lace] .empty{background:rgba(255,255,255,.75);border-radius:16px
 html[data-wyglad=kafelki][data-kolor=lace] .top{background:linear-gradient(180deg,rgba(255,255,255,.5),rgba(255,255,255,.2)),url(koronka.jpg) center/cover}
 html[data-wyglad=kafelki][data-kolor=lace] .top h1,html[data-wyglad=kafelki][data-kolor=lace] .top .date,html[data-wyglad=kafelki][data-kolor=lace] #meterT,html[data-wyglad=kafelki][data-kolor=lace] nav a{color:#2e3236;text-shadow:0 1px 2px rgba(255,255,255,.9)}
 html[data-wyglad=kafelki][data-kolor=lace] .top .menu summary{color:#2e3236;border-color:rgba(46,50,54,.25);background:rgba(255,255,255,.6)}
+html[data-wyglad=kafelki][data-kolor=lace] nav a::before{background:linear-gradient(160deg,#5c6166,#1f2225)!important;filter:grayscale(1) contrast(1.05);box-shadow:0 6px 14px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.25)}
 html[data-wyglad=kafelki][data-kolor=lace] nav a[aria-current=page]{color:#2e3236}html[data-wyglad=kafelki][data-kolor=lace] nav a[aria-current=page]::before{outline-color:#5b6870}html[data-wyglad=kafelki][data-kolor=lace] nav a[aria-current=page]::after{background:#5b6870}
 html[data-wyglad=kafelki] nav a:focus-visible{outline:none}html[data-wyglad=kafelki] nav a:focus-visible::before{outline:3px solid #fff;outline-offset:3px}
 html[data-wyglad=kafelki] .main ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;border-top:0;margin-top:6px}
@@ -353,7 +354,8 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .szUp{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .szSt{font-size:14px;color:var(--soft);margin:8px 0}
 .szBg{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px;min-height:32px;cursor:pointer}.szBg input{width:20px;height:20px}
-.szMF{display:grid;gap:8px;margin-top:8px}.szMF input,.szMF select,.szMF textarea,.vtL input,.vtL textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}.szMF .row>*{min-width:0;flex:1}.szPv{display:flex;gap:6px;flex-wrap:wrap}.szPv img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}.szPh{position:relative;display:inline-block}.szPh .x{position:absolute;top:3px;right:3px;width:24px;height:24px;min-height:0;min-width:0;display:grid;place-items:center;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;padding:0}#vtF .row{flex-wrap:wrap;gap:8px}#vtF .row>*{flex:1 1 130px;min-height:44px;justify-content:center;text-align:center}.vtL{display:grid;gap:4px;font-weight:600;font-size:14px;margin:6px 0}.szTag{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:var(--line);font-size:11px;color:var(--ink)}.szTag.sale{background:#0aa58b;color:#fff}.szTag.sold{background:#888;color:#fff}.szI .szAct{display:flex;gap:4px;padding:0 6px 6px}.szI .szAct button{flex:1;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;cursor:pointer}
+#fdU{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;min-height:44px;background:var(--bg);color:var(--ink)}#fdS a,.fdI a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}.fdL{display:grid;gap:10px;max-height:58vh;overflow:auto;margin:8px 0}.fdI{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--bg)}.fdI img{width:84px;height:84px;object-fit:cover;border-radius:8px;background:#fff}.fdI b{display:block;font-size:14px;line-height:1.3}.fdI small{color:var(--soft)}.fdI .row{gap:6px;margin-top:6px;flex-wrap:wrap}.fdI button,.fdI a{min-height:36px;font-size:13px;padding:0 10px}
+.szMF{display:grid;gap:8px;margin-top:8px}.szMF input,.szMF select,.szMF textarea,.vtL input,.vtL textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}.szMF .row>*{min-width:0;flex:1}.szPv{display:flex;gap:6px;flex-wrap:wrap}.szPv img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}.szPh{position:relative;display:inline-block}.szPh .x{position:absolute;top:3px;right:3px;width:24px;height:24px;min-height:0;min-width:0;display:grid;place-items:center;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;padding:0}#vtF .row,#fdF .row{flex-wrap:wrap;gap:8px}#vtF .row>*,#fdF .row>*{flex:1 1 130px;min-height:44px;justify-content:center;text-align:center}.vtL{display:grid;gap:4px;font-weight:600;font-size:14px;margin:6px 0}.szTag{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:var(--line);font-size:11px;color:var(--ink)}.szTag.sale{background:#0aa58b;color:#fff}.szTag.sold{background:#888;color:#fff}.szI .szAct{display:flex;gap:4px;padding:0 6px 6px}.szI .szAct button{flex:1;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;cursor:pointer}
 .szGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:8px 0 18px}
 .szI{position:relative;background:var(--card);border-radius:12px;overflow:hidden;font-size:13px}
 .szI img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--line)}
@@ -844,6 +846,11 @@ nav a{transition:background-color .25s,color .25s}
  <div class="row"><button type="button" class="primary" id="vtShare">📤 Udostępnij do Vinted</button><button type="button" id="vtCopy">📋 Kopiuj opis</button><a class="btnLike" id="vtOpen" href="https://www.vinted.pl/items/new" target="_blank" rel="noopener">Otwórz Vinted</a></div>
  <div class="szSt" id="vtSt" aria-live="polite"></div>
  <div class="row"><button type="button" id="vtListed">✅ Wystawione</button><button type="button" id="vtSold">💸 Sprzedane</button><button type="button" id="vtX">Zamknij</button></div>
+</form></div>
+<div class="modal" id="fdM"><form id="fdF" autocomplete="off" onsubmit="return false">
+ <h3>🔎 Znajdź w sklepach</h3><p class="muted" id="fdT"></p><div id="fdL" class="fdL"></div><div class="row" id="fdS"></div>
+ <div class="row" id="fdP" hidden><input type="url" id="fdU" class="grow" placeholder="Wklej link do produktu ze sklepu" aria-label="Link do produktu"><button type="button" id="fdGo">Wstaw zdjęcie</button></div>
+ <div class="row"><button type="button" id="fdNo" hidden>Wróć do mojego zdjęcia</button><button type="button" class="primary" id="fdX">Zamknij</button></div>
 </form></div>
 <div class="alarm" id="alarm" role="alert"><div>Przypomnienie</div><p id="alarmT"></p><button type="button" id="alarmB">OK, dzięki</button></div>
 
@@ -1621,8 +1628,9 @@ $('#szF').addEventListener('submit',async e=>{
 });
 const SZ_COND=['Nowy z metką','Nowy bez metki','Bardzo dobry','Dobry','Zadowalający'];
 const szPrice=v=>v?String(v).replace('.',',')+' zł':'';
+function szImg(x){return x.shop&&/^https:\/\//.test(x.shop.image||'')?x.shop.image:szUrl(x)}
 function szCard(x){const tags=[x.size?'<span class="szTag">'+esc(x.size)+'</span>':'',x.price?'<span class="szTag">'+esc(szPrice(x.price))+'</span>':'',x.sale==='listed'?'<span class="szTag sale">na Vinted</span>':x.sale==='sold'?'<span class="szTag sold">sprzedane</span>':''].join('');
- return`<div class="szI" data-id="${esc(x.id)}">${szUrl(x)?`<img src="${esc(szUrl(x))}" alt="" loading="lazy">`:''}<div class="n" data-szn>${esc(x.name)}<small>${esc([x.brand,x.color,x.style].filter(Boolean).join(' · '))}</small>${tags}</div><div class="szAct"><button type="button" data-szed aria-label="Edytuj ${esc(x.name)}">✏️</button><button type="button" data-szvt aria-label="Wystaw na Vinted">🏷️</button></div><button type="button" class="x" data-szdel aria-label="Usuń ${esc(x.name)}">×</button></div>`}
+ return`<div class="szI" data-id="${esc(x.id)}">${szImg(x)?`<img src="${esc(szImg(x))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<div class="n" data-szn>${esc(x.name)}<small>${esc([x.brand,x.color,x.style].filter(Boolean).join(' · '))}</small>${tags}</div><div class="szAct"><button type="button" data-szed aria-label="Edytuj ${esc(x.name)}">✏️</button><button type="button" data-szvt aria-label="Wystaw na Vinted">🏷️</button><button type="button" data-szfind aria-label="Znajdź w sklepach">🔎</button></div><button type="button" class="x" data-szdel aria-label="Usuń ${esc(x.name)}">×</button></div>`}
 function renderSzafa(){
  if(!$('#szL'))return;
  const W=data.wardrobe,by=id=>W.find(x=>x.id===id);
@@ -1637,6 +1645,7 @@ $('#szL').addEventListener('click',async e=>{
   const ph=[x.photo,...(x.more||[]).map(m=>m.id)].filter(id=>id&&!data.wardrobe.some(w=>w.photo===id||(w.more||[]).some(m=>m.id===id)));if(ph.length){const be=await szBackend();if(be)ph.forEach(id=>be.del(id))}
   renderAll();showToastPlain('Usunięto: '+x.name);return}
  if(e.target.closest('[data-szvt]')){vtOpen(x);return}
+ if(e.target.closest('[data-szfind]')){fdOpen(x);return}
  if(e.target.closest('[data-szn],[data-szed]'))edOpen('Edytuj rzecz',[{k:'name',label:'Nazwa',val:x.name,max:80},{k:'cat',label:'Kategoria',type:'select',val:x.cat,opts:SZ_CATS.map(c=>[c,c])},{k:'size',label:'Rozmiar',val:x.size||'',max:20},{k:'price',label:'Cena (zł)',type:'number',val:x.price||''},{k:'brand',label:'Marka',val:x.brand||'',max:40},{k:'cond',label:'Stan',type:'select',val:x.cond||'',opts:[['','nie podano'],...SZ_COND.map(c=>[c,c])]},{k:'desc',label:'Opis',type:'textarea',val:x.desc||'',max:600}],v=>{if(!v.name)return'Wpisz nazwę.';
   Object.assign(x,{name:v.name.slice(0,80),cat:SZ_CATS.includes(v.cat)?v.cat:x.cat,size:v.size.slice(0,20),price:trN(v.price),brand:v.brand.slice(0,40),cond:SZ_COND.includes(v.cond)?v.cond:'',desc:v.desc.slice(0,600)});save('wardrobe',x);renderAll();return null});
 });
@@ -1661,6 +1670,29 @@ async function szCutBg(blob){
  const fc=document.createElement('canvas');fc.width=W;fc.height=H;const fx=fc.getContext('2d');fx.fillStyle='#d6d6d6';fx.fillRect(0,0,W,H);fx.drawImage(oc,0,0);
  return new Promise(ok=>fc.toBlob(b=>ok(b),'image/jpeg',.86))}
 async function szPrep(file,st){const b=await szShrink(file);if(!szBgOn())return b;if(st)st('Wycinam tło…');try{return(await szCutBg(b))||b}catch(e){console.warn('tło',e);return b}}
+/* Szafa: szukanie tej samej rzeczy w sklepach (tylko strona: Gemini + Google) */
+var fdCur=null;
+async function fdOpen(x){fdCur=x;$('#fdL').innerHTML='';$('#fdS').innerHTML='';$('#fdP').hidden=true;$('#fdNo').hidden=!x.shop;$('#fdM').classList.add('on');
+ if(!(WEB&&API)){$('#fdT').textContent='To działa na stronie mojdzienn.vercel.app (tam AI szuka w Google). Tu możesz tylko otworzyć wyszukiwanie:';$('#fdL').innerHTML=`<a class="btnLike" href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent([x.brand,x.name].filter(Boolean).join(' '))}" target="_blank" rel="noopener">Szukaj „${esc([x.brand,x.name].filter(Boolean).join(' '))}” w Google Zakupy</a>`;return}
+ $('#fdT').textContent='Szukam tej rzeczy w sklepach… (do 30 s)';
+ try{let image='';const u=szUrl(x);if(u){try{const b=await(await fetch(u)).blob();image=await szB64(b.size>1.5e6?await szShrink(b):b)}catch(e){}}
+  const r=await fetch('/api/mojdzien/szafa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'find',image,name:[x.brand,x.name].filter(Boolean).join(' ')})});
+  if(fdCur!==x)return;if(!r.ok){$('#fdT').textContent=r.status===429?'Darmowy limit wyszukiwań na chwilę się skończył. Spróbuj za kilka minut.':'Nie udało się wyszukać. Spróbuj ponownie.';return}
+  const v=await r.json(),L=(v.results||[]).filter(o=>/^https:\/\//.test(o.image)&&/^https:\/\//.test(o.url));
+  $('#fdT').textContent=L.length?(v.name?'Rozpoznałem: '+v.name+'. ':'')+(v.exact?'Wybierz, która to Twoja rzecz:':'Nie mam pewności, że to dokładnie ta rzecz. Najbardziej podobne:'):(v.name?'Rozpoznałem: '+v.name+'. ':'')+'Otwórz wyszukiwanie, znajdź swoją rzecz w sklepie, skopiuj link do produktu i wklej go poniżej. Wstawię zdjęcia ze sklepu.';
+  fdLinks(x,v.query||v.name||'');
+  $('#fdL').innerHTML=L.map((o,i)=>`<div class="fdI"><img src="${esc(o.image)}" alt="" referrerpolicy="no-referrer" onerror="this.closest('.fdI').remove()"><div><b>${esc(o.title||o.site)}</b><small>${esc(o.site)}</small><div class="row"><button type="button" class="primary" data-fdok="${i}">✅ To ta</button><a class="btnLike" href="${esc(o.url)}" target="_blank" rel="noopener">Sklep</a></div></div></div>`).join('');fdCur._res=L;if(L.length)fdLinks(x,v.query||v.name||'');
+ }catch(e){$('#fdT').textContent='Nie udało się wyszukać. Spróbuj ponownie.'}}
+function fdLinks(x,q){const u=szUrl(x),q2=q||[x.brand,x.name].filter(Boolean).join(' ');
+ $('#fdS').innerHTML=(/^https:\/\//.test(u)?`<a class="btnLike" href="https://lens.google.com/uploadbyurl?url=${encodeURIComponent(u)}" target="_blank" rel="noopener">📷 Szukaj zdjęciem (Google Lens)</a>`:'')+`<a class="btnLike" href="https://www.google.com/search?tbm=shop&q=${encodeURIComponent(q2)}" target="_blank" rel="noopener">🛍️ Szukaj „${esc(q2.slice(0,40))}”</a>`;$('#fdP').hidden=false}
+$('#fdGo').addEventListener('click',async()=>{const x=fdCur,url=$('#fdU').value.trim();if(!x)return;if(!/^https:\/\/\S+\.\S+/.test(url)){$('#fdT').textContent='Wklej pełny link do strony produktu (zaczyna się od https://).';return}
+ $('#fdT').textContent='Pobieram zdjęcie ze sklepu…';try{const r=await fetch('/api/mojdzien/szafa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'page',url})});
+  if(!r.ok){$('#fdT').textContent='Nie udało się pobrać zdjęcia z tej strony. Spróbuj link innego sklepu.';return}const o=await r.json();
+  x.shop={title:String(o.title||'').slice(0,140),url:o.url,image:o.image,site:String(o.site||'').slice(0,60)};save('wardrobe',x);$('#fdU').value='';$('#fdM').classList.remove('on');renderAll();showToastPlain('Wstawiono zdjęcie ze sklepu '+x.shop.site)}catch(e){$('#fdT').textContent='Nie udało się pobrać zdjęcia. Spróbuj ponownie.'}});
+$('#fdL').addEventListener('click',e=>{const b=e.target.closest('[data-fdok]');if(!b||!fdCur||!fdCur._res)return;const o=fdCur._res[+b.dataset.fdok];const x=fdCur;delete x._res;
+ x.shop={title:String(o.title||'').slice(0,140),url:o.url,image:o.image,site:String(o.site||'').slice(0,60)};save('wardrobe',x);$('#fdM').classList.remove('on');renderAll();showToastPlain('Wstawiono zdjęcie ze sklepu '+x.shop.site)});
+$('#fdNo').addEventListener('click',()=>{if(!fdCur)return;delete fdCur.shop;delete fdCur._res;save('wardrobe',fdCur);$('#fdM').classList.remove('on');renderAll()});
+$('#fdX').addEventListener('click',()=>{if(fdCur)delete fdCur._res;fdCur=null;$('#fdM').classList.remove('on')});
 /* Szafa: ręczne dodawanie rzeczy (zdjęcia + rozmiar + cena) i wystawianie na Vinted */
 var szMFiles=[],vtCur=null;
 $('#szMC').innerHTML=SZ_CATS.map(c=>`<option>${esc(c)}</option>`).join('');$('#szMC').value='Góra';

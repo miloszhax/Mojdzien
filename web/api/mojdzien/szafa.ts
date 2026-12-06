@@ -5,6 +5,7 @@
  * GET                                        -> {ok} albo 503, gdy brak klucza
  * POST {action:"describe", image:"base64"}   -> {items:[{name,cat,color,style,season}]}
  * POST {action:"find", image?:"base64", name?}  -> {name, results:[{title,url,image,site}]} (zdjęcia produktu ze sklepów)
+ * POST {action:"page", url}                  -> {title,url,image,site} ze strony produktu (og:image)
  * GET ?find=opis                            -> to samo bez zdjęcia (do sprawdzania)
  * POST {action:"outfit", want, today, inventory:[{id,cat,name,color,style,season}]}
  *                                            -> {outfits:[{title,items,why}], missing}
@@ -66,7 +67,23 @@ async function findProduct(image: string, name: string) {
     },
   ];
   if (image) parts.push({ inline_data: { mime_type: "image/jpeg", data: image } });
-  const g = await askGeminiSearch(parts);
+  let g: { text: string; links: { uri: string; title: string }[] };
+  try {
+    g = await askGeminiSearch(parts);
+  } catch {
+    // Wyszukiwarka Google w Gemini wymaga płatnego planu (darmowy limit = 0). Wtedy samo rozpoznanie + zapytanie do wyszukania.
+    const idp: unknown[] = [
+      {
+        text:
+          (image ? "Na zdjęciu jest ubranie, buty albo dodatek" : `Ubranie: "${name.replace(/"/g, "'")}"`) +
+          (image && name ? ` (opis: ${name.replace(/"/g, "'")})` : "") +
+          '. Rozpoznaj możliwie dokładnie markę i model. Zwróć wyłącznie JSON: {"name":"marka i model albo dokładny opis po polsku","query":"krótkie zapytanie do wyszukiwarki sklepów, np. Nike Air Force 1 07 białe"}.',
+      },
+    ];
+    if (image) idp.push({ inline_data: { mime_type: "image/jpeg", data: image } });
+    const v = (await askGemini(idp)) as { name?: unknown; query?: unknown };
+    return { name: s(v?.name, 120), query: s(v?.query, 120) || s(v?.name, 120) || name, exact: false, results: [] as { title: string; url: string; image: string; site: string }[] };
+  }
   let v: { name?: unknown; exact?: unknown; links?: unknown[] } = {};
   try {
     v = JSON.parse((g.text.match(/\{[\s\S]*\}/) || ["{}"])[0]);
@@ -81,7 +98,7 @@ async function findProduct(image: string, name: string) {
   const got = (await Promise.all(uniq.map(productOf))).filter(Boolean) as { title: string; url: string; image: string; site: string }[];
   const seen = new Set<string>();
   const results = got.filter((x) => (seen.has(x.image) || seen.has(x.url) ? false : (seen.add(x.image), seen.add(x.url), true))).slice(0, 6);
-  return { name: s(v.name, 120), exact: v.exact === true, results };
+  return { name: s(v.name, 120), query: s(v.name, 120) || name, exact: v.exact === true, results };
 }
 
 export async function GET(req: Request): Promise<Response> {
@@ -132,6 +149,18 @@ export async function POST(request: Request): Promise<Response> {
       const name = s(body.name, 120);
       if (!img && !name) return json({ error: "zle-dane" }, 400);
       return json(await findProduct(img, name));
+    }
+    if (body.action === "page") {
+      const url = s(body.url, 800);
+      let u: URL;
+      try {
+        u = new URL(url);
+      } catch {
+        return json({ error: "zly-link" }, 400);
+      }
+      if (u.protocol !== "https:" || /^(localhost|\d+\.\d+\.\d+\.\d+|\[.*\])$/i.test(u.hostname) || !u.hostname.includes(".")) return json({ error: "zly-link" }, 400);
+      const p = await productOf(u.href);
+      return p ? json(p) : json({ error: "brak-zdjecia" }, 404);
     }
     if (body.action === "outfit") {
       const want = s(body.want, 300);

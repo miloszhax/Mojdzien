@@ -33,7 +33,9 @@ async function model(k: string): Promise<string> {
 export async function askGemini(parts: unknown[]): Promise<unknown> {
   const k = geminiKey();
   const main = await model(k);
-  const tries = [main, main, ...(main === "gemini-flash-lite-latest" ? [] : ["gemini-flash-lite-latest"])];
+  // flash-lite odpowiada w kilka sekund; pełny flash bywa bardzo wolny (nawet minuty), więc jest zapasem
+  const lite = "gemini-flash-lite-latest";
+  const tries = process.env.GEMINI_MODEL ? [main, main] : [lite, lite, ...(main === lite ? [] : [main])];
   let last = 0;
   for (let i = 0; i < tries.length; i++) {
     if (i > 0) await new Promise((r) => setTimeout(r, 700));
@@ -63,8 +65,8 @@ export async function askGemini(parts: unknown[]): Promise<unknown> {
       continue;
     }
     console.log(`gemini ${m} ${r.status} ${Date.now() - t0} ms`);
-    if (r.status === 429) throw Object.assign(new Error("limit"), { status: 429 });
-    if (r.status === 503 || r.status === 500 || r.status === 404) {
+    if (r.status === 429 || r.status === 503 || r.status === 500 || r.status === 404) {
+      if (r.status === 429 && tries[i + 1] === m) i++; // limit dotyczy modelu: od razu spróbuj innego
       last = r.status;
       continue;
     }
@@ -73,5 +75,5 @@ export async function askGemini(parts: unknown[]): Promise<unknown> {
     const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
     return JSON.parse(text.replace(/^```(json)?|```$/g, "").trim());
   }
-  throw Object.assign(new Error(`gemini ${last}`), { status: last === 503 ? 503 : 502 });
+  throw Object.assign(new Error(`gemini ${last}`), { status: last === 429 ? 429 : last === 503 ? 503 : 502 });
 }

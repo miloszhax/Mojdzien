@@ -1498,7 +1498,7 @@ async function szBackend(){
 }
 const SZ_DESC='To zdjęcie z szafy Kamila. Wypisz każde widoczne ubranie, buty lub dodatek osobno (najwyżej 25). Pomiń tło, wieszaki i meble. '
  +'Zwróć wyłącznie JSON: {"items":[{"name":"krótka nazwa po polsku z kolorem, np. granatowa bluza z kapturem","cat":"jedna z: '+SZ_CATS.join(', ')+'","color":"główny kolor","style":"styl, np. sportowy, elegancki, casual, streetwear","season":"np. lato, zima, cały rok"}]}. Jeśli nie ma ubrań, zwróć {"items":[]}.';
-function szErr(e){return e&&e.code==='busy'?'AI Google jest teraz przeciążone. Spróbuj ponownie za minutę.':e&&e.code==='rate_limited'?'Za dużo próśb naraz, spróbuj za chwilę.':e&&e.code==='not_granted'?'Claude nie ma zgody na tę funkcję. Spróbuj ponownie i zezwól.':'Coś poszło nie tak. Spróbuj ponownie.'}
+function szErr(e){return e&&e.code==='busy'?'AI Google jest teraz przeciążone. Spróbuj ponownie za minutę.':e&&e.code==='rate_limited'?'Darmowy limit AI na chwilę się skończył. Spróbuj za minutę.':e&&e.code==='not_granted'?'Claude nie ma zgody na tę funkcję. Spróbuj ponownie i zezwól.':'Coś poszło nie tak. Spróbuj ponownie.'}
 $('#szFile').addEventListener('change',async e=>{
  const files=[...e.target.files].slice(0,20);e.target.value='';if(!files.length||szBusy)return;
  const be=await szBackend();if(!be){$('#szSt').textContent='Dodawanie zdjęć nie jest tu dostępne.';return}

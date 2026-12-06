@@ -253,6 +253,8 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .prSteps{list-style:none;padding:0;counter-reset:k}.prSteps li{margin:0 0 10px;line-height:1.5;counter-increment:k}.prSteps li::before{content:counter(k) ". ";font-weight:700;color:var(--pen)}
 .prTip{background:var(--card);border-radius:12px;padding:10px 14px;margin:10px 0}
 .prBtns{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.wx{font:500 15px/1.2 Lexend,system-ui,sans-serif;margin-left:12px;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bandInk) 35%,transparent);background:color-mix(in srgb,var(--bandInk) 10%,transparent);color:inherit;vertical-align:.25em;cursor:pointer;white-space:nowrap}
+.wx small{opacity:.8;font-size:12.5px}
 /* nawyki */
 .hab{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .hab .top2{display:flex;gap:10px;align-items:center}
@@ -384,7 +386,7 @@ nav a{transition:background-color .25s,color .25s}
 </head>
 <body>
 <header class="top"><div class="in">
- <div class="headrow"><div class="date" id="today">dziś</div>
+ <div class="headrow"><div class="date"><span id="today">dziś</span><button type="button" class="wx" id="wx" hidden></button></div>
   <details class="menu" id="menuP"><summary>Profil<span id="profN" hidden></span></summary>
    <div class="themes" role="group" aria-label="Profil">
     <div class="lbl">Profil</div>
@@ -1592,6 +1594,38 @@ $('#prD').addEventListener('change',async e=>{const i=e.target.closest('[data-pr
  const old=r.photo;r.photo=String(up.id);r.url=String(up.url||'');save('recipes',r);renderAll();showToastPlain('Zdjęcie zapisane.');
  if(old&&!data.recipes.some(x=>x.photo===old)&&!data.wardrobe.some(x=>x.photo===old)){const be=await szBackend();if(be)be.del(old)}});
 prAvail();
+/* ---------- POGODA obok daty (Open-Meteo; na stronie przez /api/mojdzien/pogoda) ---------- */
+const WX_KEY=LS+'-pogoda',WX_GEO=LS+'-pogoda-gps';
+function wxDesc(c,day){const m=[[0,day?'☀️':'🌙','bezchmurnie'],[1,day?'🌤️':'🌙','przeważnie pogodnie'],[2,'⛅','częściowe zachmurzenie'],[3,'☁️','pochmurno'],[45,'🌫️','mgła'],[48,'🌫️','szadź'],
+ [51,'🌦️','lekka mżawka'],[53,'🌦️','mżawka'],[55,'🌧️','gęsta mżawka'],[56,'🌧️','marznąca mżawka'],[57,'🌧️','marznąca mżawka'],[61,'🌦️','słaby deszcz'],[63,'🌧️','deszcz'],[65,'🌧️','ulewa'],
+ [66,'🌧️','marznący deszcz'],[67,'🌧️','marznący deszcz'],[71,'🌨️','słaby śnieg'],[73,'🌨️','śnieg'],[75,'❄️','duży śnieg'],[77,'🌨️','ziarna śniegu'],[80,'🌦️','przelotny deszcz'],[81,'🌧️','przelotne opady'],
+ [82,'⛈️','silne opady'],[85,'🌨️','przelotny śnieg'],[86,'❄️','śnieżyca'],[95,'⛈️','burza'],[96,'⛈️','burza z gradem'],[99,'⛈️','burza z gradem']];
+ const f=m.find(x=>x[0]===c)||m.filter(x=>x[0]<=c).pop()||m[0];return{ico:f[1],txt:f[2]}}
+function wxShow(w){const b=$('#wx');if(!w||typeof w.temp!=='number'){b.hidden=true;return}const d=wxDesc(w.code,w.day!==false);
+ b.innerHTML=`${d.ico} ${w.temp}°C <small>${esc(d.txt)}</small>`;
+ b.title=`${d.txt}, teraz ${w.temp}°C, dziś od ${w.min}° do ${w.max}°C`+(w.city?` (${w.city}${w.precise?'':', w przybliżeniu'})`:'')+(w.precise?'':'. Kliknij, aby użyć dokładnego położenia.');
+ b.setAttribute('aria-label','Pogoda: '+b.title);b.hidden=false}
+function wxPos(ask){return new Promise(ok=>{if(!navigator.geolocation)return ok(null);
+ navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude}),()=>ok(null),{timeout:ask?15000:6000,maximumAge:30*60e3})})}
+async function wxGet(pos){
+ if(WEB&&API&&location.protocol!=='file:'){const r=await fetch('/api/mojdzien/pogoda'+(pos?`?lat=${pos.lat.toFixed(2)}&lon=${pos.lon.toFixed(2)}`:''),{cache:'no-store'});if(!r.ok)throw 0;return r.json()}
+ if(!pos)throw 0;/* w Claude tylko z położeniem z przeglądarki, gdy jest dozwolone */
+ const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.lat.toFixed(2)}&longitude=${pos.lon.toFixed(2)}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+ if(!r.ok)throw 0;const d=await r.json(),c=d.current||{};return{temp:Math.round(c.temperature_2m),code:c.weather_code|0,day:c.is_day!==0,max:Math.round(d.daily.temperature_2m_max[0]),min:Math.round(d.daily.temperature_2m_min[0]),city:'',precise:true}}
+let wxBusy=false;
+async function wxLoad(force,ask){if(wxBusy)return;wxBusy=true;try{await wxLoad2(force,ask)}finally{wxBusy=false}}
+async function wxLoad2(force,ask){
+ try{const c=JSON.parse(localStorage.getItem(WX_KEY)||'null');if(c&&c.w){wxShow(c.w);if(!force&&Date.now()-c.at<20*60e3&&c.day===today())return}}catch(e){}
+ let gps=false;try{gps=localStorage.getItem(WX_GEO)==='1'}catch(e){}
+ if(!gps&&!ask&&navigator.permissions){try{gps=(await navigator.permissions.query({name:'geolocation'})).state==='granted'}catch(e){}}
+ const pos=gps||ask?await wxPos(ask):null;if(ask&&pos)try{localStorage.setItem(WX_GEO,'1')}catch(e){}
+ try{const w=await wxGet(pos);wxShow(w);try{localStorage.setItem(WX_KEY,JSON.stringify({w,at:Date.now(),day:today()}))}catch(e){}}
+ catch(e){if(ask)showToastPlain('Nie udało się pobrać pogody dla Twojego położenia.')}
+}
+$('#wx').addEventListener('click',()=>{const t=$('#wx').title;if(/Kliknij/.test(t)){showToastPlain('Pytam o położenie, żeby pogoda była dokładna…');wxLoad(true,true)}else showToastPlain(t)});
+wxLoad();setInterval(()=>{if(!document.hidden)wxLoad()},30*60e3);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wxLoad()});
+
 
 /* ---------- FILMY I SERIALE ---------- */
 var flEdit=null,flTimer=null,flSeq=0,flSample;

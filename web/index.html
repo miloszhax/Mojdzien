@@ -3,6 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/* aplikacja na telefon (tylko na własnej stronie, nie w Claude) */
+if(/\.vercel\.app$|^localhost$/.test(location.hostname)){
+ const h=document.head,add=(t,o)=>{const e=document.createElement(t);Object.assign(e,o);h.appendChild(e)};
+ add('link',{rel:'manifest',href:'/manifest.webmanifest'});add('link',{rel:'apple-touch-icon',href:'/apple-touch-icon.png'});
+ add('meta',{name:'theme-color',content:'#1f3fbf'});add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});
+ add('meta',{name:'mobile-web-app-capable',content:'yes'});add('meta',{name:'apple-mobile-web-app-title',content:'Mój dzień'});
+ add('meta',{name:'apple-mobile-web-app-status-bar-style',content:'default'});
+ if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
+</script>
 <title>Mój dzień</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&family=Caveat:wght@600&family=Baloo+2:wght@600;800&family=MedievalSharp&display=swap" rel="stylesheet">

@@ -2,11 +2,11 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 
 const OUT = "public";
-const STATIC = ["index.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "promo.json"];
+const STATIC = ["index.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "promo.json", "ex"];
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);
-for (const f of STATIC) if (existsSync(f)) cpSync(f, `${OUT}/${f}`);
+for (const f of STATIC) if (existsSync(f)) cpSync(f, `${OUT}/${f}`, { recursive: true });
 
 const url = process.env.CONVEX_URL || process.env.NEXT_PUBLIC_CONVEX_URL || process.env.VITE_CONVEX_URL || "";
 if (url) {

@@ -268,6 +268,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .edB{display:grid;gap:10px;max-height:60vh;overflow:auto}.modal .edB textarea,.modal .edB select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;min-height:44px}
 .modal .edB textarea{min-height:110px;resize:vertical}
 .prio{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;vertical-align:.1em;color:#fff}.prio.p3{background:#d93025}.prio.p2{background:#e8710a}.prio.p1{background:#1e8e3e}
+.trImg{float:left;width:54px;height:54px;object-fit:cover;border-radius:10px;margin:0 10px 0 0;background:#fff}.trExImg{display:flex;gap:8px;margin:6px 0}.trExImg img{width:84px;height:84px;object-fit:cover;border-radius:10px;background:#fff}.trExImg.big img{flex:1;width:auto;height:auto;max-width:50%;aspect-ratio:1}
 .trW{margin:10px 0;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--paper)}.trW summary{cursor:pointer;font-weight:600;min-height:28px}.trW .btnLike{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
 #prio{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:0 10px;min-height:44px;font:inherit}
 .wxL{display:grid;gap:6px;max-height:60vh;overflow:auto}.prioRow{align-items:center}.prioRow .lbl{margin:0}.wxD{display:grid;grid-template-columns:78px 30px minmax(0,1fr) auto;gap:8px;font-size:14px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--card)}
@@ -332,7 +333,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 #szStyle{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:0 0 8px}
 .szUp{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .szSt{font-size:14px;color:var(--soft);margin:8px 0}
-.szMF{display:grid;gap:8px;margin-top:8px}.szMF input,.szMF select,.szMF textarea,.vtL input,.vtL textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}.szMF .row>*{min-width:0;flex:1}.szPv{display:flex;gap:6px;flex-wrap:wrap}.szPv img{width:64px;height:64px;object-fit:cover;border-radius:8px}#vtF .row{flex-wrap:wrap;gap:8px}#vtF .row>*{flex:1 1 130px;min-height:44px;justify-content:center;text-align:center}.vtL{display:grid;gap:4px;font-weight:600;font-size:14px;margin:6px 0}.szTag{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:var(--line);font-size:11px;color:var(--ink)}.szTag.sale{background:#0aa58b;color:#fff}.szTag.sold{background:#888;color:#fff}.szI .szAct{display:flex;gap:4px;padding:0 6px 6px}.szI .szAct button{flex:1;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;cursor:pointer}
+.szMF{display:grid;gap:8px;margin-top:8px}.szMF input,.szMF select,.szMF textarea,.vtL input,.vtL textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}.szMF .row>*{min-width:0;flex:1}.szPv{display:flex;gap:6px;flex-wrap:wrap}.szPv img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}.szPh{position:relative;display:inline-block}.szPh .x{position:absolute;top:3px;right:3px;width:24px;height:24px;min-height:0;min-width:0;display:grid;place-items:center;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;padding:0}#vtF .row{flex-wrap:wrap;gap:8px}#vtF .row>*{flex:1 1 130px;min-height:44px;justify-content:center;text-align:center}.vtL{display:grid;gap:4px;font-weight:600;font-size:14px;margin:6px 0}.szTag{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:var(--line);font-size:11px;color:var(--ink)}.szTag.sale{background:#0aa58b;color:#fff}.szTag.sold{background:#888;color:#fff}.szI .szAct{display:flex;gap:4px;padding:0 6px 6px}.szI .szAct button{flex:1;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;cursor:pointer}
 .szGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:8px 0 18px}
 .szI{position:relative;background:var(--card);border-radius:12px;overflow:hidden;font-size:13px}
 .szI img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--line)}
@@ -638,6 +639,7 @@ nav a{transition:background-color .25s,color .25s}
   <form class="add" id="trF" autocomplete="off">
    <div class="row"><input type="text" id="trEx" class="grow" list="trExL" maxlength="60" placeholder="Ćwiczenie, np. wyciskanie na ławce" aria-label="Ćwiczenie"><datalist id="trExL"></datalist>
     <input type="date" id="trD" aria-label="Data"></div>
+   <div class="trExImg" id="trExImg" hidden></div>
    <div class="seg" id="trK" role="group" aria-label="Rodzaj"><button type="button" data-tk="sila" aria-pressed="true">💪 Siłowe</button><button type="button" data-tk="cardio" aria-pressed="false">🏃 Cardio</button></div>
    <div id="trSets"></div>
    <div class="row" id="trSetBtns"><button type="button" id="trAddSet">+ Seria</button><button type="button" id="trCopySet">+ Taka sama seria</button></div>
@@ -1620,8 +1622,9 @@ $('#szL').addEventListener('click',async e=>{
 var szMFiles=[],vtCur=null;
 $('#szMC').innerHTML=SZ_CATS.map(c=>`<option>${esc(c)}</option>`).join('');$('#szMC').value='Góra';
 $('#szMCo').innerHTML='<option value="">Stan (nie musisz)</option>'+SZ_COND.map(c=>`<option>${esc(c)}</option>`).join('');
-$('#szMPh').addEventListener('change',e=>{szMFiles=[...e.target.files].filter(f=>/^image\//.test(f.type)).slice(0,5);e.target.value='';
- $('#szMPv').innerHTML=szMFiles.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join('');$('#szMSt').textContent=szMFiles.length?'Wybrano zdjęć: '+szMFiles.length+'.':''});
+function szMDraw(){$('#szMPv').innerHTML=szMFiles.map((f,i)=>`<span class="szPh"><img src="${f._u||(f._u=URL.createObjectURL(f))}" alt=""><button type="button" class="x" data-szmx="${i}" aria-label="Usuń zdjęcie ${i+1}">×</button></span>`).join('');$('#szMSt').textContent=szMFiles.length?'Wybrano zdjęć: '+szMFiles.length+' z 5.':''}
+$('#szMPh').addEventListener('change',e=>{const add=[...e.target.files].filter(f=>/^image\//.test(f.type));e.target.value='';szMFiles=[...szMFiles,...add].slice(0,5);if(szMFiles.length===5&&add.length)$('#szMSt').textContent='';szMDraw()});
+$('#szMPv').addEventListener('click',e=>{const b=e.target.closest('[data-szmx]');if(!b)return;const f=szMFiles.splice(+b.dataset.szmx,1)[0];if(f&&f._u)URL.revokeObjectURL(f._u);szMDraw()});
 $('#szMF').addEventListener('submit',async e=>{e.preventDefault();if(szBusy)return;let name=$('#szMN').value.trim();
  if(!szMFiles.length&&!name){$('#szMSt').textContent='Dodaj zdjęcie albo wpisz nazwę.';return}
  const be=await szBackend();if(szMFiles.length&&!be){$('#szMSt').textContent='Zapisywanie zdjęć nie jest tu dostępne.';return}
@@ -1661,20 +1664,34 @@ async function szAvail(){
 szAvail();jdAvail();
 /* ---------- TRENINGI: ćwiczenia, serie, postępy ---------- */
 var TR_BASE=['Wyciskanie na ławce','Przysiad ze sztangą','Martwy ciąg','Wyciskanie nad głowę','Podciąganie','Pompki','Wiosłowanie sztangą','Uginanie ramion ze sztangą','Dipy','Wykroki','Plank','Bieganie','Rower','Pływanie','Spacer','Orbitrek','Skakanka'];
+var EX_CAT=[["Barbell_Incline_Bench_Press_-_Medium_Grip", "Wyciskanie na skosie", "skos|incline"], ["Close-Grip_Barbell_Bench_Press", "Wyciskanie wąsko", "wąsk|wask|close"], ["Dumbbell_Bench_Press", "Wyciskanie hantli na ławce", "hantl.*ław|hantl.*law|dumbbell bench"], ["Barbell_Bench_Press_-_Medium_Grip", "Wyciskanie na ławce", "ławk|ławc|lawk|lawc|bench|klata|klatk"], ["Arnold_Dumbbell_Press", "Arnoldki", "arnold"], ["Dumbbell_Shoulder_Press", "Wyciskanie hantli nad głowę", "hantl.*(głow|glow|bark)|shoulder press"], ["Barbell_Shoulder_Press", "Wyciskanie nad głowę", "nad głow|nad glow|żołniersk|zolniersk|ohp|military|bark"], ["Front_Squat_Clean_Grip", "Przysiad przedni", "przysiad przedni|front squat"], ["Goblet_Squat", "Przysiad goblet", "goblet"], ["Bodyweight_Squat", "Przysiad bez obciążenia", "przysiad bez|przysiady bez|bodyweight squat"], ["Barbell_Hack_Squat", "Hack przysiad", "hack"], ["Barbell_Squat", "Przysiad ze sztangą", "przysiad|squat"], ["Romanian_Deadlift", "Martwy ciąg rumuński", "rumuń|rumun|romanian|rdl"], ["Barbell_Deadlift", "Martwy ciąg", "martwy|deadlift"], ["Chin-Up", "Podciąganie podchwytem", "podchwyt|chin"], ["Wide-Grip_Lat_Pulldown", "Ściąganie drążka", "ściągan|sciagan|wyciąg górn|wyciag gorn|pulldown|lat"], ["Pullups", "Podciąganie", "podciąg|podciag|pull.?up|drążek|drazek"], ["Pushups", "Pompki", "pompk|push.?up"], ["Seated_Cable_Rows", "Wiosłowanie na wyciągu", "wiosł.*wyciąg|wiosl.*wyciag|cable row|wyciąg dol|wyciag dol"], ["Rowing_Stationary", "Ergometr wioślarski", "ergometr|wioślarz|wioslarz|rowing machine"], ["Bent_Over_Barbell_Row", "Wiosłowanie sztangą", "wiosł|wiosl|row"], ["Hammer_Curls", "Uginanie młotkowe", "młotk|mlotk|hammer"], ["Barbell_Curl", "Uginanie ramion", "uginanie ramion|biceps|curl|uginanie ze|uginanie hant"], ["Triceps_Pushdown", "Prostowanie ramion na wyciągu", "prostowanie ramion|triceps|pushdown"], ["EZ-Bar_Skullcrusher", "Francuskie wyciskanie", "francusk|skull"], ["Dips_-_Triceps_Version", "Dipy", "dip|pompki na poręcz|porecz"], ["Bodyweight_Walking_Lunge", "Wykroki", "wykrok|zakrok|lunge|bułgar|bulgar"], ["Leg_Press", "Suwnica", "suwnic|leg press|prasa"], ["Leg_Extensions", "Prostowanie nóg", "prostowanie nóg|prostowanie nog|leg extension|czwórgł"], ["Lying_Leg_Curls", "Uginanie nóg", "uginanie nóg|uginanie nog|leg curl|dwugł"], ["Standing_Calf_Raises", "Wspięcia na palce", "łydk|lydk|wspięc|wspiec|calf"], ["Barbell_Hip_Thrust", "Hip thrust", "hip thrust|unoszenie bioder"], ["Barbell_Glute_Bridge", "Mostek biodrowy", "mostek|glute bridge|pośladk|poslad"], ["Side_Lateral_Raise", "Unoszenie hantli bokiem", "bokiem|lateral|wznos"], ["Face_Pull", "Face pull", "face"], ["Dumbbell_Flyes", "Rozpiętki", "rozpięt|rozpiet|fly|butterfly|motylk"], ["Barbell_Shrug", "Szrugsy", "szrug|shrug|kaptur"], ["Hyperextensions_Back_Extensions", "Wyprosty tułowia", "wyprost|hiperekst|hyperext|prostowniki"], ["Good_Morning", "Dzień dobry", "dzień dobry|dzien dobry|good morning"], ["Hanging_Leg_Raise", "Unoszenie nóg w zwisie", "unoszenie nóg|unoszenie nog|leg raise|zwis"], ["Russian_Twist", "Rosyjski skręt", "rosyjsk|russian|skręt|skret"], ["Crunch_-_Hands_Overhead", "Brzuszki", "brzusz|crunch|sit.?up|spięc|spiec|brzuch"], ["Plank", "Plank", "plank|deska"], ["Mountain_Climbers", "Wspinaczka", "wspinacz|mountain"], ["Burpees", "Burpees", "burpe|padnij"], ["Jumping_Jacks", "Pajacyki", "pajac|jumping jack"], ["One-Arm_Kettlebell_Swings", "Swing kettlebell", "kettl|odważnik|odwaznik|swing"], ["Front_Box_Jump", "Wskoki na skrzynię", "skrzyn|box jump|wskok"], ["Barbell_Step_Ups", "Wejścia na skrzynię", "step|wejścia|wejscia"], ["Superman", "Superman", "superman"], ["Rope_Jumping", "Skakanka", "skakank|rope"], ["Elliptical_Trainer", "Orbitrek", "orbitrek|elipt"], ["Stairmaster", "Schody", "schod|stair"], ["Bicycling_Stationary", "Rower stacjonarny", "rower stacjonar|rowerek|spinning"], ["Bicycling", "Rower", "rower|bik|cycl"], ["Running_Treadmill", "Bieganie", "bieg|bież|biez|run|jogging|trucht"], ["Walking_Treadmill", "Spacer", "spacer|marsz|chód|chod|walk|nordic"]];
+var trAiAsked;
+function trRx(name){const n=String(name||'').toLowerCase();if(!n||!EX_CAT)return'';const c=EX_CAT.find(([,,rx])=>new RegExp(rx,'i').test(n));return c?c[0]:''}
+function trImgId(name){const n=String(name||'').trim().toLowerCase();const w=data.workouts.find(x=>x.ex.toLowerCase()===n&&x.img);if(w)return w.img==='-'?'':w.img;return trRx(n)}
+function trImgTag(name,cls){const id=trImgId(name);return id?`<img class="${cls||'trImg'}" src="ex/${esc(id)}_0.jpg" alt="" loading="lazy" onerror="this.remove()">`:''}
+async function trAiImg(name){trAiAsked=trAiAsked||new Set();const n=String(name||'').trim();const k=n.toLowerCase();if(!n||trAiAsked.has(k)||trImgId(n)||data.workouts.some(x=>x.ex.toLowerCase()===k&&x.img))return;trAiAsked.add(k);
+ const list=EX_CAT.map(([i,pl])=>[i,pl]);let id='';
+ try{if(WEB&&API){const r=await fetch('/api/mojdzien/cwiczenie',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:n,list})});if(!r.ok)return;id=String((await r.json()).id||'')}
+  else{const sm=await szSampleGet();if(!sm)return;const v=await sm.json('Użytkownik wpisał w dzienniku treningowym ćwiczenie: "'+n.replace(/"/g,"'")+'". Wybierz z listy ćwiczenie, które jest tym samym albo bardzo podobnym ruchem (id | nazwa):\n'+list.map(x=>x.join(' | ')).join('\n')+'\nZwróć wyłącznie JSON: {"id":"id z listy"} albo {"id":""}, jeśli nic nie pasuje.',{modelTier:'fast'});id=String((v&&v.id)||'')}}
+ catch(e){return}
+ if(!EX_CAT.some(([i])=>i===id))id='-';
+ data.workouts.filter(x=>x.ex.toLowerCase()===k).forEach(x=>{x.img=id;save('workouts',x)});renderAll()}
+function trPrev(){const id=trImgId($('#trEx').value);$('#trExImg').innerHTML=id?`<img src="ex/${esc(id)}_0.jpg" alt="" onerror="this.remove()"><img src="ex/${esc(id)}_1.jpg" alt="" onerror="this.remove()">`:'';$('#trExImg').hidden=!id}
 var trKind='sila',trSetsV=[{r:'',w:''}],trView='log',trEdit=null;
 try{trView=localStorage.getItem(LS+'-tr-widok')==='prog'?'prog':'log'}catch(e){}
 const trN=v=>{v=Math.round(parseFloat(String(v).replace(',','.'))*100)/100;return isFinite(v)&&v>=0&&v<100000?v:0};
 const tr1RM=s=>s.w&&s.r?s.w*(1+Math.min(s.r,30)/30):0;
 function trDrawSets(){$('#trSets').innerHTML=trSetsV.map((x,i)=>`<div class="trSet"><b>Seria ${i+1}</b><input type="number" data-sr="${i}" value="${esc(x.r)}" min="0" inputmode="numeric" placeholder="powt." aria-label="Powtórzenia, seria ${i+1}"><input type="number" data-sw="${i}" value="${esc(x.w)}" min="0" step="any" inputmode="decimal" placeholder="kg" aria-label="Ciężar w kg, seria ${i+1}"><button type="button" class="x" data-sd="${i}" aria-label="Usuń serię">×</button></div>`).join('')}
 function trSetKind(k){trKind=k;document.querySelectorAll('#trK [data-tk]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tk===k));$('#trSets').hidden=$('#trSetBtns').hidden=k!=='sila';$('#trCardio').hidden=k!=='cardio'}
-function trReset(){trEdit=null;trSetsV=[{r:'',w:''}];['#trEx','#trDur','#trDist','#trKcal','#trNote'].forEach(q=>$(q).value='');$('#trD').value=today();trSetKind('sila');trDrawSets();$('#trF button.primary').textContent='💾 Zapisz ćwiczenie'}
-trReset();
+function trReset(){trEdit=null;trSetsV=[{r:'',w:''}];['#trEx','#trDur','#trDist','#trKcal','#trNote'].forEach(q=>$(q).value='');$('#trD').value=today();trSetKind('sila');trDrawSets();if($('#trExImg'))trPrev();$('#trF button.primary').textContent='💾 Zapisz ćwiczenie'}
+trReset();renderTreningi();
 $('#trSets').addEventListener('input',e=>{const r=e.target.dataset.sr,w=e.target.dataset.sw;if(r!=null)trSetsV[+r].r=e.target.value;if(w!=null)trSetsV[+w].w=e.target.value});
 $('#trSets').addEventListener('click',e=>{const d=e.target.closest('[data-sd]');if(!d)return;trSetsV.splice(+d.dataset.sd,1);if(!trSetsV.length)trSetsV=[{r:'',w:''}];trDrawSets()});
 $('#trAddSet').addEventListener('click',()=>{trSetsV.push({r:'',w:''});trDrawSets();const i=$('#trSets').querySelectorAll('[data-sr]');i[i.length-1].focus()});
 $('#trCopySet').addEventListener('click',()=>{const l=trSetsV[trSetsV.length-1];trSetsV.push({...l});trDrawSets()});
 $('#trK').addEventListener('click',e=>{const b=e.target.closest('[data-tk]');if(b)trSetKind(b.dataset.tk)});
-$('#trEx').addEventListener('change',()=>{if(trEdit)return;const n=$('#trEx').value.trim().toLowerCase();const last=[...data.workouts].filter(w=>w.ex.toLowerCase()===n).sort((a,b)=>(b.date+b.created)>(a.date+a.created)?1:-1)[0];
+$('#trEx').addEventListener('input',trPrev);
+$('#trEx').addEventListener('change',()=>{trPrev();if(trEdit)return;const n=$('#trEx').value.trim().toLowerCase();const last=[...data.workouts].filter(w=>w.ex.toLowerCase()===n).sort((a,b)=>(b.date+b.created)>(a.date+a.created)?1:-1)[0];
  const blank=trSetsV.every(s=>s.r===''&&s.w==='');if(last){if(!blank)return;trSetKind(last.kind);if(last.kind==='sila'&&last.sets.length){trSetsV=last.sets.map(s=>({r:s.r,w:s.w}));trDrawSets();$('#trSt').textContent='Wpisałem serie z ostatniego razu ('+nice(last.date)+'). Popraw, jeśli dziś było inaczej.'}}
  else if(/bieg|rower|pływ|spacer|orbitrek|skakank|marsz|wiosłowanie na ergometrze/i.test(n))trSetKind('cardio')});
 const TR_SPORT=[[/run|bieg/i,'Bieganie'],[/bik|cycl|rower/i,'Rower'],[/swim|pływ/i,'Pływanie'],[/walk|hik|spacer|marsz/i,'Spacer']];
@@ -1701,7 +1718,7 @@ $('#trF').addEventListener('submit',e=>{e.preventDefault();const ex=$('#trEx').v
  if(trKind==='sila'){it.sets=trSetsV.map(s=>({r:Math.round(trN(s.r)),w:trN(s.w)})).filter(s=>s.r||s.w);if(!it.sets.length){$('#trSt').textContent='Wpisz powtórzenia (i ciężar, jeśli był) w co najmniej jednej serii.';return}}
  else{it.sets=[];it.dur=trN($('#trDur').value);it.dist=trN($('#trDist').value);it.kcal=Math.round(trN($('#trKcal').value));if(!it.dur&&!it.dist){$('#trSt').textContent='Wpisz czas albo dystans.';return}}
  const prevBest=trBest(ex,it.date);let w=trEdit&&data.workouts.find(x=>x.id===trEdit);
- if(w)Object.assign(w,it);else{w={id:'w'+newId(),...it,created:Date.now()};data.workouts.push(w)}save('workouts',w);popId=w.id;
+ if(w)Object.assign(w,it);else{w={id:'w'+newId(),...it,created:Date.now()};data.workouts.push(w)}save('workouts',w);popId=w.id;if(!trImgId(w.ex))trAiImg(w.ex);
  const nb=trScore(w);$('#trSt').textContent=(nb>0&&nb>prevBest&&prevBest>0?'🏆 Nowy rekord w „'+ex+'”! ':'Zapisano: '+ex+'. ');trReset();renderAll()});
 function trScore(w){return w.kind==='sila'?Math.max(0,...w.sets.map(tr1RM),...w.sets.filter(s=>!s.w).map(s=>s.r/100)):w.dist||w.dur/100}
 function trBest(ex,before){const n=ex.toLowerCase();return Math.max(0,...data.workouts.filter(w=>w.ex.toLowerCase()===n&&(!before||w.date<=before)).map(trScore))}
@@ -1713,19 +1730,20 @@ function renderTreningi(){
  if(!$('#trL'))return;const W=data.workouts;
  document.querySelectorAll('#trSeg [data-tv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tv===trView));$('#trLogV').hidden=trView!=='log';$('#trProgV').hidden=trView!=='prog';
  if(!$('#trD').value)$('#trD').value=today();if(!$('#trSets').innerHTML)trDrawSets();
- const names=[...new Set([...W.map(w=>w.ex),...TR_BASE])];$('#trExL').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
+ const names=[...new Set([...W.map(w=>w.ex),...TR_BASE])];[...new Set(W.map(w=>w.ex))].filter(n=>!trImgId(n)).slice(0,5).forEach(n=>setTimeout(()=>trAiImg(n),1500));$('#trExL').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
  if(!W.length){$('#trL').innerHTML='<div class="empty"><b>Dziennik treningów</b>Wpisz ćwiczenie, serie (powtórzenia i ciężar) albo czas i dystans przy cardio. W „Postępy” zobaczysz rekordy i wykres.</div>'}
  else{const days=[...new Set(W.map(w=>w.date))].sort().reverse().slice(0,30);
   $('#trL').innerHTML=days.map(d=>{const L=W.filter(w=>w.date===d).sort((a,b)=>a.created-b.created);
    return`<h2 class="trDay">${d===today()?'Dziś':d===shift(today(),-1)?'Wczoraj':nice(d)} <small>${L.length}</small></h2><ul>${L.map(w=>{const pr=trScore(w)>0&&trScore(w)>=trBest(w.ex)&&W.filter(x=>x.ex.toLowerCase()===w.ex.toLowerCase()).length>1;
-    return`<li class="${fx(w.id)}" data-id="${esc(w.id)}"><div class="body" data-edit title="Kliknij, aby edytować"><div class="t">${w.kind==='cardio'?'🏃':'💪'} ${esc(w.ex)}${pr?'<span class="trPR">🏆 rekord</span>':''}</div><div class="trSum">${esc(trSum(w))}</div>${w.note?`<div class="dtD">${esc(w.note)}</div>`:''}</div><button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`}).join('')}</ul>`}).join('')}
+    return`<li class="${fx(w.id)}" data-id="${esc(w.id)}"><div class="body" data-edit title="Kliknij, aby edytować">${trImgTag(w.ex)}<div class="t">${trImgId(w.ex)?'':(w.kind==='cardio'?'🏃 ':'💪 ')}${esc(w.ex)}${pr?'<span class="trPR">🏆 rekord</span>':''}</div><div class="trSum">${esc(trSum(w))}</div>${w.note?`<div class="dtD">${esc(w.note)}</div>`:''}</div><button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`}).join('')}</ul>`}).join('')}
  renderTrProg();
 }
+function trProgImg(n){const id=trImgId(n);let el=$('#trPImg');if(!el){el=document.createElement('div');el.id='trPImg';el.className='trExImg big';$('#trP').before(el)}el.innerHTML=id?`<img src="ex/${esc(id)}_0.jpg" alt="Początek ruchu" onerror="this.remove()"><img src="ex/${esc(id)}_1.jpg" alt="Koniec ruchu" onerror="this.remove()">`:'';el.hidden=!id}
 function renderTrProg(){
  const W=data.workouts,ex=[...new Set(W.map(w=>w.ex))].sort((a,b)=>a.localeCompare(b,'pl'));const sel=$('#trPx'),cur=sel.value;
  sel.innerHTML=ex.length?ex.map(n=>`<option${n===cur?' selected':''}>${esc(n)}</option>`).join(''):'<option value="">Brak ćwiczeń</option>';
- const n=sel.value;if(!n){$('#trP').innerHTML='<div class="empty"><b>Postępy</b>Zapisz pierwsze ćwiczenia w Dzienniku, a tu pojawią się rekordy i wykres.</div>';return}
- const L=W.filter(w=>w.ex===n).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.created-b.created),car=L[L.length-1].kind==='cardio';
+ const n=sel.value;if(!n){trProgImg('');$('#trP').innerHTML='<div class="empty"><b>Postępy</b>Zapisz pierwsze ćwiczenia w Dzienniku, a tu pojawią się rekordy i wykres.</div>';return}
+ trProgImg(n);const L=W.filter(w=>w.ex===n).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.created-b.created),car=L[L.length-1].kind==='cardio';
  const byDay={};L.forEach(w=>{const v=car?(w.dist||0):Math.max(0,...w.sets.map(tr1RM));const p=byDay[w.date];byDay[w.date]=Math.max(p||0,v)});
  const pts=Object.entries(byDay).filter(([,v])=>v>0);let st='';
  if(car){const best=Math.max(0,...L.map(w=>w.dist||0)),tot=L.reduce((a,w)=>a+(w.dist||0),0),tm=L.reduce((a,w)=>a+(w.dur||0),0),bp=Math.min(...L.filter(w=>w.dur&&w.dist).map(w=>w.dur/w.dist));
@@ -1847,7 +1865,7 @@ function renderPrzepisy(){
  const vis=R.filter(r=>!q||(r.name+' '+r.ingredients.map(i=>i.item).join(' ')).toLowerCase().includes(q)).sort((a,b)=>(b.created||0)-(a.created||0));
  $('#prL').innerHTML=vis.length?`<h2>Przepisy <small>${vis.length}</small></h2><div class="prGrid">${vis.map(r=>`<button type="button" class="prC${fx(r.id)}" data-pr="${esc(r.id)}">${prPic(r)}<div class="n">${esc(r.name)}<small>${[r.time?flTime(r.time):'',r.macro?r.macro.kcal+' kcal':'',r.ingredients.length+' skł.'].filter(Boolean).join(' · ')}</small></div></button>`).join('')}</div>`:'<div class="empty">Nic nie pasuje do wyszukiwania.</div>';
 }
-$('#prL').addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(!b)return;prOpen=b.dataset.pr;renderPrzepisy();renderTreningi();$('#s-przepisy').scrollIntoView({block:'start'})});
+$('#prL').addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(!b)return;prOpen=b.dataset.pr;renderPrzepisy();$('#s-przepisy').scrollIntoView({block:'start'})});
 $('#prD').addEventListener('click',async e=>{
  const r=data.recipes.find(x=>x.id===prOpen);if(!r)return;
  if(e.target.closest('[data-prback]')){prOpen=null;renderPrzepisy();return}
@@ -2342,7 +2360,7 @@ function sweepDone(){if(!['cloud','web','local'].includes(mode)||editing)return;
   if(now-t.doneAt>=DONE_TTL){data.tasks=data.tasks.filter(x=>x!==t);remove('tasks',t.id);gone++}});
  return gone||fix}
 setInterval(()=>{sweepAt=0;if(sweepDone())renderAll()},60e3);
-function renderAll(){sweepDone();renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();
+function renderAll(){sweepDone();renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();renderTreningi();
  seen=new Set();KINDS.forEach(k=>data[k].forEach(x=>seen.add(x.id)));seenReady=true;popId=null}
 
 /* ---------- cofnij usunięcie ---------- */

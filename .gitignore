@@ -1,2 +1,5 @@
 node_modules/
 dist/
+web/public/
+web/convex/_generated/
+.env.local

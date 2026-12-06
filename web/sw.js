@@ -1,5 +1,5 @@
 // Mój dzień: działanie bez internetu. Strona: najpierw sieć, w razie braku kopia.
-const CACHE = "mojdzien-v2";
+const CACHE = "mojdzien-v5";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -16,7 +16,7 @@ self.addEventListener("fetch", (e) => {
   e.respondWith(
     fetch(req)
       .then((res) => {
-        if (res.ok && (req.mode === "navigate" || SHELL.includes(url.pathname))) {
+        if (res.ok && (req.mode === "navigate" || SHELL.includes(url.pathname) || url.pathname === "/convex.js")) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req.mode === "navigate" ? "/" : req, copy));
         }

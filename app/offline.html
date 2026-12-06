@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>window.MD_CONVEX_URL="__MD_CONVEX_URL__"</script>
 <script>/* aplikacja na telefon (tylko na własnej stronie, nie w Claude) */
 if(/\.vercel\.app$|^localhost$/.test(location.hostname)){
  const h=document.head,add=(t,o)=>{const e=document.createElement(t);Object.assign(e,o);h.appendChild(e)};
@@ -741,7 +742,43 @@ async function localCall(action,name,pin,d){
  if(action==='delete'){delete all[k];lput(all);return{status:200,ok:true}}
  return{status:400};
 }
+/* Convex: baza na żywo (adres wstawia budowanie strony); bez niego stara baza /api/mojdzien */
+const CVX_URL=/^https:\/\/[a-z0-9-]+\.convex\.cloud\/?$/.test(window.MD_CONVEX_URL||'')?window.MD_CONVEX_URL:null;
+let cvx=null,cvxUnsub=null;
+async function cvxClient(){
+ if(!CVX_URL)return null;if(cvx)return cvx;
+ if(!window.convex)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='/convex.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+ cvx=new convex.ConvexClient(CVX_URL);return cvx;
+}
+const CP=()=>convex.anyApi.profiles;
+async function legacyCall(action,name,pin,d){
+ try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name,pin,data:d})});
+  let j={};try{j=await r.json()}catch(e){}return{status:r.status,...j}}catch(e){return{status:0}}
+}
+async function cvxCall(action,name,pin,d){
+ const c=await cvxClient();
+ if(action==='create')return await c.mutation(CP().create,{name,pin});
+ if(action==='login'){
+  const r=await c.mutation(CP().login,{name,pin});
+  if(!r.ok&&r.missing){const old=await legacyCall('login',name,pin);if(old.ok){const n=await c.mutation(CP().create,{name,pin,data:old.data||{}});if(n.ok)return n}}
+  return r;
+ }
+ if(!webUser||!webUser.token)return{status:401};
+ if(action==='save')return await c.mutation(CP().save,{token:webUser.token,data:d});
+ if(action==='delete')return await c.mutation(CP().remove,{token:webUser.token,pin});
+ return{status:400};
+}
+function cvxWatch(){
+ if(cvxUnsub){try{cvxUnsub()}catch(e){}cvxUnsub=null}
+ if(!cvx||!webUser||!webUser.token)return;
+ cvxUnsub=cvx.onUpdate(CP().get,{token:webUser.token},res=>{
+  if(!res){if(mode==='web')webOutNow('Sesja wygasła, zaloguj się ponownie.');return}
+  if(mode!=='web'||webDirty||webSaving||editing)return;
+  if(JSON.stringify(res.data)!==JSON.stringify(payload())){setData(res.data);renderAll()}
+ });
+}
 async function webCall(action,name,pin,d){
+ if(webBackend==='remote'&&CVX_URL){try{return await cvxCall(action,name,pin,d)}catch(e){return{status:0}}}
  if(webBackend==='remote'){
   try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name,pin,data:d})});
    if(r.status===503||r.status===404){webBackend='local'}else{let j={};try{j=await r.json()}catch(e){}return{status:r.status,...j}}
@@ -750,11 +787,12 @@ async function webCall(action,name,pin,d){
  return localCall(action,name,pin,d);
 }
 function setData(d){KINDS.forEach(k=>data[k]=Array.isArray(d&&d[k])?d[k]:[])}
-function enterWeb(name,pin,d){
- webUser={name,pin};setData(d);mode='web';seenReady=false;editing=null;
+function enterWeb(name,pin,d,token){
+ webUser={name,pin,token:token||null};setData(d);mode='web';seenReady=false;editing=null;
  try{localStorage.setItem(SKEY,JSON.stringify(webUser))}catch(e){}
  $('#status').textContent=webBackend==='remote'?'Profil „'+name+'”: wpisy zapisują się na serwerze i są widoczne na każdym urządzeniu po zalogowaniu.':'Profil „'+name+'”: wpisy zapisują się tylko w tej przeglądarce.';
- $('#webM').classList.remove('on');renderAll();
+ if(CVX_URL&&webBackend==='remote')$('#status').textContent='Profil „'+name+'”: wpisy zapisują się w bazie i zmieniają się na żywo na każdym urządzeniu.';
+ $('#webM').classList.remove('on');renderAll();cvxWatch();
 }
 function webLoginScreen(msg){
  $('#wErr').textContent=msg||'';$('#wPin').value='';
@@ -764,7 +802,7 @@ function webLoginScreen(msg){
 async function startWeb(){
  stopCloud();mode='webwait';setData({});renderAll();
  let ses=null;try{ses=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
- if(ses&&ses.name&&ses.pin){const r=await webCall('login',ses.name,ses.pin);if(r.ok){enterWeb(r.name||ses.name,ses.pin,r.data);return}}
+ if(ses&&ses.name&&ses.pin){const r=await webCall('login',ses.name,ses.pin);if(r.ok){enterWeb(r.name||ses.name,ses.pin,r.data,r.token);return}}
  webLoginScreen();
 }
 function webErr(r){return r.status===401?'Zła nazwa albo PIN.':r.status===409?'Taki profil już istnieje. Wybierz inną nazwę albo się zaloguj.':r.status===429?'Za dużo prób. Spróbuj za 15 minut.':r.status===0?'Brak połączenia. Sprawdź internet.':'Coś poszło nie tak, spróbuj ponownie.'}
@@ -774,7 +812,7 @@ async function webSubmit(action){
  if(!/^[0-9]{4}$/.test(pin)){$('#wErr').textContent='PIN to dokładnie 4 cyfry.';return}
  $('#wErr').textContent='Chwila…';
  const r=await webCall(action,name,pin);
- if(r.ok)enterWeb(r.name||name,pin,r.data);else $('#wErr').textContent=webErr(r);
+ if(r.ok)enterWeb(r.name||name,pin,r.data,r.token);else $('#wErr').textContent=webErr(r);
 }
 $('#webF').addEventListener('submit',e=>{e.preventDefault();webSubmit('login')});
 $('#wNew').addEventListener('click',()=>webSubmit('create'));
@@ -786,9 +824,9 @@ async function webSave(){
  if(r.status===401){webOutNow('Sesja wygasła, zaloguj się ponownie.');return}
  if(!r.ok){$('#status').textContent=webErr(r)+' Zmiana zostanie zapisana przy następnej próbie.';webDirty=true}
 }
-function webOutNow(msg){webUser=null;try{localStorage.removeItem(SKEY)}catch(e){}mode='webwait';setData({});renderAll();webLoginScreen(msg)}
+function webOutNow(msg){if(cvxUnsub){try{cvxUnsub()}catch(e){}cvxUnsub=null}webUser=null;try{localStorage.removeItem(SKEY)}catch(e){}mode='webwait';setData({});renderAll();webLoginScreen(msg)}
 addEventListener('focus',async()=>{
- if(mode!=='web'||!webUser||editing||webDirty||webSaving||webBackend!=='remote')return;
+ if(mode!=='web'||!webUser||editing||webDirty||webSaving||webBackend!=='remote'||CVX_URL)return;
  const r=await webCall('login',webUser.name,webUser.pin);
  if(r.ok&&mode==='web'&&!webDirty&&JSON.stringify(r.data)!==JSON.stringify(payload())){setData(r.data);renderAll()}
 });

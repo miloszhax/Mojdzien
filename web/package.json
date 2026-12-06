@@ -1,5 +1,11 @@
 {
   "name": "moj-dzien-web",
   "private": true,
-  "engines": { "node": ">=20" }
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "convex": "^1.51.1"
+  }
 }

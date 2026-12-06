@@ -77,3 +77,40 @@ export async function askGemini(parts: unknown[]): Promise<unknown> {
   }
   throw Object.assign(new Error(`gemini ${last}`), { status: last === 429 ? 429 : last === 503 ? 503 : 502 });
 }
+
+/** Gemini z wyszukiwarką Google (grounding). Zwraca tekst odpowiedzi i linki ze źródeł. */
+export async function askGeminiSearch(parts: unknown[]): Promise<{ text: string; links: { uri: string; title: string }[] }> {
+  const k = geminiKey();
+  const models = ["gemini-flash-latest", "gemini-flash-lite-latest"];
+  let last = 0;
+  for (const m of models) {
+    const t0 = Date.now();
+    let r: Response;
+    try {
+      r = await fetch(`${API}/models/${m}:generateContent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": k },
+        body: JSON.stringify({ contents: [{ role: "user", parts }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.3 } }),
+        signal: AbortSignal.timeout(40000),
+      });
+    } catch {
+      console.log(`gemini-search ${m} timeout ${Date.now() - t0} ms`);
+      last = 504;
+      continue;
+    }
+    console.log(`gemini-search ${m} ${r.status} ${Date.now() - t0} ms`);
+    if (!r.ok) {
+      last = r.status;
+      if (r.status === 429 || r.status >= 500 || r.status === 404 || r.status === 400) continue;
+      break;
+    }
+    const j = (await r.json()) as any;
+    const c = j.candidates?.[0];
+    const text = ((c?.content?.parts || []) as { text?: string }[]).map((p) => p.text || "").join("");
+    const links = ((c?.groundingMetadata?.groundingChunks || []) as any[])
+      .map((g) => ({ uri: String(g?.web?.uri || ""), title: String(g?.web?.title || "") }))
+      .filter((g) => /^https:\/\//.test(g.uri));
+    return { text, links };
+  }
+  throw Object.assign(new Error(`gemini ${last}`), { status: last === 429 ? 429 : last === 503 ? 503 : 502 });
+}

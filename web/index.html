@@ -344,6 +344,7 @@ nav a{transition:background-color .25s,color .25s}
      <button type="button" class="sw small" id="webSwitch">Zmień profil / nowy profil</button>
      <button type="button" class="sw small" id="webOut">Wyloguj</button>
      <button type="button" class="sw small danger" id="webDel">Usuń ten profil</button>
+     <button type="button" class="sw small instB" hidden>📲 Zainstaluj na telefonie</button>
     </div>
    </div></details>
   <details class="menu" id="menu"><summary>Motyw</summary>
@@ -565,6 +566,7 @@ nav a{transition:background-color .25s,color .25s}
  <div class="err" id="wErr"></div>
  <div class="row"><button type="submit" class="primary" id="wLogin">Zaloguj</button><button type="button" id="wNew">Utwórz profil</button></div>
  <button type="button" class="sw small" id="wSkip">Kontynuuj bez profilu</button>
+ <button type="button" class="sw small instB" hidden>📲 Zainstaluj na telefonie</button>
  <p id="wNote"></p>
 </form></div>
 <div class="modal" id="modal"><form id="modalF" autocomplete="off">
@@ -1368,6 +1370,28 @@ $('#cq').addEventListener('input',renderPromo);
  const t=setTimeout(()=>{if(!promo){$('#promoL').innerHTML='<p class="empty">Nie udało się wczytać promocji. Sprawdź internet.</p>'}},10000);
  db.doc('promo/current').onSnapshot(sn=>{if(!sn.metadata.fromCache)clearTimeout(t);promo=sn.exists?sn.data():{items:[]};renderPromo()},()=>{clearTimeout(t);promo=false;renderPromo()});
 })();
+
+/* ---------- instalacja na telefonie (tylko własna strona) ---------- */
+{
+ const site=/\.vercel\.app$|^localhost$/.test(location.hostname);
+ const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+ let bip=null;
+ const show=()=>document.querySelectorAll('.instB').forEach(b=>b.hidden=!site||installed());
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;show()});
+ addEventListener('appinstalled',()=>{bip=null;show();showToastPlain('Zainstalowano. Ikona „Mój dzień” jest na ekranie telefonu.')});
+ show();
+ document.addEventListener('click',async e=>{
+  if(!e.target.closest('.instB'))return;
+  if(bip){bip.prompt();try{await bip.userChoice}catch(err){}bip=null;return}
+  const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  const t=ios?(/CriOS|FxiOS|EdgiOS/.test(ua)?'Na iPhonie instaluje się tylko z Safari. Otwórz ten adres w Safari, naciśnij Udostępnij (kwadrat ze strzałką w górę), przewiń listę i wybierz „Do ekranu początkowego”.':'Naciśnij Udostępnij (kwadrat ze strzałką w górę) na dole ekranu, przewiń listę i wybierz „Do ekranu początkowego”, potem „Dodaj”.')
+   :/SamsungBrowser/.test(ua)?'Naciśnij ☰ na dole ekranu, wybierz „Dodaj stronę do”, a potem „Ekran startowy”.'
+   :'Naciśnij ⋮ w prawym górnym rogu i wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.';
+  closeMenus();
+  const w=$('#webM');if(w&&w.classList.contains('on')){$('#wNote').textContent=t;return}
+  openModal({title:'Zainstaluj na telefonie',text:t,ok:'Rozumiem'},()=>null);
+ });
+}
 
 /* ---------- nagłówek i całość ---------- */
 function renderHead(){

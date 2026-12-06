@@ -2,7 +2,7 @@
  * Pogoda na dziś obok daty. Położenie: ?lat=&lon= z telefonu (gdy pozwolono),
  * inaczej przybliżone z adresu IP (nagłówki Vercela). Dane: Open-Meteo (bez klucza).
  *
- * GET -> {temp, code, day, max, min, city, precise}
+ * GET -> {temp, code, day, max, min, city, precise, days:[{d, code, max, min, rain}] (7 dni)}
  */
 
 function json(body: unknown, status = 200, cache = "no-store"): Response {
@@ -35,13 +35,13 @@ export async function GET(request: Request): Promise<Response> {
   }
   const u =
     `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-    "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
+    "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7";
   try {
     const r = await fetch(u, { signal: AbortSignal.timeout(6000) });
     if (!r.ok) return json({ error: "pogoda" }, 502);
     const d = (await r.json()) as {
       current?: { temperature_2m?: number; weather_code?: number; is_day?: number };
-      daily?: { temperature_2m_max?: number[]; temperature_2m_min?: number[] };
+      daily?: { time?: string[]; weather_code?: number[]; temperature_2m_max?: number[]; temperature_2m_min?: number[]; precipitation_probability_max?: (number | null)[] };
     };
     const c = d.current || {};
     if (typeof c.temperature_2m !== "number") return json({ error: "pogoda" }, 502);
@@ -53,6 +53,13 @@ export async function GET(request: Request): Promise<Response> {
         max: Math.round(Number(d.daily?.temperature_2m_max?.[0] ?? c.temperature_2m)),
         min: Math.round(Number(d.daily?.temperature_2m_min?.[0] ?? c.temperature_2m)),
         city: city.slice(0, 60),
+        days: (d.daily?.time || []).slice(0, 7).map((t, i) => ({
+          d: String(t).slice(0, 10),
+          code: Number(d.daily?.weather_code?.[i]) || 0,
+          max: Math.round(Number(d.daily?.temperature_2m_max?.[i])),
+          min: Math.round(Number(d.daily?.temperature_2m_min?.[i])),
+          rain: d.daily?.precipitation_probability_max?.[i] ?? null,
+        })),
         precise,
       },
       200,

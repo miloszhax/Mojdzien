@@ -258,6 +258,14 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .prBtns{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 .wx{font:500 15px/1.2 Lexend,system-ui,sans-serif;margin-left:12px;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bandInk) 35%,transparent);background:color-mix(in srgb,var(--bandInk) 10%,transparent);color:inherit;vertical-align:.25em;cursor:pointer;white-space:nowrap}
 .wx small{opacity:.8;font-size:12.5px}
+.pen{flex:none;width:40px;border:0;background:none;font-size:17px;padding:0;cursor:pointer;opacity:.75}.pen:hover{opacity:1}
+html[data-wyglad=kafelki] .main li .pen{margin-left:auto}html[data-wyglad=kafelki] .main li .pen+.x{margin-left:0}
+.edB{display:grid;gap:10px;max-height:60vh;overflow:auto}.modal .edB textarea,.modal .edB select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;min-height:44px}
+.modal .edB textarea{min-height:110px;resize:vertical}
+.prio{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;vertical-align:.1em;color:#fff}.prio.p3{background:#d93025}.prio.p2{background:#e8710a}.prio.p1{background:#1e8e3e}
+#prio{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:0 10px;min-height:44px;font:inherit}
+.wxL{display:grid;gap:6px;max-height:60vh;overflow:auto}.prioRow{align-items:center}.prioRow .lbl{margin:0}.wxD{display:grid;grid-template-columns:78px 30px minmax(0,1fr) auto;gap:8px;font-size:14px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--card)}
+.wxD b{font-weight:600}.wxD .i{font-size:24px}.wxD small{color:var(--soft);display:block;font-size:12.5px}.wxD .t{white-space:nowrap;font-weight:600}.wxD .t span{color:var(--soft);font-weight:400}
 /* nawyki */
 .hab{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .hab .top2{display:flex;gap:10px;align-items:center}
@@ -456,6 +464,7 @@ nav a{transition:background-color .25s,color .25s}
     <button type="button" class="chip" data-q="1">Jutro</button>
     <button type="button" class="chip" data-q="">Bez terminu</button>
    </div>
+   <div class="row prioRow"><label for="prio" class="lbl">Priorytet</label><select id="prio"><option value="0">brak</option><option value="3">🔴 wysoki</option><option value="2">🟠 średni</option><option value="1">🟢 niski</option></select></div>
    <div class="row">
     <input type="date" id="dt" aria-label="Data">
     <input type="time" id="tm" aria-label="Godzina przypomnienia">
@@ -730,6 +739,15 @@ nav a{transition:background-color .25s,color .25s}
  <label id="mPinL">PIN (4 cyfry)<input type="password" id="mPin" inputmode="numeric" pattern="[0-9]*" maxlength="4"></label>
  <div class="err" id="mErr"></div>
  <div class="row"><button type="submit" class="primary" id="mOk">OK</button><button type="button" id="mCancel">Anuluj</button></div>
+</form></div>
+<div class="modal" id="edM"><form id="edF" autocomplete="off">
+ <h3 id="edT"></h3><div id="edB" class="edB"></div>
+ <div class="err" id="edErr"></div>
+ <div class="row"><button type="submit" class="primary">Zapisz</button><button type="button" id="edX">Anuluj</button></div>
+</form></div>
+<div class="modal" id="wxM"><form id="wxF" autocomplete="off" onsubmit="return false">
+ <h3 id="wxT">Pogoda na 7 dni</h3><p id="wxP"></p><div id="wxL" class="wxL"></div>
+ <div class="row"><button type="button" class="primary" id="wxX">Zamknij</button><button type="button" id="wxGps" hidden>📍 Dokładne położenie</button></div>
 </form></div>
 <div class="alarm" id="alarm" role="alert"><div>Przypomnienie</div><p id="alarmT"></p><button type="button" id="alarmB">OK, dzięki</button></div>
 
@@ -1010,7 +1028,7 @@ document.querySelectorAll('[data-k]').forEach(b=>b.addEventListener('click',()=>
 /* ---------- wygląd (klasyczny / kafelki), zapamiętany na urządzeniu ---------- */
 function applyWyglad(w){if(w!=='kafelki')w='klasyczny';document.documentElement.dataset.wyglad=w;
  document.querySelectorAll('[data-w]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w===w))}
-try{applyWyglad(localStorage.getItem(LS+'-wyglad')||'klasyczny')}catch(e){applyWyglad('klasyczny')}
+try{applyWyglad(localStorage.getItem(LS+'-wyglad')||'kafelki')}catch(e){applyWyglad('kafelki')}
 document.querySelectorAll('[data-w]').forEach(b=>b.addEventListener('click',()=>{const w=b.dataset.w;applyWyglad(w);
  try{localStorage.setItem(LS+'-wyglad',w)}catch(e){}closeMenus()}));
 document.addEventListener('click',e=>{document.querySelectorAll('details.menu[open]').forEach(m=>{if(!m.contains(e.target))m.open=false})});
@@ -1038,12 +1056,12 @@ $('#dt').addEventListener('change',()=>{const v=$('#dt').value,t=today();
  document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.q===''?!v:v===shift(t,Number(b.dataset.q))))});
 function addTask(t,date,time){
  if(time&&!date)date=today();
- const task={id:'t'+newId(),t,date,time,done:false,rem:false,created:Date.now()};
+ const pr=+(($('#prio')||{}).value||0);const task={id:'t'+newId(),t,date,time,done:false,rem:false,created:Date.now(),...(pr?{prio:pr}:{})};
  data.tasks.push(task);save('tasks',task);renderAll();
 }
 $('#addF').addEventListener('submit',e=>{
  e.preventDefault();const t=$('#txt').value.trim();if(!t){$('#txt').focus();return}
- addTask(t,$('#dt').value,$('#tm').value);$('#txt').value='';$('#tm').value='';$('#txt').focus();
+ addTask(t,$('#dt').value,$('#tm').value);$('#txt').value='';$('#tm').value='';$('#prio').value='0';$('#txt').focus();
 });
 function groupOf(t,td,tom){
  if(t.done)return'done';if(!t.date)return'none';if(t.date<td)return'late';
@@ -1059,9 +1077,14 @@ function item(t,td,tom){
  const late=!t.done&&due(t)<Date.now();
  return`<li class="${t.done?'done':''}${fx(t.id)}" data-id="${esc(t.id)}">
   <button class="ck" data-tog aria-label="${t.done?'Oznacz jako niezrobione':'Oznacz jako zrobione'}"><span>${t.done?'✓':''}</span></button>
-  <div class="body" data-ed title="Kliknij, aby edytować"><div class="t">${esc(t.t)}</div>${w?`<div class="when ${late?'late':''} ${t.time&&!t.done&&!late?'bell':''}">${esc(w)}</div>`:''}</div>
-  <button class="x" data-del aria-label="Usuń">×</button></li>`;
+  <div class="body" data-ed title="Kliknij, aby edytować"><div class="t">${t.prio&&!t.done?`<span class="prio p${t.prio}" title="Priorytet: ${PRIO[t.prio]}">${PRIO[t.prio]}</span> `:''}${esc(t.t)}</div>${w?`<div class="when ${late?'late':''} ${t.time&&!t.done&&!late?'bell':''}">${esc(w)}</div>`:''}</div>
+  <button class="pen" data-ed aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`;
 }
+const PRIO={1:'niski',2:'średni',3:'wysoki'};
+function editTask(t){edOpen('Edytuj zadanie',[{k:'t',label:'Treść',val:t.t,max:200},{k:'date',label:'Data',type:'date',val:t.date},{k:'time',label:'Godzina przypomnienia',type:'time',val:t.time},
+ {k:'prio',label:'Priorytet',type:'select',val:String(t.prio||0),opts:[['0','brak'],['3','🔴 wysoki'],['2','🟠 średni'],['1','🟢 niski']]}],v=>{
+ if(!v.t)return'Wpisz treść zadania.';if(v.time!==t.time||v.date!==t.date)t.rem=false;
+ t.t=v.t;t.date=v.time&&!v.date?today():v.date;t.time=v.time;t.prio=+v.prio||0;save('tasks',t);renderAll()})}
 function renderTasks(){
  const td=today(),tom=shift(td,1),q=$('#q').value.trim().toLowerCase(),T=data.tasks;
  const vis=T.filter(t=>!q||String(t.t).toLowerCase().includes(q));
@@ -1070,7 +1093,7 @@ function renderTasks(){
  const by={};vis.forEach(t=>(by[groupOf(t,td,tom)]??=[]).push(t));
  let h='';
  for(const[k,name]of GROUPS){const a=by[k];if(!a)continue;
-  a.sort((x,y)=>due(x)-due(y)||x.created-y.created);
+  a.sort((x,y)=>(y.prio||0)-(x.prio||0)||due(x)-due(y)||x.created-y.created);
   h+=`<h2 class="${k==='late'?'late':''}">${name} <small>${a.length}</small></h2><ul>${a.map(t=>item(t,td,tom)).join('')}</ul>`}
  if(by.done){by.done.sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
   h+=`<details ${q?'open':''}><summary>Zrobione (${by.done.length})</summary><ul>${by.done.map(t=>item(t,td,tom)).join('')}</ul></details>`}
@@ -1088,7 +1111,7 @@ $('#list').addEventListener('click',e=>{
  if(e.target.closest('[data-tog]'))toggleTask(t);
  else if(e.target.closest('[data-del]'))delItem('tasks',t,t.t);
  else if(e.target.closest('[data-cancel]')){editing=null;renderAll()}
- else if(e.target.closest('[data-ed]')&&!t.done){editing=t.id;renderAll()}
+ else if(e.target.closest('[data-ed]'))editTask(t);
 });
 $('#list').addEventListener('submit',e=>{
  e.preventDefault();const f=e.target,t=findT(f.closest('li').dataset.id);editing=null;
@@ -1117,7 +1140,7 @@ function renderPlan(){
  }
  $('#hours').innerHTML=h;
 }
-function ev(t){return`<div class="ev ${t.done?'done':''}${fx(t.id)}" data-id="${esc(t.id)}"><button class="ck" data-tog aria-label="Zrobione"><span>${t.done?'✓':''}</span></button><span>${esc(t.t)}</span>${t.time?`<time>${esc(t.time)}</time>`:''}</div>`}
+function ev(t){return`<div class="ev ${t.done?'done':''}${fx(t.id)}" data-id="${esc(t.id)}"><button class="ck" data-tog aria-label="Zrobione"><span>${t.done?'✓':''}</span></button><span data-ed title="Kliknij, aby edytować" style="cursor:pointer">${t.prio&&!t.done?`<span class="prio p${t.prio}">${PRIO[t.prio]}</span> `:''}${esc(t.t)}</span>${t.time?`<time>${esc(t.time)}</time>`:''}</div>`}
 $('#s-plan').addEventListener('click',e=>{
  const p=e.target.closest('.plus');
  if(p){
@@ -1127,6 +1150,7 @@ $('#s-plan').addEventListener('click',e=>{
  }
  const evEl=e.target.closest('.ev');
  if(evEl&&e.target.closest('[data-tog]')){const t=findT(evEl.dataset.id);if(t)toggleTask(t)}
+ else if(evEl&&e.target.closest('[data-ed]')){const t=findT(evEl.dataset.id);if(t)editTask(t)}
 });
 $('#s-plan').addEventListener('submit',e=>{
  e.preventDefault();const[a,b]=e.target.querySelectorAll('input');const v=a.value.trim();
@@ -1146,14 +1170,15 @@ function renderShop(){
  const S=data.shop;
  if(!S.length){$('#shopL').innerHTML='<div class="empty"><b>Lodówka pełna?</b>Dopisz, czego brakuje, a w sklepie odhaczaj kupione.</div>';return}
  const need=S.filter(s=>!s.got).sort((a,b)=>a.created-b.created),got=S.filter(s=>s.got);
- const li=s=>`<li class="${s.got?'done':''}${fx(s.id)}" data-id="${esc(s.id)}"><button class="ck" data-tog aria-label="Kupione"><span>${s.got?'✓':''}</span></button><div class="body"><div class="t">${esc(s.t)}</div></div><button class="x" data-del aria-label="Usuń">×</button></li>`;
+ const li=s=>`<li class="${s.got?'done':''}${fx(s.id)}" data-id="${esc(s.id)}"><button class="ck" data-tog aria-label="Kupione"><span>${s.got?'✓':''}</span></button><div class="body"><div class="t">${esc(s.t)}</div></div><button class="pen" data-pen aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`;
  $('#shopL').innerHTML=`<h2>Do kupienia <small>${need.length}</small></h2>`+(need.length?`<ul>${need.map(li).join('')}</ul>`:'<p class="empty">Wszystko kupione!</p>')
   +(got.length?`<h2>W koszyku <small>${got.length}</small></h2><ul>${got.map(li).join('')}</ul><div class="tools"><button type="button" data-clear>Wyczyść kupione</button></div>`:'');
 }
 $('#shopL').addEventListener('click',e=>{
  if(e.target.closest('[data-clear]')){data.shop.filter(s=>s.got).forEach(s=>remove('shop',s.id));data.shop=data.shop.filter(s=>!s.got);lsWrite();renderAll();return}
  const li=e.target.closest('li');if(!li)return;const s=data.shop.find(x=>x.id===li.dataset.id);if(!s)return;
- if(e.target.closest('[data-del]'))delItem('shop',s,s.t);
+ if(e.target.closest('[data-pen]'))edOpen('Edytuj zakup',[{k:'t',label:'Co kupić',val:s.t,max:120}],v=>{if(!v.t)return'Wpisz nazwę.';s.t=v.t;save('shop',s);renderAll()});
+ else if(e.target.closest('[data-del]'))delItem('shop',s,s.t);
  else if(e.target.closest('[data-tog]')||e.target.closest('.body')){popId=s.id;s.got=!s.got;save('shop',s);renderAll()}
 });
 
@@ -1201,7 +1226,7 @@ function renderCodes(){
   return`<li class="codeC${c.exp&&c.exp<td?' done':''}${fx(c.id)}" data-id="${esc(c.id)}">
   <div class="body"><div class="shopN">${esc(c.shop)}</div>${c.what?`<div class="t">${esc(c.what)}</div>`:''}<div class="when ${c.exp&&c.exp>=td&&c.exp<=soon?'late':''}">${esc(w)}</div></div>
   <button type="button" class="codeB" data-copy title="Kliknij, aby skopiować">${esc(c.code)}</button>
-  <button class="x" data-del aria-label="Usuń kod">×</button></li>`};
+  <button class="pen" data-pen aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń kod">×</button></li>`};
  $('#codeL').innerHTML=(ok.length?`<h2>Aktualne <small>${ok.length}</small></h2><ul>${ok.map(card).join('')}</ul>`:'<p class="empty">Brak aktualnych kodów.</p>')
   +(old.length?`<details><summary>Wygasłe (${old.length})</summary><ul>${old.map(card).join('')}</ul><div class="tools"><button type="button" data-clearold>Usuń wygasłe</button></div></details>`:'');
 }
@@ -1209,6 +1234,7 @@ $('#codeL').addEventListener('click',async e=>{
  if(e.target.closest('[data-clearold]')){const td=today();data.codes.filter(c=>c.exp&&c.exp<td).forEach(c=>remove('codes',c.id));data.codes=data.codes.filter(c=>!(c.exp&&c.exp<td));lsWrite();renderAll();return}
  const li=e.target.closest('li');if(!li)return;const c=data.codes.find(x=>x.id===li.dataset.id);if(!c)return;
  if(e.target.closest('[data-del]')){delItem('codes',c,c.shop+' '+c.code);return}
+ if(e.target.closest('[data-pen]')){edOpen('Edytuj kod',[{k:'shop',label:'Sklep',val:c.shop,max:60},{k:'code',label:'Kod',val:c.code,max:60},{k:'what',label:'Co daje',val:c.what,max:120},{k:'exp',label:'Ważny do',type:'date',val:c.exp}],v=>{if(!v.code)return'Wpisz kod.';c.shop=v.shop||'Inny sklep';c.code=v.code;c.what=v.what;c.exp=v.exp;save('codes',c);renderAll()});return}
  const b=e.target.closest('[data-copy]');if(!b)return;
  try{await navigator.clipboard.writeText(c.code);b.classList.add('copied');showToastPlain('Skopiowano kod '+c.code);setTimeout(()=>b.classList.remove('copied'),1200)}
  catch(err){const rg=document.createRange();rg.selectNodeContents(b);const sel=getSelection();sel.removeAllRanges();sel.addRange(rg);showToastPlain('Kod zaznaczony, skopiuj go (Ctrl+C lub przytrzymaj)')}
@@ -1254,7 +1280,7 @@ function renderDates(){
   return`<li class="dtC${left<0?' done':''}${fx(d.id)}" data-id="${esc(d.id)}">
   <div class="dtLeft">${esc(big)}${sm?`<small>${sm}</small>`:''}</div>
   <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(d.name)}</div><div class="when ${left>=0&&left<=7?'late':''}">${esc(info)}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}${(gs=>gs.length?`<div class="dtG">${gs.map(g=>`<span>🎁 ${esc(g.desc)}${+g.price?` · <b>${zl(+g.price)}</b>`:''}</span>`).join('')}${gs.length>1&&gs.some(g=>+g.price)?`<span class="dtGs">razem ${zl(gs.reduce((a,g)=>a+(+g.price||0),0))}</span>`:''}</div>`:'')(dtGifts(d))}</div>
-  <button class="x" data-del aria-label="Usuń datę">×</button></li>`};
+  <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń datę">×</button></li>`};
  $('#dtL').innerHTML=(up.length?`<h2>Nadchodzące <small>${up.length}</small></h2><ul>${up.map(card).join('')}</ul>`:'<p class="empty">Brak nadchodzących dat.</p>')
   +(past.length?`<details><summary>Minione (${past.length})</summary><ul>${past.map(card).join('')}</ul></details>`:'');
 }
@@ -1319,7 +1345,7 @@ function renderGry(){
  $('#grL').innerHTML='<ul>'+L.map(g=>{const meta=[g.platform,g.done&&g.doneAt?'ukończona '+nice(g.doneAt):'',g.rating?'★'.repeat(g.rating):''].filter(Boolean).join(' · ');
   return`<li class="flC${g.done?' done':''}${fx(g.id)}" data-id="${esc(g.id)}"><button class="ck" data-tog aria-label="${g.done?'Przenieś do „Chcę przejść”':g.buy?'Kupione, przenieś do „Chcę przejść”':'Oznacz jako ukończoną'}"><span>${g.done?'✓':''}</span></button>
   <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.title)}</div>${meta?`<div class="when">${esc(meta)}</div>`:''}${g.note?`<div class="dtD">${esc(g.note)}</div>`:''}${grView==='buy'?grPriceHtml(g):''}</div>
-  <button class="x" data-del aria-label="Usuń">×</button></li>`}).join('')+'</ul>';
+  <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`}).join('')+'</ul>';
 }
 $('#grL').addEventListener('click',e=>{
  const li=e.target.closest('li');if(!li)return;const g=data.games.find(x=>x.id===li.dataset.id);if(!g)return;
@@ -1409,7 +1435,8 @@ $('#jdMe').addEventListener('change',e=>{const i=e.target.closest('[data-me]');i
  g.me={...(g.me||{}),[i.dataset.me]:i.value};save('meals',g)});
 $('#jdCalc').addEventListener('click',()=>{const me=jdMe(),n=jdNeed(me);$('#jdMeOut').textContent=jdMeText(n,me);if(!n)return;
  const g=data.meals.find(m=>m.id==='goals');JD_K.forEach(([k])=>g[k]=n[k]);g.calcAt=Date.now();save('meals',g);jdAdvice=null;renderJedzenie();$('#jdMeOut').textContent=jdMeText(n,me)+' Cele dzienne zaktualizowane.'});
-$('#jdL').addEventListener('click',e=>{const b=e.target.closest('[data-jdel]');if(!b)return;const m=data.meals.find(x=>x.id===b.dataset.jdel);if(m){jdAdvice=null;delItem('meals',m,m.name)}});
+$('#jdL').addEventListener('click',e=>{const pe=e.target.closest('[data-jed]');if(pe){const m=data.meals.find(x=>x.id===pe.dataset.jed);if(m)edOpen('Edytuj posiłek',[{k:'name',label:'Nazwa',val:m.name,max:80},{k:'grams',label:'Waga (g)',type:'number',val:m.grams},...JD_K.map(([k,l,u])=>({k,label:l+' ('+u+')',type:'number',val:m[k]}))],v=>{if(!v.name)return'Wpisz nazwę.';m.name=v.name;m.grams=jdNum(v.grams);JD_K.forEach(([k])=>m[k]=jdNum(v[k]));jdAdvice=null;save('meals',m);renderAll()});return}
+ const b=e.target.closest('[data-jdel]');if(!b)return;const m=data.meals.find(x=>x.id===b.dataset.jdel);if(m){jdAdvice=null;delItem('meals',m,m.name)}});
 function renderJedzenie(){
  if(!$('#jdL'))return;const td=today(),g=jdGoals();
  $('#jdDate').textContent=jdDay===td?'Dziś, '+nice(jdDay):jdDay===shift(td,-1)?'Wczoraj, '+nice(jdDay):nice(jdDay);$('#jdNext').disabled=jdDay>=td;
@@ -1422,7 +1449,7 @@ function renderJedzenie(){
  $('#jdAdv').innerHTML=jdAdvice?`<div class="jdAdv">${esc(jdAdvice.advice)}${jdAdvice.ideas.length?`<ul>${jdAdvice.ideas.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`:'';
  $('#jdL').innerHTML=M.length?`<h2>Posiłki <small>${M.length}</small></h2><ul>${M.map(m=>`<li class="jdM${fx(m.id)}" data-id="${esc(m.id)}"><div class="body"><div class="t">${esc(m.name)}${m.grams?` <small>(${Math.round(m.grams)} g)</small>`:''}</div>
   <div class="when">${Math.round(m.kcal)} kcal · B ${Math.round(m.protein)} g · T ${Math.round(m.fat)} g · W ${Math.round(m.carbs)} g · błonnik ${Math.round(m.fiber)} g</div>${m.note?`<div class="dtD">${esc(m.note)}</div>`:''}</div>
-  <button class="x" data-jdel="${esc(m.id)}" aria-label="Usuń">×</button></li>`).join('')}</ul>`:'<div class="empty"><b>Nic jeszcze nie dodano</b>Zrób zdjęcie posiłku albo etykiety, albo opisz, co jesz. Wartości odżywcze policzą się same.</div>';
+  <button class="pen" data-jed="${esc(m.id)}" aria-label="Edytuj">✏️</button><button class="x" data-jdel="${esc(m.id)}" aria-label="Usuń">×</button></li>`).join('')}</ul>`:'<div class="empty"><b>Nic jeszcze nie dodano</b>Zrób zdjęcie posiłku albo etykiety, albo opisz, co jesz. Wartości odżywcze policzą się same.</div>';
 }
 
 /* ---------- SZAFA: zdjęcia ubrań + dobieranie strojów przez Claude ---------- */
@@ -1606,7 +1633,7 @@ function renderPrzepisy(){
   <div class="prBtns"><button type="button" class="primary" data-prshop>🛒 Dodaj ${'zaznaczone'} do Zakupów</button><button type="button" data-prall>Zaznacz wszystkie</button></div>
   <h2>Przygotowanie</h2><ol class="prSteps">${cur.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
   ${cur.tip?`<div class="prTip">💡 ${esc(cur.tip)}</div>`:''}
-  <div class="prBtns"><label class="chip link">📷 ${cur.photo?'Zmień zdjęcie':'Dodaj zdjęcie'}<input type="file" accept="image/*" data-prphoto hidden></label><button type="button" data-prdel>Usuń przepis</button></div>`;return}
+  <div class="prBtns"><button type="button" data-predit>✏️ Edytuj przepis</button><label class="chip link">📷 ${cur.photo?'Zmień zdjęcie':'Dodaj zdjęcie'}<input type="file" accept="image/*" data-prphoto hidden></label><button type="button" data-prdel>Usuń przepis</button></div>`;return}
  if(!R.length){$('#prL').innerHTML='<div class="empty"><b>Książka kucharska</b>Wpisz, czego szukasz (np. „pizza”), wybierz jeden z kilku przepisów i zapisz go na przyszłość. Możesz też wkleić własny przepis albo zrobić zdjęcie dania.</div>';return}
  const vis=R.filter(r=>!q||(r.name+' '+r.ingredients.map(i=>i.item).join(' ')).toLowerCase().includes(q)).sort((a,b)=>(b.created||0)-(a.created||0));
  $('#prL').innerHTML=vis.length?`<h2>Przepisy <small>${vis.length}</small></h2><div class="prGrid">${vis.map(r=>`<button type="button" class="prC${fx(r.id)}" data-pr="${esc(r.id)}">${prPic(r)}<div class="n">${esc(r.name)}<small>${[r.time?flTime(r.time):'',r.ingredients.length+' składników'].filter(Boolean).join(' · ')}</small></div></button>`).join('')}</div>`:'<div class="empty">Nic nie pasuje do wyszukiwania.</div>';
@@ -1615,6 +1642,12 @@ $('#prL').addEventListener('click',e=>{const b=e.target.closest('[data-pr]');if(
 $('#prD').addEventListener('click',async e=>{
  const r=data.recipes.find(x=>x.id===prOpen);if(!r)return;
  if(e.target.closest('[data-prback]')){prOpen=null;renderPrzepisy();return}
+ if(e.target.closest('[data-predit]')){edOpen('Edytuj przepis',[{k:'name',label:'Nazwa',val:r.name,max:80},{k:'time',label:'Czas (min)',type:'number',val:r.time||''},{k:'servings',label:'Porcje',type:'number',val:r.servings||''},
+  {k:'ing',label:'Składniki (jeden w linii, ilość po myślniku)',type:'textarea',val:r.ingredients.map(i=>i.item+(i.amount?' - '+i.amount:'')).join('\n'),max:4000},
+  {k:'steps',label:'Kroki (jeden w linii)',type:'textarea',val:r.steps.join('\n'),max:8000},{k:'tip',label:'Rada',val:r.tip||'',max:300}],v=>{
+  if(!v.name)return'Wpisz nazwę.';r.name=v.name;r.time=Math.max(0,Math.round(+v.time||0));r.servings=Math.max(0,Math.round(+v.servings||0));
+  r.ingredients=v.ing.split('\n').map(l=>l.trim()).filter(Boolean).slice(0,40).map(l=>{const m=l.match(/^(.*?)\s+[-–:]\s+(.*)$/);return m?{item:m[1].slice(0,80),amount:m[2].slice(0,40)}:{item:l.slice(0,80),amount:''}});
+  r.steps=v.steps.split('\n').map(l=>l.replace(/^\d+[.)]\s*/,'').trim()).filter(Boolean).slice(0,30).map(x=>x.slice(0,400));r.tip=v.tip;save('recipes',r);renderAll()});return}
  if(e.target.closest('[data-prall]')){const bx=[...document.querySelectorAll('#prD [data-pri]')],all=bx.every(x=>x.checked);bx.forEach(x=>x.checked=!all);return}
  if(e.target.closest('[data-prshop]')){let k=[...document.querySelectorAll('#prD [data-pri]:checked')].map(x=>r.ingredients[+x.dataset.pri]).filter(Boolean);
   if(!k.length){showToastPlain('Zaznacz składniki, których brakuje.');return}
@@ -1630,6 +1663,25 @@ $('#prD').addEventListener('change',async e=>{const i=e.target.closest('[data-pr
  const old=r.photo;r.photo=String(up.id);r.url=String(up.url||'');save('recipes',r);renderAll();showToastPlain('Zdjęcie zapisane.');
  if(old&&!data.recipes.some(x=>x.photo===old)&&!data.wardrobe.some(x=>x.photo===old)){const be=await szBackend();if(be)be.del(old)}});
 prAvail();
+
+/* ---------- uniwersalne okienko edycji ---------- */
+let edCb=null;
+function edOpen(title,fields,cb){
+ $('#edT').textContent=title;$('#edErr').textContent='';edCb={cb,fields};
+ $('#edB').innerHTML=fields.map((f,i)=>{const id='ed'+i,v=f.val??'';
+  const inp=f.type==='textarea'?`<textarea id="${id}" maxlength="${f.max||2000}">${esc(v)}</textarea>`
+   :f.type==='select'?`<select id="${id}">${f.opts.map(([a,b])=>`<option value="${esc(a)}"${String(v)===a?' selected':''}>${esc(b)}</option>`).join('')}</select>`
+   :`<input id="${id}" type="${f.type||'text'}" value="${esc(v)}"${f.type==='number'?' step="any" min="0" inputmode="decimal"':` maxlength="${f.max||200}"`}>`;
+  return`<label>${esc(f.label)}${inp}</label>`}).join('');
+ $('#edM').classList.add('on');setTimeout(()=>{const f=$('#edB input,#edB textarea');if(f)f.focus()},50);
+}
+function edClose(){$('#edM').classList.remove('on');edCb=null}
+$('#edX').addEventListener('click',edClose);
+$('#edM').addEventListener('keydown',e=>{if(e.key==='Escape')edClose()});
+$('#edF').addEventListener('submit',async e=>{e.preventDefault();if(!edCb)return;const v={};
+ edCb.fields.forEach((f,i)=>{const el=$('#ed'+i);v[f.k]=f.type==='password'?el.value:String(el.value).trim()});
+ try{const err=await edCb.cb(v);if(err)$('#edErr').textContent=err;else edClose()}catch(x){$('#edErr').textContent='Nie udało się zapisać.'}});
+
 /* ---------- POGODA obok daty (Open-Meteo; na stronie przez /api/mojdzien/pogoda) ---------- */
 const WX_KEY=LS+'-pogoda',WX_GEO=LS+'-pogoda-gps';
 function wxDesc(c,day){const m=[[0,day?'☀️':'🌙','bezchmurnie'],[1,day?'🌤️':'🌙','przeważnie pogodnie'],[2,'⛅','częściowe zachmurzenie'],[3,'☁️','pochmurno'],[45,'🌫️','mgła'],[48,'🌫️','szadź'],
@@ -1637,28 +1689,41 @@ function wxDesc(c,day){const m=[[0,day?'☀️':'🌙','bezchmurnie'],[1,day?'�
  [66,'🌧️','marznący deszcz'],[67,'🌧️','marznący deszcz'],[71,'🌨️','słaby śnieg'],[73,'🌨️','śnieg'],[75,'❄️','duży śnieg'],[77,'🌨️','ziarna śniegu'],[80,'🌦️','przelotny deszcz'],[81,'🌧️','przelotne opady'],
  [82,'⛈️','silne opady'],[85,'🌨️','przelotny śnieg'],[86,'❄️','śnieżyca'],[95,'⛈️','burza'],[96,'⛈️','burza z gradem'],[99,'⛈️','burza z gradem']];
  const f=m.find(x=>x[0]===c)||m.filter(x=>x[0]<=c).pop()||m[0];return{ico:f[1],txt:f[2]}}
-function wxShow(w){const b=$('#wx');if(!w||typeof w.temp!=='number'){b.hidden=true;return}const d=wxDesc(w.code,w.day!==false);
+function wxShow(w){const b=$('#wx');if(!w||typeof w.temp!=='number'){b.hidden=true;return}wxLast=w;const d=wxDesc(w.code,w.day!==false);
  b.innerHTML=`${d.ico} ${w.temp}°C <small>${esc(d.txt)}</small>`;
- b.title=`${d.txt}, teraz ${w.temp}°C, dziś od ${w.min}° do ${w.max}°C`+(w.city?` (${w.city}${w.precise?'':', w przybliżeniu'})`:'')+(w.precise?'':'. Kliknij, aby użyć dokładnego położenia.');
+ b.title=`${d.txt}, teraz ${w.temp}°C, dziś od ${w.min}° do ${w.max}°C`+(w.city?` (${w.city}${w.precise?'':', w przybliżeniu'})`:'')+'. Kliknij, aby zobaczyć prognozę na 7 dni.';
  b.setAttribute('aria-label','Pogoda: '+b.title);b.hidden=false}
 function wxPos(ask){return new Promise(ok=>{if(!navigator.geolocation)return ok(null);
  navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude}),()=>ok(null),{timeout:ask?15000:6000,maximumAge:30*60e3})})}
 async function wxGet(pos){
  if(WEB&&API&&location.protocol!=='file:'){const r=await fetch('/api/mojdzien/pogoda'+(pos?`?lat=${pos.lat.toFixed(2)}&lon=${pos.lon.toFixed(2)}`:''),{cache:'no-store'});if(!r.ok)throw 0;return r.json()}
  if(!pos)throw 0;/* w Claude tylko z położeniem z przeglądarki, gdy jest dozwolone */
- const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.lat.toFixed(2)}&longitude=${pos.lon.toFixed(2)}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
- if(!r.ok)throw 0;const d=await r.json(),c=d.current||{};return{temp:Math.round(c.temperature_2m),code:c.weather_code|0,day:c.is_day!==0,max:Math.round(d.daily.temperature_2m_max[0]),min:Math.round(d.daily.temperature_2m_min[0]),city:'',precise:true}}
+ const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${pos.lat.toFixed(2)}&longitude=${pos.lon.toFixed(2)}&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`);
+ if(!r.ok)throw 0;const d=await r.json(),c=d.current||{};return{temp:Math.round(c.temperature_2m),code:c.weather_code|0,day:c.is_day!==0,max:Math.round(d.daily.temperature_2m_max[0]),min:Math.round(d.daily.temperature_2m_min[0]),city:'',precise:true,
+  days:(d.daily.time||[]).slice(0,7).map((t,i)=>({d:String(t).slice(0,10),code:d.daily.weather_code[i]|0,max:Math.round(d.daily.temperature_2m_max[i]),min:Math.round(d.daily.temperature_2m_min[i]),rain:d.daily.precipitation_probability_max?d.daily.precipitation_probability_max[i]:null}))}}
 let wxBusy=false;
 async function wxLoad(force,ask){if(wxBusy)return;wxBusy=true;try{await wxLoad2(force,ask)}finally{wxBusy=false}}
 async function wxLoad2(force,ask){
- try{const c=JSON.parse(localStorage.getItem(WX_KEY)||'null');if(c&&c.w){wxShow(c.w);if(!force&&Date.now()-c.at<20*60e3&&c.day===today())return}}catch(e){}
+ try{const c=JSON.parse(localStorage.getItem(WX_KEY)||'null');if(c&&c.w){wxShow(c.w);if(!force&&c.w.days&&Date.now()-c.at<20*60e3&&c.day===today())return}}catch(e){}
  let gps=false;try{gps=localStorage.getItem(WX_GEO)==='1'}catch(e){}
  if(!gps&&!ask&&navigator.permissions){try{gps=(await navigator.permissions.query({name:'geolocation'})).state==='granted'}catch(e){}}
  const pos=gps||ask?await wxPos(ask):null;if(ask&&pos)try{localStorage.setItem(WX_GEO,'1')}catch(e){}
  try{const w=await wxGet(pos);wxShow(w);try{localStorage.setItem(WX_KEY,JSON.stringify({w,at:Date.now(),day:today()}))}catch(e){}}
  catch(e){if(ask)showToastPlain('Nie udało się pobrać pogody dla Twojego położenia.')}
 }
-$('#wx').addEventListener('click',()=>{const t=$('#wx').title;if(/Kliknij/.test(t)){showToastPlain('Pytam o położenie, żeby pogoda była dokładna…');wxLoad(true,true)}else showToastPlain(t)});
+let wxLast=null;
+function wxPanel(){const w=wxLast;if(!w)return;
+ $('#wxP').textContent=(w.city?w.city+(w.precise?'':' (w przybliżeniu)'):w.precise?'Twoje położenie':'')+'';
+ const dn=['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'],td=today();
+ $('#wxL').innerHTML=(w.days&&w.days.length?w.days:[{d:td,code:w.code,max:w.max,min:w.min,rain:null}]).map((x,i)=>{const dd=wxDesc(x.code,true),dt=parseLocal(x.d);
+  const name=x.d===td?'Dziś':x.d===shift(td,1)?'Jutro':dn[dt.getDay()];
+  return`<div class="wxD"><div><b>${name}</b><small>${dt.getDate()} ${MON[dt.getMonth()]}</small></div><div class="i" aria-hidden="true">${dd.ico}</div><div>${esc(dd.txt)}${x.rain!=null?`<small>💧 opady ${x.rain}%</small>`:''}</div><div class="t">${x.max}° <span>/ ${x.min}°</span></div></div>`}).join('');
+ $('#wxGps').hidden=!!w.precise;$('#wxM').classList.add('on')}
+$('#wx').addEventListener('click',()=>wxPanel());
+$('#wxX').addEventListener('click',()=>$('#wxM').classList.remove('on'));
+$('#wxM').addEventListener('click',e=>{if(e.target.id==='wxM')$('#wxM').classList.remove('on')});
+$('#wxM').addEventListener('keydown',e=>{if(e.key==='Escape')$('#wxM').classList.remove('on')});
+$('#wxGps').addEventListener('click',async()=>{$('#wxP').textContent='Pytam o położenie…';await wxLoad(true,true);wxPanel()});
 wxLoad();setInterval(()=>{if(!document.hidden)wxLoad()},30*60e3);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wxLoad()});
 
@@ -1732,7 +1797,7 @@ function renderFilms(){
   <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(f.title)}</div><div class="when">${esc(meta)}</div>
   ${(f.platforms||[]).length?`<div class="flChips">${f.platforms.map(p=>`<span>${esc(p)}</span>`).join('')}</div>`:''}
   ${f.note?`<div class="dtD">${esc(f.note)}</div>`:''}<a href="${esc(g)}" target="_blank" rel="noopener">Sprawdź, gdzie obejrzeć</a></div>
-  <button class="x" data-del aria-label="Usuń">×</button></li>`};
+  <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`};
  const byNew=(a,b)=>(b.created||0)-(a.created||0);
  const todo=vis.filter(f=>!f.watched).sort(byNew),done=vis.filter(f=>f.watched).sort(byNew);
  const list=flView==='done'?done:todo;
@@ -1777,7 +1842,7 @@ function renderDebts(){
   <button class="ck" data-tog aria-label="${d.paid?'Oznacz jako nierozliczone':'Oznacz jako rozliczone'}"><span>${d.paid?'✓':''}</span></button>
   <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(d.who)}</div><div class="when">${d.dir==='me'?'wisi mi':'ja wiszę'}${d.paid?' · rozliczone':''}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}</div>
   <div class="dbA ${d.dir==='me'?'dbPlus':'dbMinus'}">${d.dir==='me'?'+':'−'}${zl(+d.amount||0)}</div>
-  <button class="x" data-del aria-label="Usuń wpis">×</button></li>`;
+  <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń wpis">×</button></li>`;
  const byNew=(a,b)=>(b.created||0)-(a.created||0);
  const me=vis.filter(d=>!d.paid&&d.dir==='me').sort(byNew),ii=vis.filter(d=>!d.paid&&d.dir==='i').sort(byNew),done=vis.filter(d=>d.paid).sort(byNew);
  $('#dbL').innerHTML=(me.length?`<h2>Wiszą mi <small>${me.length}</small></h2><ul>${me.map(card).join('')}</ul>`:'')
@@ -1817,7 +1882,7 @@ function renderGifts(){
   <button class="ck" data-tog aria-label="${g.given?'Oznacz jako niewręczony':'Oznacz jako wręczony'}"><span>${g.given?'✓':''}</span></button>
   <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.desc)}</div>${g.given?`<div class="when">dla: ${esc(g.who)}${g.occasion?' · '+esc(g.occasion):''} · wręczony</div>`:''}</div>
   ${+g.price?`<div class="gfP">${zl(+g.price)}</div>`:''}
-  <button class="x" data-del aria-label="Usuń prezent">×</button></li>`;
+  <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń prezent">×</button></li>`;
  const byNew=(a,b)=>(b.created||0)-(a.created||0);
  const groups={};vis.filter(g=>!g.given).sort((a,b)=>(a.created||0)-(b.created||0)).forEach(g=>{const k=g.who.trim().toLowerCase()+'|'+(g.occasion||'').trim().toLowerCase();(groups[k]=groups[k]||{name:g.who,occ:g.occasion||'',items:[]}).items.push(g)});
  const done=vis.filter(g=>g.given).sort(byNew);
@@ -1863,7 +1928,7 @@ function drawLogins(){
  if(!vPlain.length){$('#lgL').innerHTML='<div class="empty"><b>Brak zapisanych loginów</b>Dodaj stronę lub aplikację, login i hasło. Wszystko szyfruje się Twoim hasłem głównym.</div>';return}
  const L=vPlain.filter(x=>!q||(String(x.site)+' '+String(x.user)).toLowerCase().includes(q)).sort((a,b)=>String(a.site).localeCompare(String(b.site),'pl'));
  if(!L.length){$('#lgL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
- $('#lgL').innerHTML='<ul>'+L.map(x=>`<li class="codeC lgC${fx(x.id)}" data-id="${esc(x.id)}"><div class="body"><div class="shopN">${esc(x.site)}</div>${x.user?`<div class="t lgU" data-cu title="Kliknij, aby skopiować login">${esc(x.user)}</div>`:''}<div class="when lgP" data-pw>${x.pass?'••••••••':'bez hasła'}</div></div>${x.pass?`<button type="button" class="chip" data-show>Pokaż</button><button type="button" class="codeB" data-cp>Kopiuj hasło</button>`:''}<button class="x" data-del aria-label="Usuń login">×</button></li>`).join('')+'</ul>';
+ $('#lgL').innerHTML='<ul>'+L.map(x=>`<li class="codeC lgC${fx(x.id)}" data-id="${esc(x.id)}"><div class="body"><div class="shopN">${esc(x.site)}</div>${x.user?`<div class="t lgU" data-cu title="Kliknij, aby skopiować login">${esc(x.user)}</div>`:''}<div class="when lgP" data-pw>${x.pass?'••••••••':'bez hasła'}</div></div>${x.pass?`<button type="button" class="chip" data-show>Pokaż</button><button type="button" class="codeB" data-cp>Kopiuj hasło</button>`:''}<button class="pen" data-pen aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń login">×</button></li>`).join('')+'</ul>';
 }
 async function copyTxt(t,msg){try{await navigator.clipboard.writeText(t);showToastPlain(msg)}catch(err){showToastPlain('Nie udało się skopiować')}}
 $('#vF').addEventListener('submit',async e=>{
@@ -1901,6 +1966,9 @@ $('#lgL').addEventListener('click',e=>{
  const li=e.target.closest('li');if(!li)return;const x=vPlain.find(v=>v.id===li.dataset.id);if(!x)return;vTouch();
  if(e.target.closest('[data-del]')){const it=data.logins.find(i=>i.id===x.id);if(it)delItem('logins',it,x.site);return}
  if(e.target.closest('[data-cp]')){copyTxt(x.pass,'Skopiowano hasło do: '+x.site);return}
+ if(e.target.closest('[data-pen]')){edOpen('Edytuj login',[{k:'site',label:'Strona lub aplikacja',val:x.site,max:120},{k:'user',label:'Login',val:x.user,max:120},{k:'pass',label:'Hasło',type:'password',val:x.pass,max:200}],async v=>{
+  if(!vKey)return'Loginy są zablokowane.';if(!v.site)return'Wpisz stronę.';const it=data.logins.find(i=>i.id===x.id);if(!it)return null;
+  Object.assign(it,await vEnc({site:v.site,user:v.user,pass:v.pass}));save('logins',it);vTouch();renderLogins()});return}
  if(e.target.closest('[data-cu]')){copyTxt(x.user,'Skopiowano login');return}
  const b=e.target.closest('[data-show]');
  if(b){const el=li.querySelector('[data-pw]'),on=b.textContent==='Pokaż';el.textContent=on?x.pass:'••••••••';b.textContent=on?'Ukryj':'Pokaż'}

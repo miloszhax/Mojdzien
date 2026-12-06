@@ -1,0 +1,70 @@
+{
+  "name": "moj-dzien",
+  "productName": "Mój dzień",
+  "version": "1.0.0",
+  "description": "Mój dzień: zadania, plan dnia, zakupy, prezenty, nawyki, kody, loginy, daty, długi i filmy w jednej aplikacji na komputer.",
+  "main": "app/main.js",
+  "author": "Kamil",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "pl.kuplaptopa.mojdzien",
+    "productName": "Mój dzień",
+    "artifactName": "Moj-dzien-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "app/**/*"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Mój dzień"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "icon": "build/icon.png",
+      "category": "Office"
+    },
+    "executableName": "MojDzien"
+  }
+}

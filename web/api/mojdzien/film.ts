@@ -289,6 +289,16 @@ async function gemini(q: string): Promise<Film[]> {
     });
 }
 
+/** Dokłada z Wikidata pozycje nowsze niż najnowsza znana AI (te same serie), których AI nie podało. */
+function addNewer(ai: Film[], wd: Film[]): Film[] {
+  const maxY = Math.max(0, ...ai.map((f) => f.year || 0));
+  if (!maxY || !wd.length) return ai;
+  const key = (t?: string) => norm(String(t || "")).replace(/[^a-z0-9ąćęłńóśźż]/g, "");
+  const have = new Set(ai.flatMap((f) => [key(f.title), key(f.original)]).filter(Boolean));
+  const add = wd.filter((f) => (f.year || 0) > maxY && f.title && !have.has(key(f.title)) && !have.has(key(f.original))).slice(0, 4);
+  return add.length ? [...ai, ...add].sort((a, b) => (a.type === b.type ? 0 : a.type === "film" ? -1 : 1) || (a.year || 9999) - (b.year || 9999)) : ai;
+}
+
 export async function GET(req: Request): Promise<Response> {
   const q = (new URL(req.url).searchParams.get("q") || "").trim().slice(0, 100);
   if (q.length < 2) return json({ results: [] }, 400, false);
@@ -302,9 +312,11 @@ export async function GET(req: Request): Promise<Response> {
     }
   }
   if (geminiKey()) {
+    // Wikidata równolegle: AI nie zna części z ostatnich miesięcy (np. Igrzyska śmierci: Słoneczny poranek żniw, 2026).
+    const wdP = Promise.race([wikidata(q), new Promise<Film[]>((ok) => setTimeout(() => ok([]), 9000))]).catch(() => [] as Film[]);
     try {
       const results = await gemini(q);
-      if (results.length) return json({ source: "ai", results });
+      if (results.length) return json({ source: "ai", results: addNewer(results, await wdP) });
     } catch {
       /* spróbuj Wikidata */
     }

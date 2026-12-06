@@ -1624,8 +1624,9 @@ $('#szL').addEventListener('click',async e=>{
 var szBgP;
 function szBgOn(){try{return localStorage.getItem(LS+'-szbg')!=='0'}catch(e){return true}}
 function szBgLoad(){if(szBgP===undefined)szBgP=new Promise(ok=>{if(window.ort)return ok(window.ort);const sc=document.createElement('script');sc.src='bg/ort.wasm.min.js';sc.onload=()=>ok(window.ort||null);sc.onerror=()=>ok(null);document.head.appendChild(sc)})
- .then(async ort=>{if(!ort)return null;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths=new URL('bg/',location.href).href;const r=await fetch('bg/u2netp.onnx');if(!r.ok)return null;
-  return{ort,sess:await ort.InferenceSession.create(new Uint8Array(await r.arrayBuffer()),{executionProviders:['wasm']})}}).catch(e=>{console.warn('tło',e);return null});return szBgP}
+ .then(async ort=>{if(!ort)return null;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths=new URL('bg/',location.href).href;let bytes=null;try{const r=await fetch('bg/u2netp.onnx');if(r.ok)bytes=new Uint8Array(await r.arrayBuffer())}catch(e){}
+  if(!bytes){await new Promise(ok=>{const sc=document.createElement('script');sc.src='bg/u2netp.js';sc.onload=sc.onerror=ok;document.head.appendChild(sc)});if(!window.U2NETP_B64)return null;const bin=atob(window.U2NETP_B64);bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);window.U2NETP_B64=null}
+  return{ort,sess:await ort.InferenceSession.create(bytes,{executionProviders:['wasm']})}}).catch(e=>{console.warn('tło',e);return null});return szBgP}
 async function szCutBg(blob){
  const m=await szBgLoad();if(!m)return null;const img=await createImageBitmap(blob),S=320,N=S*S;
  const c=document.createElement('canvas');c.width=c.height=S;const cx=c.getContext('2d');cx.drawImage(img,0,0,S,S);const d=cx.getImageData(0,0,S,S).data;
@@ -1998,7 +1999,7 @@ async function flLookup(q){
    +'Pomiń pozycje, których nie jesteś pewien.',{modelTier:'quick',cache:true});
   return{list:((v&&v.results)||[]).map(x=>flClean({...x,source:'claude'})).filter(Boolean),src:'claude'};
  }
- const r=await fetch('/api/mojdzien/film?v=3&q='+encodeURIComponent(q),{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);
+ const r=await fetch('/api/mojdzien/film?v=4&q='+encodeURIComponent(q),{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);
  const j=await r.json();return{list:((j&&j.results)||[]).map(flClean).filter(Boolean),src:(j&&j.source)||''};
 }
 function flFill(x){$('#flT').value=x.title;$('#flType').value=x.type;$('#flYear').value=x.year||'';$('#flDir').value=x.director||'';$('#flRun').value=x.runtime||'';

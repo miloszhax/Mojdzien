@@ -1779,7 +1779,7 @@ async function flSearch(){
  if(!flFound.length){$('#flHint').textContent='Nic nie znalazłem. Sprawdź tytuł albo wpisz dane ręcznie.';return}
  flFill(flFound[0]);
  const note=res.src==='claude'?'Dane uzupełnił Claude. Platformy mogą być nieaktualne, sprawdź przed oglądaniem.':(flFound[0].platforms.length?'':'Platformy nie znalazłem, możesz ją dopisać.');
- $('#flHint').innerHTML=(note?esc(note):'')+(flFound.length>1?'<div class="flPick">'+flFound.map((x,i)=>`<button type="button" data-pick="${i}" aria-pressed="${i===0}">${i===0?'✓ ':''}${esc(x.title)} <small>${esc([x.year,x.type==='serial'?'serial':'film',x.director].filter(Boolean).join(' · '))}</small></button>`).join('')+'</div>':'');
+ $('#flHint').innerHTML=(note?esc(note):'')+(flFound.length>1?'<div class="flPick">'+flFound.map((x,i)=>`<button type="button" data-pick="${i}" aria-pressed="${i===0}">${i===0?'✓ ':''}${esc(x.title)}${x.original&&x.original.toLowerCase()!==x.title.toLowerCase()?` <small>(${esc(x.original)})</small>`:''} <small>${esc([x.year,x.type==='serial'?'serial':'film',x.director].filter(Boolean).join(' · '))}</small></button>`).join('')+'</div>':'');
 }
 $('#flHint').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const x=flFound[+b.dataset.pick];if(!x)return;flFill(x);
  $('#flHint').querySelectorAll('[data-pick]').forEach((c,i)=>{c.setAttribute('aria-pressed',c===b);c.firstChild.textContent=(c===b?'✓ ':'')+flFound[i].title+' '})});

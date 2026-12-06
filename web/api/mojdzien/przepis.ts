@@ -21,8 +21,9 @@ export function recipePrompt(name: string, text: string, hasImage: boolean): str
     (text ? `Kamil podał swój przepis, zachowaj go wiernie i tylko uporządkuj:\n"""${text.replace(/"""/g, "'")}"""\n` : "") +
     (hasImage && !text ? "Na zdjęciu jest danie: rozpoznaj je i podaj przepis na nie. " : "") +
     (!text ? "Podaj sprawdzony, domowy przepis z produktów dostępnych w polskim sklepie. " : "") +
+    "Makro policz starannie z ilości składników i podziel przez liczbę porcji. " +
     'Zwróć wyłącznie JSON po polsku: {"recipe":{"name":"nazwa dania","emoji":"jedno emoji pasujące do dania","time":czas przygotowania w minutach (liczba),"servings":liczba porcji,' +
-    '"ingredients":[{"item":"składnik, np. mąka pszenna","amount":"ilość, np. 200 g"}],"steps":["krok 1","krok 2"],"tip":"krótka rada albo pusty tekst"}}. ' +
+    '"ingredients":[{"item":"składnik, np. mąka pszenna","amount":"ilość, np. 200 g"}],"macro":{"kcal":kcal na 1 porcję,"protein":białko g,"fat":tłuszcz g,"carbs":węglowodany g,"fiber":błonnik g,"sugar":cukry g},"steps":["krok 1","krok 2"],"tip":"krótka rada albo pusty tekst"}}. ' +
     'Jeśli to nie jest jedzenie ani napój, zwróć {"recipe":null}.'
   );
 }
@@ -30,9 +31,9 @@ export function recipePrompt(name: string, text: string, hasImage: boolean): str
 export function searchPrompt(name: string): string {
   return (
     `Kamil szuka przepisu: "${name.replace(/"/g, "'")}". Podaj 4 różne, sprawdzone przepisy pasujące do tego hasła (np. klasyczny, szybki, fit, wariant regionalny), z produktów dostępnych w polskim sklepie. ` +
-    "Kroki krótkie i konkretne (najwyżej 8). " +
+    "Kroki krótkie i konkretne (najwyżej 8). Makro policz starannie z ilości składników i podziel przez liczbę porcji. " +
     'Zwróć wyłącznie JSON po polsku: {"recipes":[{"name":"nazwa dania","desc":"jedno krótkie zdanie, czym się wyróżnia","emoji":"jedno emoji","time":minuty (liczba),"servings":liczba porcji,' +
-    '"ingredients":[{"item":"składnik","amount":"ilość"}],"steps":["krok"],"tip":"krótka rada albo pusty tekst"}]}. Jeśli hasło nie dotyczy jedzenia ani napojów, zwróć {"recipes":[]}.'
+    '"ingredients":[{"item":"składnik","amount":"ilość"}],"macro":{"kcal":kcal na 1 porcję,"protein":białko g,"fat":tłuszcz g,"carbs":węglowodany g,"fiber":błonnik g,"sugar":cukry g},"steps":["krok"],"tip":"krótka rada albo pusty tekst"}]}. Jeśli hasło nie dotyczy jedzenia ani napojów, zwróć {"recipes":[]}.'
   );
 }
 
@@ -49,7 +50,13 @@ export function cleanRecipe(r: unknown) {
     .filter((i) => i.item);
   const steps = (Array.isArray(o.steps) ? o.steps : []).slice(0, 30).map((x) => s(x, 400)).filter(Boolean);
   if (!ingredients.length && !steps.length) return null;
-  return { name: s(o.name, 80) || "Przepis", desc: s(o.desc, 200), emoji: s(o.emoji, 8), time: n(o.time, 2000), servings: n(o.servings, 50), ingredients, steps, tip: s(o.tip, 300) };
+  const mo = (o.macro && typeof o.macro === "object" ? o.macro : {}) as Record<string, unknown>;
+  const mn = (v: unknown) => {
+    const x = Math.round(Number(v));
+    return Number.isFinite(x) && x >= 0 && x < 20000 ? x : 0;
+  };
+  const macro = { kcal: mn(mo.kcal), protein: mn(mo.protein), fat: mn(mo.fat), carbs: mn(mo.carbs), fiber: mn(mo.fiber), sugar: mn(mo.sugar) };
+  return { name: s(o.name, 80) || "Przepis", desc: s(o.desc, 200), macro: macro.kcal ? macro : null, emoji: s(o.emoji, 8), time: n(o.time, 2000), servings: n(o.servings, 50), ingredients, steps, tip: s(o.tip, 300) };
 }
 
 export async function GET(): Promise<Response> {

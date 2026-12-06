@@ -261,7 +261,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .slot{display:flex;flex-direction:column;gap:4px;padding:6px 0}
 .ev{background:var(--card);border-left:4px solid var(--pen);border-radius:8px;padding:6px 10px;display:flex;gap:8px;align-items:center}
 .ev.done{border-color:var(--hl);opacity:.7}.ev.done span{text-decoration:line-through}
-.ev span{flex:1;overflow-wrap:anywhere}.ev time{font-size:13px;color:var(--soft)}
+.ev span{flex:1;overflow-wrap:anywhere}.ev time{font-size:13px;color:var(--soft)}.ev .pen{width:34px;min-height:34px}.ev .x{width:34px;min-height:34px;font-size:20px}
 .plus{align-self:flex-start;border:1px dashed var(--line);background:none;color:var(--soft);min-height:36px;font-size:14px;opacity:.0}
 .hr:hover .plus,.plus:focus-visible{opacity:1}
 @media(hover:none){.plus{opacity:.6}}
@@ -1281,7 +1281,7 @@ function renderPlan(){
  }
  $('#hours').innerHTML=h;
 }
-function ev(t){return`<div class="ev ${t.done?'done':''}${fx(t.id)}" data-id="${esc(t.id)}"><button class="ck" data-tog aria-label="Zrobione"><span>${t.done?'✓':''}</span></button><span data-ed title="Kliknij, aby edytować" style="cursor:pointer">${t.prio&&!t.done?`<span class="prio p${t.prio}">${PRIO[t.prio]}</span> `:''}${esc(t.t)}</span>${t.time?`<time>${esc(t.time)}</time>`:''}</div>`}
+function ev(t){return`<div class="ev ${t.done?'done':''}${fx(t.id)}" data-id="${esc(t.id)}"><button class="ck" data-tog aria-label="Zrobione"><span>${t.done?'✓':''}</span></button><span data-ed title="Kliknij, aby edytować" style="cursor:pointer">${t.prio&&!t.done?`<span class="prio p${t.prio}">${PRIO[t.prio]}</span> `:''}${esc(t.t)}</span>${t.time?`<time>${esc(t.time)}</time>`:''}<button type="button" class="pen" data-ed aria-label="Edytuj">✏️</button><button type="button" class="x" data-del aria-label="Usuń">×</button></div>`}
 $('#s-plan').addEventListener('click',e=>{
  const p=e.target.closest('.plus');
  if(p){
@@ -1291,6 +1291,7 @@ $('#s-plan').addEventListener('click',e=>{
  }
  const evEl=e.target.closest('.ev');
  if(evEl&&e.target.closest('[data-tog]')){const t=findT(evEl.dataset.id);if(t)toggleTask(t)}
+ else if(evEl&&e.target.closest('[data-del]')){const t=findT(evEl.dataset.id);if(t)delItem('tasks',t,t.t)}
  else if(evEl&&e.target.closest('[data-ed]')){const t=findT(evEl.dataset.id);if(t)editTask(t)}
 });
 $('#s-plan').addEventListener('submit',e=>{

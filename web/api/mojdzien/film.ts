@@ -25,6 +25,8 @@ export type Film = {
   platforms: string[];
 };
 
+import { askGemini, geminiKey } from "../../lib/gemini";
+
 const UA = "mojdzien/1.0 (https://mojdzien-xi.vercel.app)";
 const LIMIT = 8; // TMDB
 const WD_LIMIT = 30; // Wikidata: cała seria (np. James Bond ma ok. 25 filmów)
@@ -243,6 +245,50 @@ async function wikidata(q: string): Promise<Film[]> {
   });
 }
 
+/* ---------- Gemini: zna całe serie i polskie tytuły części (np. Batman, Avengers, James Bond) ---------- */
+export function filmPrompt(q: string): string {
+  return (
+    `Kamil wpisał tytuł filmu lub serialu: "${q.replace(/"/g, "'")}". Podaj pasujące filmy lub seriale (najwyżej 30). ` +
+    "Jeśli to seria, franczyza albo postać (np. Batman, Avengers, James Bond, Harry Potter, Szybcy i wściekli), podaj WSZYSTKIE jej części i najważniejsze wersje po kolei według roku, " +
+    "każdą z jej PEŁNYM, rozróżniającym tytułem (np. „Batman: Powrót”, „Batman Forever”, „Mroczny Rycerz”), nigdy kilka razy sam ten sam tytuł bez rozróżnienia; najpierw filmy kinowe, potem seriale. " +
+    'Zwróć wyłącznie JSON: {"results":[{"title":"tytuł używany w Polsce","original":"tytuł oryginalny","type":"film" albo "serial","year":rok premiery (liczba),' +
+    '"director":"reżyser (dla serialu twórca)","runtime":czas w minutach (dla serialu typowa długość odcinka),"seasons":liczba sezonów albo null,' +
+    '"platforms":["serwisy streamingowe w Polsce, na których jest w abonamencie, np. Netflix, Disney+, Max, Prime Video, SkyShowtime, Canal+, Player, Apple TV+; pusta lista, jeśli nie wiesz"]}]}. ' +
+    "Pomiń pozycje, których nie jesteś pewien. Nie wymyślaj tytułów."
+  );
+}
+
+async function gemini(q: string): Promise<Film[]> {
+  const v = (await askGemini([{ text: filmPrompt(q) }])) as { results?: unknown[] };
+  const s = (x: unknown, n: number) => String(x ?? "").trim().slice(0, n);
+  const n = (x: unknown) => {
+    const v2 = parseInt(String(x), 10);
+    return v2 > 0 ? v2 : null;
+  };
+  const seen = new Set<string>();
+  return (Array.isArray(v?.results) ? v.results : [])
+    .slice(0, WD_LIMIT)
+    .map((r) => {
+      const o = (r || {}) as Record<string, unknown>;
+      return {
+        title: s(o.title, 120),
+        original: s(o.original, 120),
+        type: o.type === "serial" ? "serial" : "film",
+        year: n(o.year),
+        director: s(o.director, 120),
+        runtime: n(o.runtime),
+        seasons: n(o.seasons),
+        platforms: (Array.isArray(o.platforms) ? o.platforms : []).map((x) => s(x, 40)).filter(Boolean).slice(0, 8),
+      } as Film;
+    })
+    .filter((f) => {
+      const k = `${f.title.toLowerCase()}|${f.year}|${f.type}`;
+      if (!f.title || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+}
+
 export async function GET(req: Request): Promise<Response> {
   const q = (new URL(req.url).searchParams.get("q") || "").trim().slice(0, 100);
   if (q.length < 2) return json({ results: [] }, 400, false);
@@ -251,6 +297,14 @@ export async function GET(req: Request): Promise<Response> {
     try {
       const results = await tmdb(q, key);
       if (results.length) return json({ source: "tmdb", results });
+    } catch {
+      /* spróbuj Wikidata */
+    }
+  }
+  if (geminiKey()) {
+    try {
+      const results = await gemini(q);
+      if (results.length) return json({ source: "ai", results });
     } catch {
       /* spróbuj Wikidata */
     }

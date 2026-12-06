@@ -1758,14 +1758,14 @@ function flClean(x){if(!x||typeof x!=='object')return null;const t=String(x.titl
 async function flLookup(q){
  const sample=await flSampleGet();
  if(sample){
-  const v=await sample.json('Kamil wpisał tytuł filmu lub serialu: "'+q.replace(/"/g,"'")+'". Podaj pasujące filmy lub seriale (najwyżej 30). Jeśli to seria albo postać z serii (np. Avengers, James Bond, Harry Potter), podaj wszystkie jej części po kolei według roku, nawet jeśli tytuł nie zawiera wpisanej nazwy; najpierw filmy, potem seriale. '
+  const v=await sample.json('Kamil wpisał tytuł filmu lub serialu: "'+q.replace(/"/g,"'")+'". Podaj pasujące filmy lub seriale (najwyżej 30). Jeśli to seria albo postać z serii (np. Avengers, James Bond, Harry Potter), podaj wszystkie jej części i najważniejsze wersje po kolei według roku, nawet jeśli tytuł nie zawiera wpisanej nazwy, każdą z PEŁNYM rozróżniającym tytułem (np. „Batman: Powrót”, „Mroczny Rycerz”), nigdy kilka razy sam ten sam tytuł; najpierw filmy, potem seriale. '
    +'Zwróć wyłącznie JSON: {"results":[{"title":"tytuł używany w Polsce","original":"tytuł oryginalny","type":"film" albo "serial","year":rok premiery (liczba),'
    +'"director":"reżyser (dla serialu twórca)","runtime":czas w minutach (dla serialu typowa długość odcinka),"seasons":liczba sezonów albo null,'
    +'"platforms":["serwisy streamingowe w Polsce, na których jest w abonamencie, np. Netflix, Disney+, Max, Prime Video, SkyShowtime, Canal+, Player, Apple TV+; pusta lista, jeśli nie wiesz"]}]}. '
    +'Pomiń pozycje, których nie jesteś pewien.',{modelTier:'quick',cache:true});
   return{list:((v&&v.results)||[]).map(x=>flClean({...x,source:'claude'})).filter(Boolean),src:'claude'};
  }
- const r=await fetch('/api/mojdzien/film?q='+encodeURIComponent(q),{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);
+ const r=await fetch('/api/mojdzien/film?v=2&q='+encodeURIComponent(q),{cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);
  const j=await r.json();return{list:((j&&j.results)||[]).map(flClean).filter(Boolean),src:(j&&j.source)||''};
 }
 function flFill(x){$('#flT').value=x.title;$('#flType').value=x.type;$('#flYear').value=x.year||'';$('#flDir').value=x.director||'';$('#flRun').value=x.runtime||'';

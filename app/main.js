@@ -1,10 +1,10 @@
 // Mój dzień na komputer.
-// Okno pokazuje kuplaptopa.pl/mojdzien (zawsze najnowsza wersja, profile z PIN-em).
+// Okno pokazuje mojdzien-xi.vercel.app (zawsze najnowsza wersja, profile z PIN-em).
 // Bez internetu otwiera wbudowaną kopię (offline.html), która zapisuje wpisy tylko na tym komputerze.
 const { app, BrowserWindow, shell, Menu } = require("electron");
 const path = require("path");
 
-const ONLINE_URL = "https://kuplaptopa.pl/mojdzien";
+const ONLINE_URL = "https://mojdzien-xi.vercel.app";
 const OFFLINE_FILE = path.join(__dirname, "offline.html");
 
 function isOwn(url) {

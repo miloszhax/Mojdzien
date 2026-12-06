@@ -1,7 +1,7 @@
 {
   "name": "moj-dzien",
   "productName": "Mój dzień",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Mój dzień: zadania, plan dnia, zakupy, prezenty, nawyki, kody, loginy, daty, długi i filmy w jednej aplikacji na komputer.",
   "main": "app/main.js",
   "author": "Kamil",

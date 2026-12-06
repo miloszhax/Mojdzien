@@ -231,7 +231,7 @@ async function wikidata(q: string): Promise<Film[]> {
     const orig = ((e.claims?.P1476 ?? []) as any[])[0]?.mainsnak?.datavalue?.value?.text;
     const platforms = [...new Set([...ids(e.claims, "P750"), ...ids(e.claims, "P449")].map((id) => label(names[id])).filter((n) => STREAMING.test(n)))];
     return {
-      title: label(e),
+      title: label(e) || orig || "",
       original: orig || e?.labels?.en?.value || "",
       type,
       year: year(e.claims, "P577") ?? year(e.claims, "P580"),

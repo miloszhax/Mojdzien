@@ -1,6 +1,6 @@
 # Mój dzień na komputer
 
-Aplikacja na Windows, Maca i Linuksa. Okno pokazuje [kuplaptopa.pl/mojdzien](https://kuplaptopa.pl/mojdzien),
+Aplikacja na Windows, Maca i Linuksa. Okno pokazuje [mojdzien-xi.vercel.app](https://mojdzien-xi.vercel.app) (Twoja strona na Vercelu),
 więc zawsze masz najnowszą wersję i te same profile z PIN-em co na stronie.
 Bez internetu otwiera się wbudowana kopia, która zapisuje wpisy tylko na tym komputerze.
 

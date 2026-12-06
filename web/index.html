@@ -281,6 +281,11 @@ li.done .codeB{opacity:.5}
 .promo summary small{font-weight:400;color:var(--soft);margin-left:6px;font-size:13px}
 .promo .note{font-size:13px;color:var(--soft);margin:0 0 8px}
 .promo ul{border-top-color:var(--line)}
+#pwF{margin:4px 0 10px}
+.pwChips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pwC{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:20px;border:1px solid var(--line);background:var(--paper);font-size:14px}
+.pwC small{color:var(--soft);font-size:12px}
+.pwC button{border:0;background:none;color:var(--soft);font-size:18px;line-height:1;min-width:28px;min-height:28px;cursor:pointer;border-radius:50%}
 .chip.link{display:inline-flex;align-items:center;text-decoration:none;color:var(--pen);border:1px solid var(--line);background:var(--paper)}
 /* animacje */
 body,.top,form.add,button,input,li,.ev,.hab,.themes,nav a,h1,h2,.date{transition:background-color .45s ease,color .45s ease,border-color .45s ease,box-shadow .3s ease}
@@ -440,7 +445,9 @@ nav a{transition:background-color .25s,color .25s}
   </form>
   <div class="tools"><input type="search" id="cq" placeholder="Szukaj sklepu lub kodu" aria-label="Szukaj kodów"></div>
   <details class="promo" id="promoBox" open><summary>Promocje z internetu <small id="promoUpd"></small></summary>
-   <p class="note">Codziennie około 10:00 Claude sprawdza promocje w popularnych sklepach i dodaje tylko te potwierdzone na oficjalnej stronie sklepu, z datą ważności. „Zobacz” otwiera tę stronę.</p>
+   <p class="note">Wpisz sklep, a Claude poszuka dla niego promocji. Sprawdza codziennie około 10:00 i pokazuje tylko kody potwierdzone na oficjalnej stronie sklepu, z datą ważności.</p>
+   <form id="pwF" class="row" autocomplete="off"><input type="text" id="pwIn" class="grow" list="shopsDL" placeholder="Wpisz sklep, np. Zalando" maxlength="40" aria-label="Sklep do sprawdzenia"><button class="primary" type="submit">Szukaj promocji</button></form>
+   <div id="pwL" class="pwChips"></div>
    <div id="promoL"><p class="empty">Wczytuję promocje…</p></div>
   </details>
   <div id="codeL"></div>
@@ -1283,17 +1290,41 @@ $('#lgL').addEventListener('click',e=>{
  if(b){const el=li.querySelector('[data-pw]'),on=b.textContent==='Pokaż';el.textContent=on?x.pass:'••••••••';b.textContent=on?'Ukryj':'Pokaż'}
 });
 
-/* ---------- PROMOCJE Z INTERNETU (wspólne, wpisuje je Claude) ---------- */
+/* ---------- PROMOCJE Z INTERNETU: sklepy wpisane przez Kamila, wyniki wpisuje Claude ---------- */
 let promo=null;
 function safeUrl(u){u=String(u||'');return/^https:\/\//.test(u)?u:''}
+let watch=null,watchSave=null;
+const normShop=v=>String(v||'').normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase();
+function renderWatch(){
+ const el=$('#pwL');if(!el)return;
+ if(!watch){el.innerHTML='';return}
+ const ck=(promo&&promo.checked&&typeof promo.checked==='object')?promo.checked:{};
+ const ckN={};for(const k in ck)ckN[normShop(k)]=String(ck[k]);
+ el.innerHTML=watch.map((w,i)=>{const d=ckN[normShop(w)];return`<span class="pwC">${esc(w)} <small>${d?'sprawdzono '+esc(nice(d)):'czeka na sprawdzenie'}</small><button type="button" data-pwdel="${i}" aria-label="Usuń ${esc(w)}">×</button></span>`}).join('');
+}
+async function setWatch(list){
+ const prev=watch;watch=list;renderWatch();renderPromo();
+ try{await watchSave(list)}catch(e){watch=prev;renderWatch();renderPromo();showToastPlain('Nie udało się zapisać listy sklepów. Sprawdź internet.')}
+}
+$('#pwF').addEventListener('submit',e=>{
+ e.preventDefault();const v=$('#pwIn').value.normalize('NFC').trim().replace(/\s+/g,' ').slice(0,40);if(!v)return;
+ if(!watch||!watchSave){showToastPlain('Lista sklepów jeszcze się wczytuje');return}
+ if(watch.some(w=>normShop(w)===normShop(v))){showToastPlain('Ten sklep już jest na liście');$('#pwIn').value='';return}
+ if(watch.length>=30){showToastPlain('Najwyżej 30 sklepów');return}
+ $('#pwIn').value='';setWatch([...watch,v]);showToastPlain('Dodano. Claude sprawdzi '+v+' najbliższego dnia około 10:00.');
+});
+$('#pwL').addEventListener('click',e=>{const b=e.target.closest('[data-pwdel]');if(!b||!watch)return;setWatch(watch.filter((w,i)=>i!==+b.dataset.pwdel))});
 function renderPromo(){
  const box=$('#promoL');if(!box)return;
- if(promo===false){$('#promoBox').hidden=true;return}
- if(!promo){return}
+ renderWatch();
+ if(promo===false&&!watch){$('#promoBox').hidden=true;return}
+ if(promo===null){return}
  const td=today(),q=$('#cq').value.trim().toLowerCase();
- const items=(Array.isArray(promo.items)?promo.items:[]).filter(x=>x&&typeof x==='object'&&(!x.exp||String(x.exp)>=td)&&(!q||(String(x.shop)+' '+String(x.code||'')+' '+String(x.what)).toLowerCase().includes(q)));
- $('#promoUpd').textContent=promo.updated?'· zaktualizowano '+nice(String(promo.updated)):'';
- if(!items.length){box.innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':'Dziś brak potwierdzonych promocji. Lista odświeża się codziennie około 10:00.')+'</p>';return}
+ if(watch&&!watch.length){box.innerHTML='<p class="empty">Wpisz sklep powyżej, a Claude poszuka dla niego promocji.</p>';return}
+ const ws=new Set((watch||[]).map(normShop));
+ const items=(promo&&Array.isArray(promo.items)?promo.items:[]).filter(x=>x&&typeof x==='object'&&(!watch||ws.has(normShop(x.shop)))&&(!x.exp||String(x.exp)>=td)&&(!q||(String(x.shop)+' '+String(x.code||'')+' '+String(x.what)).toLowerCase().includes(q)));
+ $('#promoUpd').textContent=promo&&promo.updated?'· zaktualizowano '+nice(String(promo.updated)):'';
+ if(!items.length){box.innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':'Na razie brak potwierdzonych promocji dla Twoich sklepów. Lista odświeża się codziennie około 10:00.')+'</p>';return}
  box.innerHTML='<ul>'+items.map((x,i)=>{const u=safeUrl(x.url),left=x.exp?Math.round((parseLocal(String(x.exp))-parseLocal(td))/864e5):null;
   const w=x.exp?(left===0?'tylko dziś!':left===1?'do jutra':'do '+nice(String(x.exp))):'bez daty końca';
   return`<li class="codeC" data-pi="${i}"><div class="body"><div class="shopN">${esc(x.shop)}</div><div class="t">${esc(x.what)}</div><div class="when ${left!==null&&left<=2?'late':''}">${esc(w)}</div></div>
@@ -1315,7 +1346,15 @@ $('#promoL').addEventListener('click',async e=>{
 $('#cq').addEventListener('input',renderPromo);
 (async()=>{
  let db=null;try{db=await claude.use('db')}catch(e){}
- if(!db){try{const r=await fetch('/mojdzien/promo',{cache:'no-store'});if(!r.ok)throw 0;promo=await r.json()}catch(e){promo=false}renderPromo();return}
+ if(!db){
+  if(location.protocol==='file:'){promo=false;renderPromo();return}
+  const shops=async()=>{const r=await fetch('/api/mojdzien/promo',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();return Array.isArray(j.shops)?j.shops.map(String):[]};
+  try{watch=await shops();watchSave=async list=>{const r=await fetch('/api/mojdzien/promo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({shops:list})});if(!r.ok)throw 0}}catch(e){watch=null}
+  try{const r=await fetch('/promo.json',{cache:'no-store'});if(!r.ok)throw 0;promo=await r.json()}catch(e){promo=watch?{items:[]}:false}
+  renderPromo();return
+ }
+ watchSave=async list=>{await db.doc('promo/shops').set({list,updated:new Date().toISOString()})};
+ db.doc('promo/shops').onSnapshot(sn=>{const l=sn.exists&&Array.isArray(sn.data().list)?sn.data().list.map(String):[];watch=l;renderPromo()},()=>{watch=null;renderPromo()});
  const t=setTimeout(()=>{if(!promo){$('#promoL').innerHTML='<p class="empty">Nie udało się wczytać promocji. Sprawdź internet.</p>'}},10000);
  db.doc('promo/current').onSnapshot(sn=>{if(!sn.metadata.fromCache)clearTimeout(t);promo=sn.exists?sn.data():{items:[]};renderPromo()},()=>{clearTimeout(t);promo=false;renderPromo()});
 })();

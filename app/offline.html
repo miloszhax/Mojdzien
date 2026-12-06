@@ -1928,7 +1928,7 @@ function renderLogins(){
  const n=data.logins.filter(x=>x.id!==VAULT_ID).length;
  $('#vLock').hidden=!!vKey;$('#vOpen').hidden=!vKey;
  if(!vKey){$('#vPw2').hidden=!!m;$('#vBtn').textContent=m?'Odblokuj':'Ustaw hasło';
-  $('#vMsg').innerHTML=m?'<b>Loginy są zablokowane</b> ('+n+'). Wpisz hasło główne, żeby je zobaczyć.'
+  $('#vMsg').innerHTML=m?'<b>Loginy są zablokowane</b> ('+n+'). Wpisz hasło główne albo użyj odcisku palca.'
    :'<b>Ustaw hasło główne.</b> Zaszyfruje wszystkie zapisane hasła, więc bez niego nikt ich nie odczyta. Zapamiętaj je dobrze: nie da się go odzyskać.';return}
  const g=++vGen;vRefresh().then(out=>{if(g!==vGen||!vKey)return;vPlain=out;drawLogins()});
 }
@@ -1957,7 +1957,8 @@ $('#vF').addEventListener('submit',async e=>{
    vKey=k;vSalt=m.salt;
   }
  }catch(err){vReset();showToastPlain('Nie udało się odblokować');return}
- $('#vPw').value='';$('#vPw2').value='';vTouch();renderLogins();bioRefresh();
+ const usedPw=pw;$('#vPw').value='';$('#vPw2').value='';vTouch();renderLogins();bioRefresh();
+ if(bioWant&&!bioAll().vault){bioWant=false;try{await bioSeal('vault','Loginy – Mój dzień',{pw:usedPw});const o=bioAll();o.vault.salt=vMeta().salt;bioPut(o);showToastPlain('Gotowe: następnym razem odblokujesz Loginy palcem albo hasłem.')}catch(e){showToastPlain(bioErr(e))}bioRefresh()}
 });
 $('#lgF').addEventListener('submit',async e=>{
  e.preventDefault();if(!vKey){renderLogins();return}
@@ -2012,10 +2013,12 @@ function bioErr(e){return e&&e.code==='noprf'?'Ten telefon lub przeglądarka nie
  :e&&e.name==='NotAllowedError'?'Anulowano albo odcisk palca nie został rozpoznany.':'Nie udało się użyć odcisku palca.'}
 async function bioRefresh(){const ok=await bioAvail(),o=bioAll(),vm=vMeta&&vMeta();
  if(o.vault&&(!vm||o.vault.salt!==vm.salt))bioDrop('vault');
- const v=bioAll().vault;$('#vBio').hidden=!(ok&&v&&!vKey);$('#vBioOn').hidden=!(ok&&vKey);$('#vBioOn').textContent=v?'👆 Wyłącz odcisk palca':'👆 Włącz odcisk palca';
+ const v=bioAll().vault;$('#vBio').hidden=!(ok&&vm&&!vKey);$('#vBioOn').hidden=!(ok&&vKey);$('#vBioOn').textContent=v?'👆 Wyłącz odcisk palca':'👆 Włącz odcisk palca';
  const lg=bioAll().login;$('#wBio').hidden=!(ok&&lg);if(lg)$('#wBio').textContent='👆 Zaloguj odciskiem palca ('+lg.name+')';
  $('#webBio').hidden=!(ok&&webUser);$('#webBio').textContent=lg&&webUser&&lg.name===webUser.name?'👆 Wyłącz logowanie odciskiem palca':'👆 Logowanie odciskiem palca'}
-$('#vBio').addEventListener('click',async()=>{try{const {pw}=await bioOpen('vault');$('#vPw').value=pw;$('#vF').requestSubmit()}catch(e){showToastPlain(bioErr(e))}});
+let bioWant=false;
+$('#vBio').addEventListener('click',async()=>{if(!bioAll().vault){bioWant=true;$('#vPw').focus();showToastPlain('Wpisz hasło główne ten jeden raz, a od razu włączę odcisk palca.');return}
+ try{const {pw}=await bioOpen('vault');$('#vPw').value=pw;$('#vF').requestSubmit()}catch(e){showToastPlain(bioErr(e))}});
 $('#vBioOn').addEventListener('click',async()=>{vTouch();const o=bioAll();if(o.vault){bioDrop('vault');showToastPlain('Odcisk palca wyłączony dla Loginów.');bioRefresh();return}
  openModal({title:'Odcisk palca dla Loginów',text:'Wpisz hasło główne jeszcze raz. Zaszyfruję je odciskiem palca tylko na tym urządzeniu.',name:true,nameLabel:'Hasło główne',nameMax:200,ok:'Dalej'},async pw=>{
   const m=vMeta();if(!m||!pw)return'Wpisz hasło główne.';try{await vDec(m,await vDerive(pw,ub64(m.salt)))}catch(e){return'Złe hasło główne.'}

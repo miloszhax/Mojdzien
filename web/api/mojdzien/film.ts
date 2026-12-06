@@ -248,9 +248,9 @@ async function wikidata(q: string): Promise<Film[]> {
 /* ---------- Gemini: zna całe serie i polskie tytuły części (np. Batman, Avengers, James Bond) ---------- */
 export function filmPrompt(q: string): string {
   return (
-    `Kamil wpisał tytuł filmu lub serialu: "${q.replace(/"/g, "'")}". Podaj pasujące filmy lub seriale (najwyżej 30). ` +
-    "Jeśli to seria, franczyza albo postać (np. Batman, Avengers, James Bond, Harry Potter, Szybcy i wściekli), podaj WSZYSTKIE jej części i najważniejsze wersje po kolei według roku, " +
-    "każdą z jej PEŁNYM, rozróżniającym tytułem (np. „Batman: Powrót”, „Batman Forever”, „Mroczny Rycerz”), nigdy kilka razy sam ten sam tytuł bez rozróżnienia; najpierw filmy kinowe, potem seriale. " +
+    `Kamil wpisał tytuł filmu lub serialu: "${q.replace(/"/g, "'")}". Podaj tylko POPULARNE, szeroko znane pasujące filmy lub seriale (najwyżej 12). ` +
+    "Jeśli to seria, franczyza albo postać (np. Batman, Avengers, James Bond, Harry Potter, Szybcy i wściekli), podaj jej główne, popularne części po kolei według roku; pomiń mało znane wersje, stare seriale, animacje telewizyjne i niszowe spin-offy (chyba że wpisano je wprost), " +
+    "każdą z jej PEŁNYM, rozróżniającym tytułem (np. „Batman: Powrót”, „Batman Forever”, „Mroczny Rycerz”), nigdy kilka razy sam ten sam tytuł bez rozróżnienia; najpierw filmy kinowe, potem najpopularniejsze seriale. " +
     'Zwróć wyłącznie JSON: {"results":[{"title":"tytuł używany w Polsce","original":"tytuł oryginalny","type":"film" albo "serial","year":rok premiery (liczba),' +
     '"director":"reżyser (dla serialu twórca)","runtime":czas w minutach (dla serialu typowa długość odcinka),"seasons":liczba sezonów albo null,' +
     '"platforms":["serwisy streamingowe w Polsce, na których jest w abonamencie, np. Netflix, Disney+, Max, Prime Video, SkyShowtime, Canal+, Player, Apple TV+; pusta lista, jeśli nie wiesz"]}]}. ' +
@@ -267,7 +267,7 @@ async function gemini(q: string): Promise<Film[]> {
   };
   const seen = new Set<string>();
   return (Array.isArray(v?.results) ? v.results : [])
-    .slice(0, WD_LIMIT)
+    .slice(0, 12)
     .map((r) => {
       const o = (r || {}) as Record<string, unknown>;
       return {

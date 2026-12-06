@@ -67,20 +67,71 @@ export const unshare = mutation({
   },
 });
 
+async function saveLoc(ctx: any, key: string, lat: number, lon: number, acc: number) {
+  if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return { ok: false, status: 400 };
+  const mine = await ctx.db.query("shares").withIndex("by_from", (q: any) => q.eq("from", key)).first();
+  if (!mine) return { ok: false, status: 409 }; // nikomu nie udostępnia: nie zapisuj położenia
+  const p = await profile(ctx, key);
+  const row = { key, name: p?.name || key, lat, lon, acc: Math.min(Math.max(0, acc || 0), 100000), at: Date.now() };
+  const l = await myLoc(ctx, key);
+  if (l) await ctx.db.patch(l._id, row);
+  else await ctx.db.insert("locs", row);
+  return { ok: true, status: 200 };
+}
+
 export const set = mutation({
   args: { token: v.string(), lat: v.number(), lon: v.number(), acc: v.number() },
   handler: async (ctx, { token, lat, lon, acc }) => {
     const key = await keyOf(ctx, token);
     if (!key) return { ok: false, status: 401 };
-    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) return { ok: false, status: 400 };
-    const mine = await ctx.db.query("shares").withIndex("by_from", (q) => q.eq("from", key)).first();
-    if (!mine) return { ok: false, status: 409 }; // nikomu nie udostępnia: nie zapisuj położenia
-    const p = await profile(ctx, key);
-    const row = { key, name: p?.name || key, lat, lon, acc: Math.min(Math.max(0, acc), 100000), at: Date.now() };
-    const l = await myLoc(ctx, key);
-    if (l) await ctx.db.patch(l._id, row);
-    else await ctx.db.insert("locs", row);
+    return await saveLoc(ctx, key, lat, lon, acc);
+  },
+});
+
+// OwnTracks: telefon wysyła położenie w tle na adres z tajnym kluczem.
+function newSecret() {
+  const b = new Uint8Array(24);
+  crypto.getRandomValues(b);
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+export const trackGet = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const key = await keyOf(ctx, token);
+    if (!key) return null;
+    const t = await ctx.db.query("trackers").withIndex("by_key", (q) => q.eq("key", key)).first();
+    return t ? t.secret : null;
+  },
+});
+export const trackNew = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const key = await keyOf(ctx, token);
+    if (!key) return { ok: false, status: 401, secret: "" };
+    const old = await ctx.db.query("trackers").withIndex("by_key", (q) => q.eq("key", key)).collect();
+    for (const x of old) await ctx.db.delete(x._id);
+    const secret = newSecret();
+    await ctx.db.insert("trackers", { key, secret, created: Date.now() });
+    return { ok: true, status: 200, secret };
+  },
+});
+export const trackOff = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const key = await keyOf(ctx, token);
+    if (!key) return { ok: false, status: 401 };
+    const old = await ctx.db.query("trackers").withIndex("by_key", (q) => q.eq("key", key)).collect();
+    for (const x of old) await ctx.db.delete(x._id);
     return { ok: true, status: 200 };
+  },
+});
+export const track = mutation({
+  args: { secret: v.string(), lat: v.number(), lon: v.number(), acc: v.number() },
+  handler: async (ctx, { secret, lat, lon, acc }) => {
+    if (!/^[0-9a-f]{48}$/.test(secret)) return { ok: false, status: 401 };
+    const t = await ctx.db.query("trackers").withIndex("by_secret", (q) => q.eq("secret", secret)).unique();
+    if (!t) return { ok: false, status: 401 };
+    return await saveLoc(ctx, t.key, lat, lon, acc);
   },
 });
 

@@ -145,6 +145,8 @@ export const remove = mutation({
     for (const x of [...sh1, ...sh2]) await ctx.db.delete(x._id);
     const lc = await ctx.db.query("locs").withIndex("by_key", (q) => q.eq("key", key)).unique();
     if (lc) await ctx.db.delete(lc._id);
+    const tr = await ctx.db.query("trackers").withIndex("by_key", (q) => q.eq("key", key)).collect();
+    for (const x of tr) await ctx.db.delete(x._id);
     return { ok: true, status: 200 };
   },
 });

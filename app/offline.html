@@ -674,14 +674,20 @@ nav a{transition:background-color .25s,color .25s}
     <div class="row"><button type="button" class="primary" id="lcNow">📍 Wyślij moje położenie</button></div>
     <label class="szBg"><input type="checkbox" id="lcLive"> Aktualizuj co minutę, gdy strona jest otwarta</label>
     <div class="szSt" id="lcSt" aria-live="polite"></div>
-    <p class="muted">Telefon nie wysyła położenia w tle: wysyła tylko, gdy masz otwartą tę stronę. Usunięcie osoby z listy od razu zabiera jej dostęp.</p>
+    <p class="muted">Sama strona wysyła położenie tylko, gdy jest otwarta (w tle: OwnTracks, niżej). Usunięcie osoby z listy od razu zabiera jej dostęp.</p>
    </form>
    <h2>Widzę położenie</h2>
    <div id="lcL"></div>
-   <details class="trW"><summary>📲 Położenie także przy zamkniętej aplikacji (Mapy Google)</summary>
-    <ol class="muted"><li>Otwórz aplikację <b>Mapy Google</b> (iPhone: zainstaluj ją z App Store).</li><li>Kliknij swoje <b>zdjęcie profilowe</b> w prawym górnym rogu.</li><li>Wybierz <b>Udostępnianie lokalizacji</b>, potem <b>Nowe udostępnianie</b>.</li><li>Ustaw czas <b>Do wyłączenia</b> i wybierz osobę (z kontaktów Google albo wyślij jej link).</li><li>iPhone: w Ustawieniach → Mapy Google → Lokalizacja ustaw <b>Zawsze</b>.</li></ol>
-    <p class="muted">Bliska osoba zobaczy Cię w Mapach Google w zakładce Udostępnianie lokalizacji, także gdy masz telefon w kieszeni.</p>
-    <a class="btnLike" href="https://www.google.com/maps" target="_blank" rel="noopener">Otwórz Mapy Google</a>
+   <details class="trW" id="otW"><summary>📲 Wysyłaj położenie w tle (aplikacja OwnTracks)</summary>
+    <p class="muted">Strona nie działa, gdy jest zamknięta. Darmowa aplikacja <b>OwnTracks</b> wysyła położenie w tle, a bliscy widzą je tutaj, w kafelku Lokalizacja.</p>
+    <div class="row"><button type="button" class="primary" id="otNew">🔑 Utwórz mój adres do OwnTracks</button></div>
+    <div id="otBox" hidden>
+     <div class="row"><input type="text" id="otUrl" class="grow" readonly aria-label="Adres do OwnTracks"><button type="button" id="otCopy">📋 Kopiuj</button></div>
+     <ol class="muted"><li>Zainstaluj <b>OwnTracks</b>: <a href="https://play.google.com/store/apps/details?id=org.owntracks.android" target="_blank" rel="noopener">Google Play</a> albo <a href="https://apps.apple.com/app/owntracks/id692424691" target="_blank" rel="noopener">App Store</a>.</li><li>Pozwól na lokalizację <b>zawsze / przez cały czas</b>.</li><li>Android: menu ☰ → Ustawienia → Połączenie (Connection) → Tryb (Mode): <b>HTTP</b>. iPhone: ⓘ → Settings → Mode: <b>HTTP</b>.</li><li>W polu <b>Host / URL</b> wklej skopiowany adres i zapisz.</li><li>Na mapie OwnTracks wybierz tryb <b>Significant</b> (oszczędza baterię) albo <b>Move</b> (częściej).</li></ol>
+     <p class="muted">Adres działa jak hasło: nie wysyłaj go nikomu. Położenie widzą tylko osoby z listy „Komu pokazuję”.</p>
+     <div class="row"><button type="button" id="otReset">🔄 Nowy adres (stary przestanie działać)</button><button type="button" id="otOff">⛔ Wyłącz</button></div>
+    </div>
+    <div class="szSt" id="otSt" aria-live="polite"></div>
    </details>
   </div>
  </section>
@@ -1791,7 +1797,7 @@ szAvail();jdAvail();
 var lcSub=null,lcTok='',lcRes=null,lcWatch=null,lcLast=0,lcMap={};
 function lcAgo(t){if(!t)return'';const m=Math.round((Date.now()-t)/60000);return m<1?'przed chwilą':m<60?m+' min temu':m<1440?Math.round(m/60)+' godz. temu':Math.round(m/1440)+' dni temu'}
 function lcApi(){return convex.anyApi.locs}
-function renderLokalizacja(){if(!$('#lcL'))return;const on=szWeb();$('#lcOff').hidden=on;$('#lcOn').hidden=!on;
+function renderLokalizacja(){if(!$('#lcL'))return;const on=szWeb();$('#lcOff').hidden=on;$('#lcOn').hidden=!on;try{otWatch()}catch(e){}
  if(!on){if(lcSub){try{lcSub()}catch(e){}lcSub=null;lcTok=''}return}
  if(lcTok!==webUser.token){if(lcSub){try{lcSub()}catch(e){}}lcTok=webUser.token;lcSub=cvx.onUpdate(lcApi().view,{token:lcTok},r=>{lcRes=r;lcDraw()})}
  lcDraw()}
@@ -1809,6 +1815,17 @@ function lcSend(){if(!szWeb()||!navigator.geolocation)return;if(lcRes&&!lcRes.sh
  navigator.geolocation.getCurrentPosition(async p=>{lcLast=Date.now();const r=await cvx.mutation(lcApi().set,{token:webUser.token,lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy||0});delete $('#lcSt').dataset.busy;$('#lcSt').textContent=r.ok?'Wysłano położenie.':r.status===409?'Najpierw dodaj osobę, która ma widzieć Twoje położenie.':'Nie udało się wysłać.'},
   err=>{delete $('#lcSt').dataset.busy;$('#lcSt').textContent=err.code===1?'Telefon nie pozwolił na położenie. Zezwól w ustawieniach przeglądarki.':'Nie udało się ustalić położenia.'},{enableHighAccuracy:true,timeout:20000,maximumAge:30000})}
 $('#lcNow').addEventListener('click',lcSend);
+var otSec=null,otTok='',otSub=null;
+function otUrl(){return location.origin+'/api/mojdzien/owntracks?k='+otSec}
+function otDraw(){if(!$('#otBox'))return;$('#otBox').hidden=!otSec;$('#otNew').hidden=!!otSec;if(otSec)$('#otUrl').value=otUrl()}
+function otWatch(){if(!szWeb()){if(otSub){try{otSub()}catch(e){}otSub=null;otTok=''}return}
+ if(otTok!==webUser.token){if(otSub){try{otSub()}catch(e){}}otTok=webUser.token;otSub=cvx.onUpdate(lcApi().trackGet,{token:otTok},r=>{otSec=r||null;otDraw()})}}
+async function otMake(){if(!szWeb())return;$('#otSt').textContent='Tworzę adres…';
+ try{const r=await cvx.mutation(lcApi().trackNew,{token:webUser.token});if(r.ok){otSec=r.secret;otDraw();$('#otSt').textContent=lcRes&&!lcRes.sharingWith.length?'Gotowe. Dodaj jeszcze osobę w „Komu pokazuję”, inaczej położenie nie zostanie zapisane.':'Gotowe. Skopiuj adres i wklej go w OwnTracks.'}else $('#otSt').textContent='Nie udało się. Zaloguj się ponownie.'}catch(e){$('#otSt').textContent='Nie udało się. Spróbuj ponownie.'}}
+$('#otNew').addEventListener('click',otMake);
+$('#otReset').addEventListener('click',()=>{if(confirm('Utworzyć nowy adres? Stary przestanie działać i trzeba będzie wkleić nowy w OwnTracks.'))otMake()});
+$('#otOff').addEventListener('click',async()=>{try{await cvx.mutation(lcApi().trackOff,{token:webUser.token});otSec=null;otDraw();$('#otSt').textContent='Wyłączone. OwnTracks nie może już wysyłać położenia.'}catch(e){$('#otSt').textContent='Nie udało się.'}});
+$('#otCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#otUrl').value);showToastPlain('Skopiowano adres')}catch(e){$('#otUrl').select()}});
 try{$('#lcLive').checked=localStorage.getItem(LS+'-lc-live')==='1'}catch(e){}
 function lcLiveSet(){if(lcWatch){clearInterval(lcWatch);lcWatch=null}if($('#lcLive').checked){lcWatch=setInterval(()=>{if(document.visibilityState==='visible'&&szWeb()&&lcRes&&lcRes.sharingWith.length)lcSend()},60000)}}
 $('#lcLive').addEventListener('change',()=>{try{localStorage.setItem(LS+'-lc-live',$('#lcLive').checked?'1':'0')}catch(e){}lcLiveSet();if($('#lcLive').checked)lcSend()});lcLiveSet();

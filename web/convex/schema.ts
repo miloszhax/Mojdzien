@@ -41,4 +41,12 @@ export default defineSchema({
   })
     .index("by_from", ["from"])
     .index("by_to", ["to"]),
+  // Wysyłanie położenia w tle z aplikacji OwnTracks: tajny klucz w adresie.
+  trackers: defineTable({
+    key: v.string(),
+    secret: v.string(),
+    created: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_secret", ["secret"]),
 });

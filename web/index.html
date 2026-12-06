@@ -413,7 +413,6 @@ nav a{transition:background-color .25s,color .25s}
   <a href="#plan" data-tab="plan">Plan dnia</a>
   <a href="#zakupy" data-tab="zakupy">Zakupy</a>
   <a href="#prezenty" data-tab="prezenty">Prezenty</a>
-  <a href="#nawyki" data-tab="nawyki">Nawyki</a>
   <a href="#kody" data-tab="kody">Kody</a>
   <a href="#loginy" data-tab="loginy">Loginy</a>
   <a href="#daty" data-tab="daty">Daty</a>
@@ -810,7 +809,7 @@ $('#profL').addEventListener('click',e=>{
  else go();
 });
 $('#addP').addEventListener('click',()=>{closeMenus();
- openModal({title:'Nowy profil',text:'Każdy profil ma osobne zadania, plan, zakupy i nawyki, wspólne na wszystkich urządzeniach. PIN jest opcjonalny.',name:true,pin:true,ok:'Utwórz'},async(name,pin)=>{
+ openModal({title:'Nowy profil',text:'Każdy profil ma osobne zadania, plan, zakupy i resztę list, wspólne na wszystkich urządzeniach. PIN jest opcjonalny.',name:true,pin:true,ok:'Utwórz'},async(name,pin)=>{
   if(!name)return'Wpisz nazwę profilu.';if(pin&&!/^[0-9]{4}$/.test(pin))return'PIN to 4 cyfry (albo zostaw puste).';
   if(profiles.length>=12)return'Można mieć najwyżej 12 profili.';
   const id=newId();await saveProfiles([...profiles,{id,name,pin:pin?await hash(pin):''}]);
@@ -978,7 +977,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=docum
 document.querySelectorAll('details.menu').forEach(m=>m.addEventListener('toggle',()=>{if(m.open)document.querySelectorAll('details.menu[open]').forEach(o=>{if(o!==m)o.open=false})}));
 
 /* ---------- zakładki ---------- */
-const TABS=['zadania','plan','zakupy','prezenty','nawyki','kody','loginy','daty','dlugi','filmy','szafa','jedzenie','gry'];
+const TABS=['zadania','plan','zakupy','prezenty','kody','loginy','daty','dlugi','filmy','szafa','jedzenie','gry'];
 function route(){
  const t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'zadania';
  TABS.forEach(n=>{$('#s-'+n).hidden=n!==t;document.querySelector(`[data-tab=${n}]`).toggleAttribute('aria-current',n===t);
@@ -1809,7 +1808,7 @@ $('#cq').addEventListener('input',renderPromo);
 /* ---------- nagłówek i całość ---------- */
 function renderHead(){
  const now=new Date(),td=today();$('#today').textContent=DAYS[now.getDay()]+', '+now.getDate()+' '+MON[now.getMonth()];
- const tt=data.tasks.filter(t=>t.date===td),hb=data.habits;
+ const tt=data.tasks.filter(t=>t.date===td),hb=[];/* kafelek Nawyki usunięty (2026-12-06), dane zostają */
  const total=tt.length+hb.length,dn=tt.filter(t=>t.done).length+hb.filter(h=>h.days&&h.days[td]).length;
  $('#barI').style.width=total?(dn/total*100)+'%':'0';
  $('#meterT').textContent=total?`Dziś zrobione ${dn} z ${total}`:'Na dziś nic nie zaplanowano';

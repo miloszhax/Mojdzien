@@ -1626,6 +1626,7 @@ async function szBackend(){
   outfit:async(want,inv)=>sample.json('Jesteś stylistą. Kamil chce się ubrać tak: "'+want.replace(/"/g,"'")+'". Dziś jest '+today()+' (Polska). '
    +'Ubrania w jego szafie (id | kategoria | nazwa | kolor | styl | sezon):\n'+inv.map(x=>[x.id,x.cat,x.name,x.color,x.style,x.season].join(' | ')).join('\n')+'\n'
    +'Dobierz do 3 różnych kompletnych strojów WYŁĄCZNIE z tych ubrań (góra + dół albo sukienka, do tego buty, okrycie i dodatki, jeśli pasują i są). Kolory mają do siebie pasować. '
+   +'NAJWAŻNIEJSZE: każda rzecz w każdym stroju musi spełniać prośbę. Gdy prośba mówi o cieple, zimnie, zimie lub mrozie, bierz tylko ciepłe rzeczy (swetry, bluzy, długie spodnie, kurtki, płaszcze, czapki, szaliki, zakryte buty) i nigdy nie dawaj krótkich rękawów bez okrycia, szortów, spódniczek mini, sandałów ani klapek. Gdy prośba mówi o upale lub lecie, odwrotnie. Stroje mogą się różnić stylem i kolorami, ale nie tym, czy spełniają prośbę. Lepiej mniej strojów (nawet 1) niż strój z rzeczą, która nie pasuje. '
    +'Zwróć wyłącznie JSON: {"outfits":[{"title":"krótka nazwa stroju","items":["id",...],"why":"jedno lub dwa zdania po polsku, dlaczego to pasuje"}],"missing":"czego brakuje w szafie do tego stylu albo pusty tekst"}.',{modelTier:'default'})};
 }
 const SZ_DESC='To zdjęcie z szafy Kamila. Wypisz każde widoczne ubranie, buty lub dodatek osobno (najwyżej 25). Pomiń tło, wieszaki i meble. '
@@ -1656,7 +1657,7 @@ $('#szF').addEventListener('submit',async e=>{
  const be=await szBackend();if(!be){$('#szSt').textContent='Dobieranie strojów nie jest tu dostępne.';return}
  szBusy=true;$('#szSt').textContent='Dobieram strój…';$('#szGo').disabled=true;
  try{
-  const v=await be.outfit(want,data.wardrobe.filter(x=>x.sale!=='sold').map(x=>({id:x.id,cat:x.cat,name:[x.brand,x.name].filter(Boolean).join(' '),color:x.color,style:x.style,season:x.season})));
+  const v=await be.outfit(want,data.wardrobe.filter(x=>x.sale!=='sold'&&szFits(want,x)).map(x=>({id:x.id,cat:x.cat,name:[x.brand,x.name].filter(Boolean).join(' '),color:x.color,style:x.style,season:x.season})));
   const ids=new Set(data.wardrobe.map(x=>x.id));
   szLast={want,outfits:(v&&Array.isArray(v.outfits)?v.outfits:[]).map(o=>({title:String(o.title||'Strój').slice(0,80),why:String(o.why||'').slice(0,300),items:(Array.isArray(o.items)?o.items:[]).map(String).filter(i=>ids.has(i))})).filter(o=>o.items.length).slice(0,3),missing:String((v&&v.missing)||'').slice(0,300)};
   $('#szSt').textContent=szLast.outfits.length?'':'Nie udało się dobrać stroju z tych ubrań. Dodaj więcej zdjęć albo opisz styl inaczej.';
@@ -1795,6 +1796,11 @@ async function szAvail(){
 szAvail();jdAvail();
 /* ---------- LOKALIZACJA: udostępnianie położenia między profilami (Convex, tylko strona) ---------- */
 var lcSub=null,lcTok='',lcRes=null,lcWatch=null,lcLast=0,lcMap={};
+// Szafa: przy prośbie o ciepło albo lato od razu odrzuć rzeczy, które na pewno nie pasują.
+function szFits(want,x){const w=String(want).toLowerCase(),t=[x.name,x.desc,x.season,x.style].join(' ').toLowerCase(),se=String(x.season||'').toLowerCase();
+ if(/ciep|zim|mróz|mroz|chłod|chlod|zimn|śnieg|snieg/.test(w))return !(/(^|\s)lato|letni/.test(se)&&!/zim|jesie|cały|caly|całoroczn/.test(se))&&!/szort|krótkie spodenki|sandał|sandal|klapk|japonk|na ramiączk|bez rękaw|top na/.test(t);
+ if(/upał|upal|lato|letn|gorąc|gorac|plaż|plaz/.test(w))return !(/zim/.test(se)&&!/lato|cały|caly|całoroczn/.test(se))&&!/kurtka zimowa|puchow|płaszcz zimow|kozak|śniegowc|czapka zimow|golf wełn/.test(t);
+ return true}
 function lcAgo(t){if(!t)return'';const m=Math.round((Date.now()-t)/60000);return m<1?'przed chwilą':m<60?m+' min temu':m<1440?Math.round(m/60)+' godz. temu':Math.round(m/1440)+' dni temu'}
 function lcApi(){return convex.anyApi.locs}
 function renderLokalizacja(){if(!$('#lcL'))return;const on=szWeb();$('#lcOff').hidden=on;$('#lcOn').hidden=!on;try{otWatch()}catch(e){}

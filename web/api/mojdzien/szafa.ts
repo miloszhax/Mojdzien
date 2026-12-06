@@ -175,6 +175,7 @@ export async function POST(request: Request): Promise<Response> {
             `Jesteś stylistą. Osoba chce się ubrać tak: "${want.replace(/"/g, "'")}". Dziś jest ${s(body.today, 10)} (Polska). ` +
             `Ubrania w szafie (id | kategoria | nazwa | kolor | styl | sezon):\n${inv.join("\n")}\n` +
             "Dobierz do 3 różnych kompletnych strojów WYŁĄCZNIE z tych ubrań (góra + dół albo sukienka, do tego buty, okrycie i dodatki, jeśli pasują i są). Kolory mają do siebie pasować. " +
+            "NAJWAŻNIEJSZE: każda rzecz w każdym stroju musi spełniać prośbę. Gdy prośba mówi o cieple, zimnie, zimie lub mrozie, bierz tylko ciepłe rzeczy (swetry, bluzy, długie spodnie, kurtki, płaszcze, czapki, szaliki, zakryte buty) i nigdy nie dawaj krótkich rękawów bez okrycia, szortów, spódniczek mini, sandałów ani klapek. Gdy prośba mówi o upale lub lecie, odwrotnie. Stroje mogą się różnić stylem i kolorami, ale nie tym, czy spełniają prośbę. Lepiej mniej strojów (nawet 1) niż strój z rzeczą, która nie pasuje. " +
             'Zwróć wyłącznie JSON: {"outfits":[{"title":"krótka nazwa stroju","items":["id"],"why":"jedno lub dwa zdania po polsku, dlaczego to pasuje"}],"missing":"czego brakuje w szafie do tego stylu albo pusty tekst"}.',
         },
       ])) as { outfits?: unknown[]; missing?: unknown };

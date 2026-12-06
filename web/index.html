@@ -332,6 +332,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 #szStyle{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:0 0 8px}
 .szUp{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .szSt{font-size:14px;color:var(--soft);margin:8px 0}
+.szMF{display:grid;gap:8px;margin-top:8px}.szMF input,.szMF select,.szMF textarea,.vtL input,.vtL textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}.szMF .row>*{min-width:0;flex:1}.szPv{display:flex;gap:6px;flex-wrap:wrap}.szPv img{width:64px;height:64px;object-fit:cover;border-radius:8px}#vtF .row{flex-wrap:wrap;gap:8px}#vtF .row>*{flex:1 1 130px;min-height:44px;justify-content:center;text-align:center}.vtL{display:grid;gap:4px;font-weight:600;font-size:14px;margin:6px 0}.szTag{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:var(--line);font-size:11px;color:var(--ink)}.szTag.sale{background:#0aa58b;color:#fff}.szTag.sold{background:#888;color:#fff}.szI .szAct{display:flex;gap:4px;padding:0 6px 6px}.szI .szAct button{flex:1;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;cursor:pointer}
 .szGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:8px 0 18px}
 .szI{position:relative;background:var(--card);border-radius:12px;overflow:hidden;font-size:13px}
 .szI img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:var(--line)}
@@ -685,6 +686,19 @@ nav a{transition:background-color .25s,color .25s}
     <label class="szUp chip link">📷 Dodaj zdjęcia ubrań<input type="file" id="szFile" accept="image/*" multiple hidden></label></div>
    <div class="szSt" id="szSt" aria-live="polite"></div>
   </form>
+  <details class="trW" id="szAddD"><summary>📸 Dodaj rzecz: zdjęcia, rozmiar, cena</summary>
+   <form id="szMF" autocomplete="off" class="szMF">
+    <label class="btnLike" for="szMPh">📷 Zdjęcia tej rzeczy (do 5)</label><input type="file" id="szMPh" accept="image/*" multiple hidden>
+    <div class="szPv" id="szMPv"></div>
+    <input type="text" id="szMN" maxlength="80" placeholder="Nazwa (puste = AI rozpozna ze zdjęcia)" aria-label="Nazwa">
+    <div class="row"><input type="text" id="szMS" class="grow" maxlength="20" placeholder="Rozmiar, np. M, 42" aria-label="Rozmiar"><input type="number" id="szMP" class="grow" min="0" step="any" inputmode="decimal" placeholder="Cena zł" aria-label="Cena w zł"></div>
+    <div class="row"><input type="text" id="szMB" class="grow" maxlength="40" placeholder="Marka (nie musisz)" aria-label="Marka"><select id="szMCo" class="grow" aria-label="Stan"></select></div>
+    <select id="szMC" aria-label="Kategoria"></select>
+    <textarea id="szMD" rows="3" maxlength="600" placeholder="Krótki opis, np. noszona kilka razy, bez plam, ciepła" aria-label="Opis"></textarea>
+    <div class="row"><button class="primary" type="submit" id="szMGo">💾 Zapisz w szafie</button></div>
+    <div class="szSt" id="szMSt" aria-live="polite"></div>
+   </form>
+  </details>
   <div class="szOut" id="szOut"></div>
   <div id="szL"></div>
   </div>
@@ -796,6 +810,16 @@ nav a{transition:background-color .25s,color .25s}
 <div class="modal" id="wxM"><form id="wxF" autocomplete="off" onsubmit="return false">
  <h3 id="wxT">Pogoda na 7 dni</h3><p id="wxP"></p><div id="wxL" class="wxL"></div>
  <div class="row"><button type="button" class="primary" id="wxX">Zamknij</button><button type="button" id="wxGps" hidden>📍 Dokładne położenie</button></div>
+</form></div>
+<div class="modal" id="vtM"><form id="vtF" autocomplete="off" onsubmit="return false">
+ <h3>🏷️ Wystaw na Vinted</h3><div class="szPv" id="vtPh"></div>
+ <label class="vtL">Tytuł<input type="text" id="vtT" maxlength="100"></label>
+ <label class="vtL">Opis<textarea id="vtD" rows="6" maxlength="2000"></textarea></label>
+ <label class="vtL">Cena (zł)<input type="number" id="vtP" min="0" step="any" inputmode="decimal"></label>
+ <p class="muted" id="vtH">Vinted nie pozwala zwykłym kontom wystawiać przez inne aplikacje, więc robię to w dwóch krokach: 1) „Udostępnij” wysyła zdjęcia do aplikacji Vinted (wybierz ją z listy) i kopiuje opis, 2) w Vinted wklej opis, wpisz cenę i kliknij „Dodaj”.</p>
+ <div class="row"><button type="button" class="primary" id="vtShare">📤 Udostępnij do Vinted</button><button type="button" id="vtCopy">📋 Kopiuj opis</button><a class="btnLike" id="vtOpen" href="https://www.vinted.pl/items/new" target="_blank" rel="noopener">Otwórz Vinted</a></div>
+ <div class="szSt" id="vtSt" aria-live="polite"></div>
+ <div class="row"><button type="button" id="vtListed">✅ Wystawione</button><button type="button" id="vtSold">💸 Sprzedane</button><button type="button" id="vtX">Zamknij</button></div>
 </form></div>
 <div class="alarm" id="alarm" role="alert"><div>Przypomnienie</div><p id="alarmT"></p><button type="button" id="alarmB">OK, dzięki</button></div>
 
@@ -1565,14 +1589,17 @@ $('#szF').addEventListener('submit',async e=>{
  const be=await szBackend();if(!be){$('#szSt').textContent='Dobieranie strojów nie jest tu dostępne.';return}
  szBusy=true;$('#szSt').textContent='Dobieram strój…';$('#szGo').disabled=true;
  try{
-  const v=await be.outfit(want,data.wardrobe.map(x=>({id:x.id,cat:x.cat,name:x.name,color:x.color,style:x.style,season:x.season})));
+  const v=await be.outfit(want,data.wardrobe.filter(x=>x.sale!=='sold').map(x=>({id:x.id,cat:x.cat,name:[x.brand,x.name].filter(Boolean).join(' '),color:x.color,style:x.style,season:x.season})));
   const ids=new Set(data.wardrobe.map(x=>x.id));
   szLast={want,outfits:(v&&Array.isArray(v.outfits)?v.outfits:[]).map(o=>({title:String(o.title||'Strój').slice(0,80),why:String(o.why||'').slice(0,300),items:(Array.isArray(o.items)?o.items:[]).map(String).filter(i=>ids.has(i))})).filter(o=>o.items.length).slice(0,3),missing:String((v&&v.missing)||'').slice(0,300)};
   $('#szSt').textContent=szLast.outfits.length?'':'Nie udało się dobrać stroju z tych ubrań. Dodaj więcej zdjęć albo opisz styl inaczej.';
  }catch(err){$('#szSt').textContent=szErr(err)}
  szBusy=false;$('#szGo').disabled=false;renderSzafa();
 });
-function szCard(x){return`<div class="szI" data-id="${esc(x.id)}">${szUrl(x)?`<img src="${esc(szUrl(x))}" alt="" loading="lazy">`:''}<div class="n" data-szn>${esc(x.name)}<small>${esc([x.color,x.style].filter(Boolean).join(' · '))}</small></div><button type="button" class="x" data-szdel aria-label="Usuń ${esc(x.name)}">×</button></div>`}
+const SZ_COND=['Nowy z metką','Nowy bez metki','Bardzo dobry','Dobry','Zadowalający'];
+const szPrice=v=>v?String(v).replace('.',',')+' zł':'';
+function szCard(x){const tags=[x.size?'<span class="szTag">'+esc(x.size)+'</span>':'',x.price?'<span class="szTag">'+esc(szPrice(x.price))+'</span>':'',x.sale==='listed'?'<span class="szTag sale">na Vinted</span>':x.sale==='sold'?'<span class="szTag sold">sprzedane</span>':''].join('');
+ return`<div class="szI" data-id="${esc(x.id)}">${szUrl(x)?`<img src="${esc(szUrl(x))}" alt="" loading="lazy">`:''}<div class="n" data-szn>${esc(x.name)}<small>${esc([x.brand,x.color,x.style].filter(Boolean).join(' · '))}</small>${tags}</div><div class="szAct"><button type="button" data-szed aria-label="Edytuj ${esc(x.name)}">✏️</button><button type="button" data-szvt aria-label="Wystaw na Vinted">🏷️</button></div><button type="button" class="x" data-szdel aria-label="Usuń ${esc(x.name)}">×</button></div>`}
 function renderSzafa(){
  if(!$('#szL'))return;
  const W=data.wardrobe,by=id=>W.find(x=>x.id===id);
@@ -1584,10 +1611,48 @@ $('#szL').addEventListener('click',async e=>{
  const card=e.target.closest('.szI');if(!card)return;const x=data.wardrobe.find(w=>w.id===card.dataset.id);if(!x)return;
  if(e.target.closest('[data-szdel]')){
   data.wardrobe=data.wardrobe.filter(w=>w!==x);remove('wardrobe',x.id);if(szLast)szLast.outfits.forEach(o=>o.items=o.items.filter(i=>i!==x.id));
-  if(x.photo&&!data.wardrobe.some(w=>w.photo===x.photo)){const be=await szBackend();if(be)be.del(x.photo)}
+  const ph=[x.photo,...(x.more||[]).map(m=>m.id)].filter(id=>id&&!data.wardrobe.some(w=>w.photo===id||(w.more||[]).some(m=>m.id===id)));if(ph.length){const be=await szBackend();if(be)ph.forEach(id=>be.del(id))}
   renderAll();showToastPlain('Usunięto: '+x.name);return}
- if(e.target.closest('[data-szn]'))openModal({title:'Popraw nazwę',text:'Kategoria: '+x.cat,name:true,nameLabel:'Nazwa ubrania',nameMax:80,nameVal:x.name,ok:'Zapisz'},n=>{n=String(n||'').trim().slice(0,80);if(!n)return'Wpisz nazwę.';x.name=n;save('wardrobe',x);renderAll();return null});
+ if(e.target.closest('[data-szvt]')){vtOpen(x);return}
+ if(e.target.closest('[data-szn],[data-szed]'))edOpen('Edytuj rzecz',[{k:'name',label:'Nazwa',val:x.name,max:80},{k:'cat',label:'Kategoria',type:'select',val:x.cat,opts:SZ_CATS.map(c=>[c,c])},{k:'size',label:'Rozmiar',val:x.size||'',max:20},{k:'price',label:'Cena (zł)',type:'number',val:x.price||''},{k:'brand',label:'Marka',val:x.brand||'',max:40},{k:'cond',label:'Stan',type:'select',val:x.cond||'',opts:[['','nie podano'],...SZ_COND.map(c=>[c,c])]},{k:'desc',label:'Opis',type:'textarea',val:x.desc||'',max:600}],v=>{if(!v.name)return'Wpisz nazwę.';
+  Object.assign(x,{name:v.name.slice(0,80),cat:SZ_CATS.includes(v.cat)?v.cat:x.cat,size:v.size.slice(0,20),price:trN(v.price),brand:v.brand.slice(0,40),cond:SZ_COND.includes(v.cond)?v.cond:'',desc:v.desc.slice(0,600)});save('wardrobe',x);renderAll();return null});
 });
+/* Szafa: ręczne dodawanie rzeczy (zdjęcia + rozmiar + cena) i wystawianie na Vinted */
+var szMFiles=[],vtCur=null;
+$('#szMC').innerHTML=SZ_CATS.map(c=>`<option>${esc(c)}</option>`).join('');$('#szMC').value='Góra';
+$('#szMCo').innerHTML='<option value="">Stan (nie musisz)</option>'+SZ_COND.map(c=>`<option>${esc(c)}</option>`).join('');
+$('#szMPh').addEventListener('change',e=>{szMFiles=[...e.target.files].filter(f=>/^image\//.test(f.type)).slice(0,5);e.target.value='';
+ $('#szMPv').innerHTML=szMFiles.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join('');$('#szMSt').textContent=szMFiles.length?'Wybrano zdjęć: '+szMFiles.length+'.':''});
+$('#szMF').addEventListener('submit',async e=>{e.preventDefault();if(szBusy)return;let name=$('#szMN').value.trim();
+ if(!szMFiles.length&&!name){$('#szMSt').textContent='Dodaj zdjęcie albo wpisz nazwę.';return}
+ const be=await szBackend();if(szMFiles.length&&!be){$('#szMSt').textContent='Zapisywanie zdjęć nie jest tu dostępne.';return}
+ szBusy=true;$('#szMGo').disabled=true;const it={id:'w'+newId(),name,cat:$('#szMC').value,size:$('#szMS').value.trim().slice(0,20),price:trN($('#szMP').value),brand:$('#szMB').value.trim().slice(0,40),cond:$('#szMCo').value,desc:$('#szMD').value.trim().slice(0,600),color:'',style:'',season:'',created:Date.now()};
+ try{const ups=[];for(let i=0;i<szMFiles.length;i++){$('#szMSt').textContent='Wysyłam zdjęcie '+(i+1)+' z '+szMFiles.length+'…';const b=await szShrink(szMFiles[i]);
+   if(i===0){$('#szMSt').textContent='Rozpoznaję rzecz na zdjęciu…';try{const d=(await be.describe(b)||[])[0];if(d){if(!name)it.name=String(d.name||'').slice(0,80);if(!name&&SZ_CATS.includes(d.cat))it.cat=d.cat;it.color=String(d.color||'').slice(0,40);it.style=String(d.style||'').slice(0,60);it.season=String(d.season||'').slice(0,40)}}catch(err){}}
+   ups.push(await be.upload(b))}
+  if(!it.name)it.name='Ubranie';if(ups[0]){it.photo=String(ups[0].id);it.url=String(ups[0].url||'')}if(ups.length>1)it.more=ups.slice(1).map(u=>({id:String(u.id),url:String(u.url||'')}));
+  data.wardrobe.push(it);save('wardrobe',it);szMFiles=[];$('#szMPv').innerHTML='';['#szMN','#szMS','#szMP','#szMB','#szMD'].forEach(q=>$(q).value='');$('#szMCo').value='';
+  $('#szMSt').textContent='Zapisano: '+it.name+'. Przycisk 🏷️ Vinted przy rzeczy pomoże ją wystawić.';renderAll()
+ }catch(err){$('#szMSt').textContent=szErr(err)}
+ szBusy=false;$('#szMGo').disabled=false});
+function vtText(x){return[x.desc,x.size?'Rozmiar: '+x.size:'',x.brand?'Marka: '+x.brand:'',x.cond?'Stan: '+x.cond.toLowerCase():'',x.color?'Kolor: '+x.color:''].filter(Boolean).join('\n')}
+function vtOpen(x){vtCur=x;const ph=[szUrl(x),...(x.more||[]).map(m=>/^https:\/\/|^\/_blob\//.test(String(m.url||''))?m.url:(m.id?'/_blob/'+encodeURIComponent(m.id):''))].filter(Boolean);
+ $('#vtPh').innerHTML=ph.map(u=>`<img src="${esc(u)}" alt="">`).join('');$('#vtT').value=[x.brand,x.name,x.size?'rozm. '+x.size:''].filter(Boolean).join(' ').slice(0,100);
+ $('#vtD').value=vtText(x);$('#vtP').value=x.price||'';$('#vtSt').textContent=x.price?'':'Wpisz cenę, za jaką chcesz sprzedać.';$('#vtSold').hidden=x.sale==='sold';$('#vtM').classList.add('on')}
+function vtAll(){return $('#vtT').value.trim()+'\n\n'+$('#vtD').value.trim()+($('#vtP').value?'\n\nCena: '+szPrice(trN($('#vtP').value)):'')}
+async function vtCopy(){try{await navigator.clipboard.writeText(vtAll());return true}catch(e){return false}}
+function vtSave(){if(!vtCur)return;const p=trN($('#vtP').value);if(p!==vtCur.price){vtCur.price=p;save('wardrobe',vtCur)}}
+$('#vtCopy').addEventListener('click',async()=>{vtSave();$('#vtSt').textContent=await vtCopy()?'Skopiowano tytuł, opis i cenę. Wklej je w Vinted.':'Nie udało się skopiować. Zaznacz tekst i skopiuj ręcznie.'});
+$('#vtShare').addEventListener('click',async()=>{if(!vtCur)return;vtSave();const copied=await vtCopy();$('#vtSt').textContent='Przygotowuję zdjęcia…';
+ const files=[];for(const [i,img] of [...$('#vtPh').querySelectorAll('img')].entries()){try{const b=await(await fetch(img.src)).blob();files.push(new File([b],'vinted-'+(i+1)+'.jpg',{type:b.type||'image/jpeg'}))}catch(e){}}
+ try{if(files.length&&navigator.canShare&&navigator.canShare({files})){await navigator.share({files,title:$('#vtT').value});$('#vtSt').textContent=(copied?'Opis jest w schowku. ':'')+'W Vinted wklej opis, wpisz cenę i kliknij „Dodaj”. Potem kliknij tu „Wystawione”.'}
+  else{window.open('https://www.vinted.pl/items/new','_blank','noopener');$('#vtSt').textContent=(copied?'Opis jest w schowku. ':'')+'To urządzenie nie wysyła zdjęć do innych aplikacji: dodaj je w Vinted z galerii.'}}
+ catch(e){$('#vtSt').textContent=e&&e.name==='AbortError'?'Anulowano.':'Nie udało się udostępnić. Użyj „Kopiuj opis” i „Otwórz Vinted”.'}});
+$('#vtOpen').addEventListener('click',()=>{vtSave();vtCopy()});
+$('#vtListed').addEventListener('click',()=>{if(!vtCur)return;vtSave();vtCur.sale='listed';save('wardrobe',vtCur);$('#vtM').classList.remove('on');renderAll();showToastPlain('Oznaczono jako wystawione na Vinted')});
+$('#vtSold').addEventListener('click',()=>{if(!vtCur)return;vtSave();vtCur.sale='sold';save('wardrobe',vtCur);$('#vtM').classList.remove('on');renderAll();showToastPlain('Sprzedane: '+vtCur.name)});
+$('#vtX').addEventListener('click',()=>{vtSave();$('#vtM').classList.remove('on');renderAll()});
+$('#vtM').addEventListener('click',e=>{if(e.target.id==='vtM')$('#vtM').classList.remove('on')});
 async function szAvail(){
  let on=false,msg='';
  if(WEB&&API){const ok=await szWebAvail();on=ok&&szWeb();msg=!ok?'Szafa na tej stronie jeszcze nie jest włączona.':!on?'Zaloguj się na swój profil (menu Profil), żeby korzystać z Szafy.':''}

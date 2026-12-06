@@ -17,7 +17,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 const MAX_DATA = 200_000;
 const MAX_FAILS = 8;
 const LOCK_SECONDS = 900;
-const KINDS = ["tasks", "shop", "habits", "codes", "logins", "dates", "debts", "films", "gifts", "wardrobe"] as const;
+const KINDS = ["tasks", "shop", "habits", "codes", "logins", "dates", "debts", "films", "gifts", "wardrobe", "meals", "games"] as const;
 
 type Store = { url: string; token: string };
 

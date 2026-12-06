@@ -129,6 +129,8 @@ html[data-wyglad=kafelki] nav a[data-tab=kody]::before{content:"🏷️";backgro
 html[data-wyglad=kafelki] nav a[data-tab=loginy]::before{content:"🔑";background:linear-gradient(160deg,#8e8e93,#3a3a3c)}
 html[data-wyglad=kafelki] nav a[data-tab=daty]::before{content:"📅";background:linear-gradient(160deg,#ffffff,#e5e5ea)}
 html[data-wyglad=kafelki] nav a[data-tab=filmy]::before{content:"🎬";background:linear-gradient(160deg,#ff8a65,#c62828)}
+html[data-wyglad=kafelki] nav a[data-tab=gry]::before{content:"🎮";background:linear-gradient(160deg,#9b8cff,#4b3fd1)}
+html[data-wyglad=kafelki] nav a[data-tab=jedzenie]::before{content:"🥗";background:linear-gradient(160deg,#c6f07a,#4caf50)}
 html[data-wyglad=kafelki] nav a[data-tab=szafa]::before{content:"👕";background:linear-gradient(160deg,#7fd1c7,#22867a)}
 html[data-wyglad=kafelki] nav a[data-tab=dlugi]::before{content:"💸";background:linear-gradient(160deg,#a8e063,#2e9e5b)}
 html[data-wyglad=kafelki] nav a[aria-current=page]{background:none;color:#fff;font-weight:700}
@@ -256,6 +258,18 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .dtC .body{cursor:pointer}
 #dbDesc,#gfDesc{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:8px 0}
 #dbAmt,#gfPrice{width:90px;flex:none!important}#gfF .lbl2{flex:none}#gfWho,#gfOcc{min-width:0}
+#jdT{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:8px 0}
+.jdDay{display:flex;align-items:center;gap:8px;margin:0 0 10px}.jdDay b{flex:1;text-align:center}
+.jdSum{background:var(--card);border-radius:16px;padding:12px 14px;margin:0 0 12px}
+.jdRow{display:grid;grid-template-columns:96px 1fr 96px;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+.jdRow .tr{height:10px;border-radius:6px;background:var(--line);overflow:hidden}.jdRow .tr i{display:block;height:100%;background:var(--pen);border-radius:6px}
+.jdRow .tr i.over{background:var(--late)}.jdRow span:last-child{text-align:right;color:var(--soft);white-space:nowrap}
+.jdGoals{margin:6px 0 0}.jdGoals .flGrid{margin-top:8px}
+.jdAdv{background:var(--card);border-radius:16px;padding:12px 14px;margin:0 0 12px;font-size:15px}.jdAdv ul{margin:8px 0 0;padding-left:20px;border:0}.jdAdv li{border:0;padding:2px 0;display:list-item}
+.jdM .when{white-space:normal}
+#grSeg button{min-width:0;padding:9px 6px}
+.grPr{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.grPr a,.grPr span{font-size:13px;padding:3px 9px;border-radius:14px;border:1px solid var(--line);text-decoration:none;color:var(--ink);background:var(--paper)}
+.grPr .sale{border-color:var(--late);color:var(--late);font-weight:700}
 #szStyle{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:0 0 8px}
 .szUp{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .szSt{font-size:14px;color:var(--soft);margin:8px 0}
@@ -394,6 +408,8 @@ nav a{transition:background-color .25s,color .25s}
   <a href="#dlugi" data-tab="dlugi">Długi</a>
   <a href="#filmy" data-tab="filmy">Filmy</a>
   <a href="#szafa" data-tab="szafa">Szafa</a>
+  <a href="#jedzenie" data-tab="jedzenie">Jedzenie</a>
+  <a href="#gry" data-tab="gry">Gry</a>
  </nav>
 </div></header>
 
@@ -495,6 +511,50 @@ nav a{transition:background-color .25s,color .25s}
   </form>
   <div class="tools"><input type="search" id="dtq" placeholder="Szukaj w datach" aria-label="Szukaj dat"></div>
   <div id="dtL"></div>
+ </section>
+ <section id="s-gry" hidden>
+  <div class="seg" id="grSeg" role="group" aria-label="Która lista"><button type="button" data-gv="buy" aria-pressed="false">🛒 Chcę kupić</button><button type="button" data-gv="todo" aria-pressed="true">🎮 Chcę przejść</button><button type="button" data-gv="done" aria-pressed="false">🏆 Ukończone</button></div>
+  <form class="add" id="grF" autocomplete="off">
+   <div class="row"><input type="text" id="grT" class="grow" placeholder="Tytuł gry, np. Hollow Knight" maxlength="120" aria-label="Tytuł gry"></div>
+   <div class="flGrid">
+    <label>Platforma <input type="text" id="grP" list="grPL" maxlength="40" placeholder="np. PC, PS5"></label>
+    <label id="grRL">Ocena <select id="grR"><option value="">bez oceny</option><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select></label>
+    <datalist id="grPL"><option value="PC"><option value="PlayStation 5"><option value="PlayStation 4"><option value="Xbox Series"><option value="Nintendo Switch"><option value="Steam Deck"><option value="Telefon"></datalist>
+   </div>
+   <textarea id="grN" rows="2" maxlength="300" placeholder="Notatka (nie musisz wpisywać), np. polecił Marek" aria-label="Notatka" style="width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:8px 0"></textarea>
+   <div class="row"><button class="primary" type="submit" id="grBtn">Dodaj do „Chcę przejść”</button><button type="button" id="grCancel" hidden>Anuluj</button></div>
+  </form>
+  <div class="tools"><input type="search" id="grq" placeholder="Szukaj na liście" aria-label="Szukaj gier"><button type="button" id="grPrices" hidden>🔄 Sprawdź ceny</button></div>
+  <p class="lbl" id="grPInfo" hidden>Ceny ze Steam (w zł) i najtańsze oferty innych sklepów na PC (w dolarach, przez CheapShark). Gry na konsole sprawdzisz przyciskiem „Porównaj ceny”.</p>
+  <div id="grL"></div>
+ </section>
+ <section id="s-jedzenie" hidden>
+  <div id="jdOff" class="empty" hidden></div>
+  <div id="jdOn">
+  <div class="jdDay"><button type="button" class="chip" id="jdPrev" aria-label="Poprzedni dzień">‹</button><b id="jdDate"></b><button type="button" class="chip" id="jdNext" aria-label="Następny dzień">›</button></div>
+  <form class="add" id="jdF" autocomplete="off">
+   <div class="row"><label class="primary szUp" style="padding:10px 14px;border-radius:12px">📷 Zrób zdjęcie posiłku<input type="file" id="jdFile" accept="image/*" capture="environment" hidden></label>
+    <label class="chip link szUp">🖼️ Z galerii<input type="file" id="jdFile2" accept="image/*" hidden></label></div>
+   <textarea id="jdT" rows="2" maxlength="300" placeholder="Albo opisz, co jesz, np. 2 jajka sadzone i kromka chleba z masłem" aria-label="Opis posiłku"></textarea>
+   <div class="row"><button type="submit" id="jdGo">Policz z opisu</button></div>
+   <div class="szSt" id="jdSt" aria-live="polite"></div>
+  </form>
+  <div class="jdSum" id="jdSum"></div>
+  <div class="row" style="margin:0 0 12px"><button type="button" class="primary" id="jdAsk">🧠 Czego mi dziś brakuje?</button></div>
+  <div id="jdAdv"></div>
+  <div id="jdL"></div>
+  <details class="jdGoals" id="jdGoals"><summary>Moje cele dzienne</summary>
+   <div class="flGrid">
+    <label>Kalorie (kcal) <input type="number" data-goal="kcal" min="0" max="10000" inputmode="numeric"></label>
+    <label>Białko (g) <input type="number" data-goal="protein" min="0" max="1000" inputmode="numeric"></label>
+    <label>Tłuszcz (g) <input type="number" data-goal="fat" min="0" max="1000" inputmode="numeric"></label>
+    <label>Węglowodany (g) <input type="number" data-goal="carbs" min="0" max="2000" inputmode="numeric"></label>
+    <label>Błonnik (g) <input type="number" data-goal="fiber" min="0" max="200" inputmode="numeric"></label>
+    <label>Cukry, najwyżej (g) <input type="number" data-goal="sugar" min="0" max="1000" inputmode="numeric"></label>
+   </div>
+   <p class="lbl">Domyślne cele są dla przeciętnej dorosłej osoby. Wartości posiłków są szacunkowe.</p>
+  </details>
+  </div>
  </section>
  <section id="s-szafa" hidden>
   <div id="szOff" class="empty" hidden><b>Szafa</b>Ta zakładka działa w aplikacji Mój dzień w Claude (także w aplikacji Claude na telefonie), bo do rozpoznawania ubrań na zdjęciach potrzebna jest AI.</div>
@@ -624,8 +684,8 @@ const nice=s=>{const d=parseLocal(s);return d.getDate()+' '+MON[d.getMonth()]};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- dane i zapis ---------- */
-const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts','wardrobe'];
-const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[],wardrobe:[]};
+const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts','wardrobe','meals','games'];
+const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[],wardrobe:[],meals:[],games:[]};
 let mode=null,cols=null,editing=null,lastDeleted=null,toastTimer=0,soundOn=false,audioCtx=null;
 const LS='moj-dzien-v1';
 function lsWrite(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}}
@@ -893,13 +953,14 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=docum
 document.querySelectorAll('details.menu').forEach(m=>m.addEventListener('toggle',()=>{if(m.open)document.querySelectorAll('details.menu[open]').forEach(o=>{if(o!==m)o.open=false})}));
 
 /* ---------- zakładki ---------- */
-const TABS=['zadania','plan','zakupy','prezenty','nawyki','kody','loginy','daty','dlugi','filmy','szafa'];
+const TABS=['zadania','plan','zakupy','prezenty','nawyki','kody','loginy','daty','dlugi','filmy','szafa','jedzenie','gry'];
 function route(){
  const t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'zadania';
  TABS.forEach(n=>{$('#s-'+n).hidden=n!==t;document.querySelector(`[data-tab=${n}]`).toggleAttribute('aria-current',n===t);
   if(n===t){const l=document.querySelector(`[data-tab=${n}]`);l.setAttribute('aria-current','page');const nv=l.parentElement,fit=()=>{if(nv.scrollWidth<=nv.clientWidth)return;const r=l.getBoundingClientRect(),q=nv.getBoundingClientRect();if(r.left<q.left||r.right>q.right)nv.scrollLeft+=r.left-q.left-(q.width-r.width)/2};fit();if(document.fonts)document.fonts.ready.then(fit)}});
 }
 addEventListener('hashchange',route);
+addEventListener('hashchange',()=>{if(location.hash==='#gry')grStale()});
 
 /* ---------- ZADANIA ---------- */
 function due(t){return t.date?parseLocal(t.date).getTime()+(t.time?(+t.time.slice(0,2)*60+ +t.time.slice(3))*60000:86399000):Infinity}
@@ -1131,6 +1192,145 @@ $('#dtL').addEventListener('click',e=>{
   $('#dtBtn').textContent='Zapisz zmiany';$('#dtCancel').hidden=false;$('#dtF').scrollIntoView({behavior:'smooth',block:'center'});$('#dtName').focus()}
 });
 
+/* ---------- GRY: chcę przejść / ukończone ---------- */
+let grView='todo',grEdit=null,grBusy=false;try{const v=localStorage.getItem('mojdzien-gry-widok');if(v==='done'||v==='buy')grView=v}catch(e){}
+const grIn=g=>g.done?'done':g.buy?'buy':'todo';
+function grLabel(){return grEdit?'Zapisz zmiany':grView==='done'?'Dodaj do „Ukończone”':grView==='buy'?'Dodaj do „Chcę kupić”':'Dodaj do „Chcę przejść”'}
+const grWeb=()=>WEB&&!!API&&location.protocol!=='file:';
+const grMoney=(v,c)=>c==='USD'?'$'+v.toFixed(2):v.toFixed(2).replace('.',',')+' zł';
+async function grCheck(g){
+ const r=await fetch('/api/mojdzien/gra?q='+encodeURIComponent(g.title),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
+ const t=g.title.toLowerCase(),L=Array.isArray(j.results)?j.results:[];const x=L.find(y=>String(y.title).toLowerCase()===t)||L[0];
+ g.price=x?{title:String(x.title).slice(0,120),steam:x.steam||null,deals:Array.isArray(x.deals)?x.deals.slice(0,3):[],at:today()}:{none:true,at:today()};save('games',g);
+}
+async function grCheckAll(list,quiet){
+ if(!grWeb()||grBusy)return;grBusy=true;if(!quiet)showToastPlain('Sprawdzam ceny…');
+ for(const g of list){try{await grCheck(g)}catch(e){}}
+ grBusy=false;renderGry();if(!quiet)showToastPlain('Ceny zaktualizowane');
+}
+function grStale(){if(grView!=='buy'||!grWeb())return;const st=data.games.filter(g=>grIn(g)==='buy'&&(!g.price||g.price.at!==today()));if(st.length)grCheckAll(st,true)}
+$('#grPrices').addEventListener('click',()=>grCheckAll(data.games.filter(g=>grIn(g)==='buy')));
+function grReset(){grEdit=null;['#grT','#grP','#grN'].forEach(q=>$(q).value='');$('#grR').value='';$('#grCancel').hidden=true;$('#grBtn').textContent=grLabel()}
+$('#grSeg').addEventListener('click',e=>{const b=e.target.closest('[data-gv]');if(!b)return;grView=b.dataset.gv;try{localStorage.setItem('mojdzien-gry-widok',grView)}catch(err){}if(!grEdit)$('#grBtn').textContent=grLabel();renderGry();grStale()});
+$('#grF').addEventListener('submit',e=>{
+ e.preventDefault();const title=$('#grT').value.trim();if(!title){$('#grT').focus();return}
+ const vals={title:title.slice(0,120),platform:$('#grP').value.trim().slice(0,40),note:$('#grN').value.trim().slice(0,300),rating:+$('#grR').value||0};
+ let g=grEdit&&data.games.find(x=>x.id===grEdit);
+ if(g)Object.assign(g,vals);else{g={id:'g'+newId(),...vals,done:grView==='done',buy:grView==='buy',doneAt:grView==='done'?today():'',created:Date.now()};data.games.push(g);popId=g.id}
+ save('games',g);grReset();$('#grT').focus();renderAll();if(g.buy&&!g.done)grCheckAll([g],true);
+});
+$('#grCancel').addEventListener('click',grReset);
+$('#grq').addEventListener('input',()=>renderGry());
+function grPriceHtml(g){
+ const u=s=>/^https:\/\//.test(String(s||''))?String(s):'';
+ const cmp='https://gg.deals/pl/search/?title='+encodeURIComponent(g.title);
+ let h='<div class="grPr">';const p=g.price;
+ if(p&&p.steam&&!p.steam.none&&u(p.steam.url))h+=`<a href="${esc(u(p.steam.url))}" target="_blank" rel="noopener" class="${p.steam.discount?'sale':''}">Steam: ${esc(grMoney(+p.steam.final||0,'PLN'))}${p.steam.discount?' (−'+(+p.steam.discount)+'%)':''}</a>`;
+ else if(p&&p.steam&&p.steam.none)h+='<span>Steam: bez ceny (darmowa albo niedostępna)</span>';
+ if(p&&Array.isArray(p.deals))p.deals.forEach(d=>{if(u(d.url))h+=`<a href="${esc(u(d.url))}" target="_blank" rel="noopener" class="${d.savings>=10?'sale':''}">${esc(String(d.store))}: ${esc(grMoney(+d.price||0,'USD'))}${d.savings>=10?' (−'+(+d.savings)+'%)':''}</a>`});
+ if(p&&p.none)h+='<span>Nie znalazłem tej gry w sklepach na PC</span>';
+ if(!p&&grWeb())h+='<span>Sprawdzam ceny…</span>';
+ h+=`<a href="${esc(cmp)}" target="_blank" rel="noopener">Porównaj ceny (wszystkie sklepy)</a></div>`;
+ if(p&&p.at)h+=`<div class="lbl">Ceny z ${esc(nice(String(p.at)))}</div>`;
+ return h;
+}
+function renderGry(){
+ if(!$('#grL'))return;const G=data.games,q=$('#grq').value.trim().toLowerCase(),n={buy:0,todo:0,done:0};G.forEach(g=>n[grIn(g)]++);
+ const NAMES={buy:'🛒 Chcę kupić',todo:'🎮 Chcę przejść',done:'🏆 Ukończone'};
+ $('#grSeg').querySelectorAll('[data-gv]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.gv===grView));b.textContent=NAMES[b.dataset.gv]+' ('+n[b.dataset.gv]+')'});
+ if(!grEdit)$('#grBtn').textContent=grLabel();$('#grRL').hidden=grView==='buy';
+ $('#grPrices').hidden=$('#grPInfo').hidden=!(grView==='buy'&&grWeb()&&n.buy);
+ const L=G.filter(g=>grIn(g)===grView&&(!q||[g.title,g.platform,g.note].join(' ').toLowerCase().includes(q)))
+  .sort((a,b)=>grView==='done'?String(b.doneAt||'').localeCompare(String(a.doneAt||''))||(b.created-a.created):(b.created||0)-(a.created||0));
+ if(!L.length){$('#grL').innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':grView==='done'?'Nic jeszcze nie jest ukończone. Odhacz kółkiem grę z listy „Chcę przejść”.':grView==='buy'?'Lista „Chcę kupić” jest pusta. Dopisz grę powyżej, a sprawdzę, gdzie jest najtaniej. 🛒':'Lista „Chcę przejść” jest pusta. Dopisz grę powyżej. 🎮')+'</p>';return}
+ $('#grL').innerHTML='<ul>'+L.map(g=>{const meta=[g.platform,g.done&&g.doneAt?'ukończona '+nice(g.doneAt):'',g.rating?'★'.repeat(g.rating):''].filter(Boolean).join(' · ');
+  return`<li class="flC${g.done?' done':''}${fx(g.id)}" data-id="${esc(g.id)}"><button class="ck" data-tog aria-label="${g.done?'Przenieś do „Chcę przejść”':g.buy?'Kupione, przenieś do „Chcę przejść”':'Oznacz jako ukończoną'}"><span>${g.done?'✓':''}</span></button>
+  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.title)}</div>${meta?`<div class="when">${esc(meta)}</div>`:''}${g.note?`<div class="dtD">${esc(g.note)}</div>`:''}${grView==='buy'?grPriceHtml(g):''}</div>
+  <button class="x" data-del aria-label="Usuń">×</button></li>`}).join('')+'</ul>';
+}
+$('#grL').addEventListener('click',e=>{
+ const li=e.target.closest('li');if(!li)return;const g=data.games.find(x=>x.id===li.dataset.id);if(!g)return;
+ if(e.target.closest('[data-del]')){if(grEdit===g.id)grReset();delItem('games',g,g.title);return}
+ if(e.target.closest('[data-tog]')){
+  if(g.buy&&!g.done){g.buy=false;save('games',g);renderAll();showToastPlain('Kupione! Przeniesiono do „Chcę przejść” 🎮');return}
+  g.done=!g.done;g.doneAt=g.done?today():'';save('games',g);renderAll();showToastPlain(g.done?'Gratulacje! Przeniesiono do „Ukończone” 🏆':'Przeniesiono do „Chcę przejść”');return}
+ if(e.target.closest('[data-edit]')){grEdit=g.id;$('#grT').value=g.title;$('#grP').value=g.platform||'';$('#grN').value=g.note||'';$('#grR').value=g.rating||'';
+  $('#grBtn').textContent='Zapisz zmiany';$('#grCancel').hidden=false;$('#grF').scrollIntoView({behavior:'smooth',block:'center'});$('#grT').focus()}
+});
+
+/* ---------- JEDZENIE: wartości odżywcze i bilans dnia ---------- */
+const JD_K=[['kcal','Kalorie','kcal'],['protein','Białko','g'],['fat','Tłuszcz','g'],['carbs','Węglowodany','g'],['fiber','Błonnik','g'],['sugar','Cukry','g']];
+const JD_DEF={kcal:2000,protein:90,fat:70,carbs:250,fiber:30,sugar:50};
+const JD_MEAL='Oszacuj wartości odżywcze całego posiłku (dla porcji widocznej na zdjęciu lub opisanej). Jeśli to etykieta produktu, przeczytaj wartości z etykiety dla typowej porcji. '
+ +'Zwróć wyłącznie JSON: {"meal":{"name":"krótka nazwa po polsku","grams":waga porcji w gramach,"kcal":liczba,"protein":białko g,"fat":tłuszcz g,"carbs":węglowodany g,"fiber":błonnik g,"sugar":cukry g,"note":"krótka uwaga po polsku albo pusty tekst"}}. '
+ +'Jeśli to nie jest jedzenie ani napój, zwróć {"meal":null}.';
+let jdDay=today(),jdBusy=false,jdAdvice=null,jdWebOk;
+const jdNum=v=>{v=Math.round(Number(v)*10)/10;return isFinite(v)&&v>=0&&v<100000?v:0};
+function jdGoals(){const g=data.meals.find(m=>m.id==='goals');const o={...JD_DEF};if(g)JD_K.forEach(([k])=>{if(g[k]>0)o[k]=g[k]});return o}
+function jdWeb(){return WEB&&!!API&&location.protocol!=='file:'}
+async function jdAvail(){
+ let on,msg='';
+ if(jdWeb()){if(jdWebOk===undefined)jdWebOk=fetch('/api/mojdzien/jedzenie',{cache:'no-store'}).then(r=>r.ok).catch(()=>false);on=await jdWebOk;if(!on)msg='Liczenie wartości odżywczych na tej stronie jeszcze nie jest włączone.'}
+ else{on=!!(await szSampleGet());if(!on)msg='Ta zakładka działa w aplikacji Mój dzień w Claude albo na Twojej stronie, bo do rozpoznawania jedzenia potrzebna jest AI.'}
+ $('#jdOff').hidden=on;$('#jdOn').hidden=!on;if(!on)$('#jdOff').innerHTML='<b>Jedzenie</b>'+esc(msg);
+}
+async function jdAI(kind,arg){
+ if(jdWeb()){
+  const body=kind==='meal'?{action:'analyze',text:arg.text||'',image:arg.blob?await szB64(arg.blob):undefined}:{action:'advice',...arg};
+  const r=await fetch('/api/mojdzien/jedzenie',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)throw{code:r.status===429?'rate_limited':'http'};return r.json();
+ }
+ const sample=await szSampleGet();if(!sample)throw{code:'not_granted'};
+ if(kind==='meal')return sample.json((arg.text?'Opis posiłku: "'+arg.text.replace(/"/g,"'")+'". ':'')+JD_MEAL,arg.blob?{images:[arg.blob],modelTier:'default'}:{modelTier:'default'});
+ const K=JD_K.map(([k])=>k),pick=o=>K.map(k=>k+': '+jdNum(o[k])).join(', ');
+ return sample.json('Jesteś dietetykiem. Jest godzina '+arg.time+'. Dziś zjedzono: '+(arg.meals.map(m=>m.name).join('; ')||'nic')+'. Suma dnia (g, kcal): '+pick(arg.eaten)+'. Cele dzienne: '+pick(arg.goals)+'. '
+  +'Napisz krótko po polsku (2 do 4 zdań), czego jeszcze dziś brakuje do dobrego bilansu, a czego jest za dużo. Bez form zależnych od płci. '
+  +'Podaj 2 do 4 konkretnych propozycji na resztę dnia (np. „jogurt naturalny z orzechami”). Zwróć wyłącznie JSON: {"advice":"tekst","ideas":["propozycja"]}.',{modelTier:'default'});
+}
+async function jdAdd(arg){
+ if(jdBusy)return;jdBusy=true;$('#jdSt').textContent=arg.blob?'Rozpoznaję posiłek na zdjęciu…':'Liczę wartości…';
+ try{
+  if(arg.blob)arg.blob=await szShrink(arg.blob);
+  const v=await jdAI('meal',arg),m=v&&v.meal;
+  if(!m){$('#jdSt').textContent='Nie rozpoznałem jedzenia. Spróbuj innego zdjęcia albo opisz posiłek.'}
+  else{const it={id:'j'+newId(),date:jdDay,name:String(m.name||'posiłek').slice(0,80),grams:jdNum(m.grams),note:String(m.note||'').slice(0,200),created:Date.now()};
+   JD_K.forEach(([k])=>it[k]=jdNum(m[k]));data.meals.push(it);save('meals',it);popId=it.id;jdAdvice=null;$('#jdT').value='';
+   $('#jdSt').textContent='Dodano: '+it.name+' ('+Math.round(it.kcal)+' kcal). Wartości są szacunkowe.';renderAll()}
+ }catch(e){$('#jdSt').textContent=szErr(e)}
+ jdBusy=false;
+}
+['#jdFile','#jdFile2'].forEach(q=>$(q).addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)jdAdd({blob:f,text:$('#jdT').value.trim()})}));
+$('#jdF').addEventListener('submit',e=>{e.preventDefault();const t=$('#jdT').value.trim();if(!t){$('#jdT').focus();$('#jdSt').textContent='Opisz posiłek albo zrób zdjęcie.';return}jdAdd({text:t})});
+$('#jdPrev').addEventListener('click',()=>{jdDay=shift(jdDay,-1);jdAdvice=null;renderJedzenie()});
+$('#jdNext').addEventListener('click',()=>{if(jdDay<today()){jdDay=shift(jdDay,1);jdAdvice=null;renderJedzenie()}});
+$('#jdAsk').addEventListener('click',async()=>{
+ if(jdBusy)return;const meals=data.meals.filter(m=>m.date===jdDay&&m.id!=='goals');
+ if(!meals.length){$('#jdSt').textContent='Najpierw dodaj, co dziś zjedzono.';return}
+ jdBusy=true;$('#jdAsk').disabled=true;$('#jdAdv').innerHTML='<p class="szSt">Sprawdzam bilans…</p>';
+ const eaten={};JD_K.forEach(([k])=>eaten[k]=meals.reduce((a,m)=>a+jdNum(m[k]),0));
+ try{const v=await jdAI('advice',{eaten,goals:jdGoals(),meals:meals.map(m=>({name:m.name})),time:jdDay===today()?new Date().toTimeString().slice(0,5):'koniec dnia'});
+  jdAdvice={advice:String((v&&v.advice)||'').slice(0,800),ideas:(v&&Array.isArray(v.ideas)?v.ideas:[]).map(x=>String(x).slice(0,160)).slice(0,5)}}
+ catch(e){jdAdvice={advice:szErr(e),ideas:[]}}
+ jdBusy=false;$('#jdAsk').disabled=false;renderJedzenie();
+});
+$('#jdGoals').addEventListener('change',e=>{const i=e.target.closest('[data-goal]');if(!i)return;
+ let g=data.meals.find(m=>m.id==='goals');if(!g){g={id:'goals',created:Date.now()};data.meals.push(g)}
+ g[i.dataset.goal]=jdNum(i.value)||0;save('meals',g);renderJedzenie()});
+$('#jdL').addEventListener('click',e=>{const b=e.target.closest('[data-jdel]');if(!b)return;const m=data.meals.find(x=>x.id===b.dataset.jdel);if(m){jdAdvice=null;delItem('meals',m,m.name)}});
+function renderJedzenie(){
+ if(!$('#jdL'))return;const td=today(),g=jdGoals();
+ $('#jdDate').textContent=jdDay===td?'Dziś, '+nice(jdDay):jdDay===shift(td,-1)?'Wczoraj, '+nice(jdDay):nice(jdDay);$('#jdNext').disabled=jdDay>=td;
+ document.querySelectorAll('#jdGoals [data-goal]').forEach(i=>{if(document.activeElement!==i)i.value=g[i.dataset.goal]});
+ const M=data.meals.filter(m=>m.date===jdDay&&m.id!=='goals').sort((a,b)=>(a.created||0)-(b.created||0));
+ const sum={};JD_K.forEach(([k])=>sum[k]=M.reduce((a,m)=>a+jdNum(m[k]),0));
+ $('#jdSum').innerHTML=JD_K.map(([k,l,u])=>{const p=g[k]?Math.min(100,sum[k]/g[k]*100):0,over=k==='sugar'?sum[k]>g[k]:sum[k]>g[k]*1.1;
+  return`<div class="jdRow"><span>${l}</span><div class="tr"><i class="${over?'over':''}" style="width:${p.toFixed(0)}%"></i></div><span>${Math.round(sum[k])} / ${Math.round(g[k])} ${u}</span></div>`}).join('');
+ $('#jdAdv').innerHTML=jdAdvice?`<div class="jdAdv">${esc(jdAdvice.advice)}${jdAdvice.ideas.length?`<ul>${jdAdvice.ideas.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`:'';
+ $('#jdL').innerHTML=M.length?`<h2>Posiłki <small>${M.length}</small></h2><ul>${M.map(m=>`<li class="jdM${fx(m.id)}" data-id="${esc(m.id)}"><div class="body"><div class="t">${esc(m.name)}${m.grams?` <small>(${Math.round(m.grams)} g)</small>`:''}</div>
+  <div class="when">${Math.round(m.kcal)} kcal · B ${Math.round(m.protein)} g · T ${Math.round(m.fat)} g · W ${Math.round(m.carbs)} g · błonnik ${Math.round(m.fiber)} g</div>${m.note?`<div class="dtD">${esc(m.note)}</div>`:''}</div>
+  <button class="x" data-jdel="${esc(m.id)}" aria-label="Usuń">×</button></li>`).join('')}</ul>`:'<div class="empty"><b>Nic jeszcze nie dodano</b>Zrób zdjęcie posiłku albo etykiety, albo opisz, co jesz. Wartości odżywcze policzą się same.</div>';
+}
+
 /* ---------- SZAFA: zdjęcia ubrań + dobieranie strojów przez Claude ---------- */
 const SZ_CATS=['Góra','Dół','Sukienka / kombinezon','Okrycie','Buty','Dodatki'];
 let szAssets,szSampleP,szBusy=false,szLast=null;
@@ -1224,7 +1424,7 @@ async function szAvail(){
  else{const a=await szAssetsGet(),s=await szSampleGet();on=!!(a&&s);msg='Ta zakładka działa w aplikacji Mój dzień w Claude, bo do rozpoznawania ubrań na zdjęciach potrzebna jest AI.'}
  $('#szOff').hidden=on;$('#szOn').hidden=!on;if(!on)$('#szOff').innerHTML='<b>Szafa</b>'+esc(msg);
 }
-szAvail();
+szAvail();jdAvail();
 
 /* ---------- FILMY I SERIALE ---------- */
 var flEdit=null,flTimer=null,flSeq=0,flSample;
@@ -1570,7 +1770,7 @@ function renderHead(){
 }
 let seen=new Set(),seenReady=false,popId=null;
 function fx(id){return(seenReady&&!seen.has(id)?' new':'')+(popId===id?' pop':'')}
-function renderAll(){renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();
+function renderAll(){renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();
  seen=new Set();KINDS.forEach(k=>data[k].forEach(x=>seen.add(x.id)));seenReady=true;popId=null}
 
 /* ---------- cofnij usunięcie ---------- */

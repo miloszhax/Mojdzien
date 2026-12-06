@@ -1,0 +1,44 @@
+/** Wspólne wywołanie Gemini (klucz GEMINI_API_KEY, opcjonalnie GEMINI_MODEL). */
+const API = "https://generativelanguage.googleapis.com/v1beta";
+let modelCache: string | null = null;
+
+export function geminiKey(): string {
+  return (process.env.GEMINI_API_KEY || "").trim();
+}
+
+/** Najnowszy szybki model dostępny dla klucza (nazwy zmieniają się co kilka miesięcy). */
+async function model(k: string): Promise<string> {
+  const fixed = (process.env.GEMINI_MODEL || "").trim();
+  if (fixed) return fixed.replace(/^models\//, "");
+  if (modelCache) return modelCache;
+  const r = await fetch(`${API}/models?pageSize=200`, { cache: "no-store", headers: { "x-goog-api-key": k } });
+  if (!r.ok) throw new Error(`models ${r.status}`);
+  const j = (await r.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
+  const names = (j.models || [])
+    .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+    .map((m) => m.name.replace(/^models\//, ""));
+  if (names.includes("gemini-flash-latest")) return (modelCache = "gemini-flash-latest");
+  const gen = (n: string) => parseFloat((n.match(/^gemini-([\d.]+)/) || [])[1] || "0");
+  const fast = names.filter((n) => /hydrogen/.test(n) && !/preview|image|tts|audio|live/.test(n)).sort((a, b) => gen(b) - gen(a));
+  if (fast[0]) return (modelCache = fast[0]);
+  const flash = names.filter((n) => /^gemini-[\d.]+-flash(-\d+)?$/.test(n)).sort((a, b) => gen(b) - gen(a));
+  const any = flash[0] || names.find((n) => /^gemini-.*flash/.test(n) && !/image|tts|audio|live|lite/.test(n));
+  if (!any) throw new Error("brak modelu");
+  return (modelCache = any);
+}
+
+/** Pyta Gemini i zwraca odpowiedź jako JSON. parts: [{text}] i/lub [{inline_data:{mime_type,data}}]. */
+export async function askGemini(parts: unknown[]): Promise<unknown> {
+  const k = geminiKey();
+  const m = await model(k);
+  const r = await fetch(`${API}/models/${m}:generateContent`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": k },
+    body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } }),
+  });
+  if (r.status === 429) throw Object.assign(new Error("limit"), { status: 429 });
+  if (!r.ok) throw new Error(`gemini ${r.status}`);
+  const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+  const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+  return JSON.parse(text.replace(/^```(json)?|```$/g, "").trim());
+}

@@ -8,56 +8,14 @@
  *                                            -> {outfits:[{title,items,why}], missing}
  */
 
-const CATS = ["Góra", "Dół", "Sukienka / kombinezon", "Okrycie", "Buty", "Dodatki"];
-const API = "https://generativelanguage.googleapis.com/v1beta";
-let modelCache: string | null = null;
+import { askGemini, geminiKey } from "../../lib/gemini";
 
+const CATS = ["Góra", "Dół", "Sukienka / kombinezon", "Okrycie", "Buty", "Dodatki"];
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 }
-
-function key(): string {
-  return (process.env.GEMINI_API_KEY || "").trim();
-}
-
-/** Najnowszy model Flash dostępny dla klucza (nazwy modeli zmieniają się co kilka miesięcy). */
-async function model(k: string): Promise<string> {
-  const fixed = (process.env.GEMINI_MODEL || "").trim();
-  if (fixed) return fixed.replace(/^models\//, "");
-  if (modelCache) return modelCache;
-  const r = await fetch(`${API}/models?pageSize=200`, { cache: "no-store", headers: { "x-goog-api-key": k } });
-  if (!r.ok) throw new Error(`models ${r.status}`);
-  const j = (await r.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
-  const names = (j.models || [])
-    .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
-    .map((m) => m.name.replace(/^models\//, ""));
-  if (names.includes("gemini-flash-latest")) return (modelCache = "gemini-flash-latest");
-  // Modele „szybkie” w kolejnych generacjach (np. gemini-4-hydrogen), najnowsza generacja pierwsza.
-  const gen = (n: string) => parseFloat((n.match(/^gemini-([\d.]+)/) || [])[1] || "0");
-  const fast = names.filter((n) => /hydrogen/.test(n) && !/preview|image|tts|audio|live/.test(n)).sort((a, b) => gen(b) - gen(a));
-  if (fast[0]) return (modelCache = fast[0]);
-  const flash = names
-    .filter((n) => /^gemini-[\d.]+-flash(-\d+)?$/.test(n))
-    .sort((a, b) => parseFloat(b.split("-")[1]) - parseFloat(a.split("-")[1]));
-  const any = flash[0] || names.find((n) => /^gemini-.*flash/.test(n) && !/image|tts|audio|live|lite/.test(n));
-  if (!any) throw new Error("brak modelu");
-  return (modelCache = any);
-}
-
-async function ask(parts: unknown[]): Promise<unknown> {
-  const k = key();
-  const m = await model(k);
-  const r = await fetch(`${API}/models/${m}:generateContent`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": k },
-    body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } }),
-  });
-  if (r.status === 429) throw Object.assign(new Error("limit"), { status: 429 });
-  if (!r.ok) throw new Error(`gemini ${r.status}`);
-  const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
-  return JSON.parse(text.replace(/^```(json)?|```$/g, "").trim());
-}
+const key = geminiKey;
+const ask = askGemini;
 
 const s = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 

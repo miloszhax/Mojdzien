@@ -333,6 +333,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 #szStyle{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:0 0 8px}
 .szUp{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .szSt{font-size:14px;color:var(--soft);margin:8px 0}
+.szBg{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:8px;min-height:32px;cursor:pointer}.szBg input{width:20px;height:20px}
 .szMF{display:grid;gap:8px;margin-top:8px}.szMF input,.szMF select,.szMF textarea,.vtL input,.vtL textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}.szMF .row>*{min-width:0;flex:1}.szPv{display:flex;gap:6px;flex-wrap:wrap}.szPv img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}.szPh{position:relative;display:inline-block}.szPh .x{position:absolute;top:3px;right:3px;width:24px;height:24px;min-height:0;min-width:0;display:grid;place-items:center;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;line-height:1;cursor:pointer;padding:0}#vtF .row{flex-wrap:wrap;gap:8px}#vtF .row>*{flex:1 1 130px;min-height:44px;justify-content:center;text-align:center}.vtL{display:grid;gap:4px;font-weight:600;font-size:14px;margin:6px 0}.szTag{display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:var(--line);font-size:11px;color:var(--ink)}.szTag.sale{background:#0aa58b;color:#fff}.szTag.sold{background:#888;color:#fff}.szI .szAct{display:flex;gap:4px;padding:0 6px 6px}.szI .szAct button{flex:1;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-size:13px;cursor:pointer}
 .szGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin:8px 0 18px}
 .szI{position:relative;background:var(--card);border-radius:12px;overflow:hidden;font-size:13px}
@@ -686,6 +687,7 @@ nav a{transition:background-color .25s,color .25s}
    <textarea id="szStyle" rows="2" maxlength="300" placeholder="W jakim stylu chcesz się ubrać? np. elegancko na kolację, wygodnie na spacer w zimny dzień" aria-label="Styl"></textarea>
    <div class="row"><button class="primary" type="submit" id="szGo">✨ Dobierz strój</button>
     <label class="szUp chip link">📷 Dodaj zdjęcia ubrań<input type="file" id="szFile" accept="image/*" multiple hidden></label></div>
+   <label class="szBg"><input type="checkbox" id="szBgC"> ✂️ Wycinaj tło na zdjęciach (szare tło)</label>
    <div class="szSt" id="szSt" aria-live="polite"></div>
   </form>
   <details class="trW" id="szAddD"><summary>📸 Dodaj rzecz: zdjęcia, rozmiar, cena</summary>
@@ -1572,7 +1574,7 @@ $('#szFile').addEventListener('change',async e=>{
  for(let i=0;i<files.length;i++){
   $('#szSt').textContent='Rozpoznaję ubrania na zdjęciu '+(i+1)+' z '+files.length+'…';
   try{
-   const blob=await szShrink(files[i]);const up=await be.upload(blob);
+   const blob=await szPrep(files[i],t=>$('#szSt').textContent=t+' ('+(i+1)+' z '+files.length+')');$('#szSt').textContent='Rozpoznaję ubrania na zdjęciu '+(i+1)+' z '+files.length+'…';const up=await be.upload(blob);
    let list=[],aiErr=null;try{const items=await be.describe(blob);list=(Array.isArray(items)?items:[]).slice(0,25)}catch(err){aiErr=err}
    if(!list.length){list=[{name:'Ubranie do opisania',cat:'Dodatki'}];if(aiErr)$('#szSt').textContent='Zdjęcie '+(i+1)+' zapisane, ale AI go nie opisało ('+szErr(aiErr)+') Popraw nazwę przyciskiem ✏️.'}
    for(const x of list){const it={id:'w'+newId(),photo:String(up.id),url:String(up.url||''),name:String(x.name||'ubranie').slice(0,80),cat:SZ_CATS.includes(x.cat)?x.cat:'Dodatki',
@@ -1618,10 +1620,31 @@ $('#szL').addEventListener('click',async e=>{
  if(e.target.closest('[data-szn],[data-szed]'))edOpen('Edytuj rzecz',[{k:'name',label:'Nazwa',val:x.name,max:80},{k:'cat',label:'Kategoria',type:'select',val:x.cat,opts:SZ_CATS.map(c=>[c,c])},{k:'size',label:'Rozmiar',val:x.size||'',max:20},{k:'price',label:'Cena (zł)',type:'number',val:x.price||''},{k:'brand',label:'Marka',val:x.brand||'',max:40},{k:'cond',label:'Stan',type:'select',val:x.cond||'',opts:[['','nie podano'],...SZ_COND.map(c=>[c,c])]},{k:'desc',label:'Opis',type:'textarea',val:x.desc||'',max:600}],v=>{if(!v.name)return'Wpisz nazwę.';
   Object.assign(x,{name:v.name.slice(0,80),cat:SZ_CATS.includes(v.cat)?v.cat:x.cat,size:v.size.slice(0,20),price:trN(v.price),brand:v.brand.slice(0,40),cond:SZ_COND.includes(v.cond)?v.cond:'',desc:v.desc.slice(0,600)});save('wardrobe',x);renderAll();return null});
 });
+/* Szafa: wycinanie tła na telefonie (U2Net-p przez onnxruntime-web, pliki w bg/), szare tło */
+var szBgP;
+function szBgOn(){try{return localStorage.getItem(LS+'-szbg')!=='0'}catch(e){return true}}
+function szBgLoad(){if(szBgP===undefined)szBgP=new Promise(ok=>{if(window.ort)return ok(window.ort);const sc=document.createElement('script');sc.src='bg/ort.wasm.min.js';sc.onload=()=>ok(window.ort||null);sc.onerror=()=>ok(null);document.head.appendChild(sc)})
+ .then(async ort=>{if(!ort)return null;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;ort.env.wasm.wasmPaths=new URL('bg/',location.href).href;const r=await fetch('bg/u2netp.onnx');if(!r.ok)return null;
+  return{ort,sess:await ort.InferenceSession.create(new Uint8Array(await r.arrayBuffer()),{executionProviders:['wasm']})}}).catch(e=>{console.warn('tło',e);return null});return szBgP}
+async function szCutBg(blob){
+ const m=await szBgLoad();if(!m)return null;const img=await createImageBitmap(blob),S=320,N=S*S;
+ const c=document.createElement('canvas');c.width=c.height=S;const cx=c.getContext('2d');cx.drawImage(img,0,0,S,S);const d=cx.getImageData(0,0,S,S).data;
+ let mx=1;for(let i=0;i<d.length;i+=4)mx=Math.max(mx,d[i],d[i+1],d[i+2]);const mean=[.485,.456,.406],sd=[.229,.224,.225],f=new Float32Array(3*N);
+ for(let p=0;p<N;p++)for(let k=0;k<3;k++)f[k*N+p]=(d[p*4+k]/mx-mean[k])/sd[k];
+ const out=await m.sess.run({[m.sess.inputNames[0]]:new m.ort.Tensor('float32',f,[1,3,S,S])}),o=out[m.sess.outputNames[0]].data;
+ let lo=Infinity,hi=-Infinity,sum=0;for(let i=0;i<N;i++){if(o[i]<lo)lo=o[i];if(o[i]>hi)hi=o[i]}
+ const mc=document.createElement('canvas');mc.width=mc.height=S;const mctx=mc.getContext('2d'),md=mctx.createImageData(S,S);
+ for(let p=0;p<N;p++){const a=(o[p]-lo)/((hi-lo)||1);sum+=a;md.data[p*4+3]=Math.round(Math.min(1,Math.max(0,(a-.1)/.8))*255)}
+ if(sum/N<.03||sum/N>.97)return null;mctx.putImageData(md,0,0);
+ const W=img.width,H=img.height,oc=document.createElement('canvas');oc.width=W;oc.height=H;const ox=oc.getContext('2d');ox.drawImage(img,0,0);ox.globalCompositeOperation='destination-in';ox.imageSmoothingQuality='high';ox.drawImage(mc,0,0,W,H);
+ const fc=document.createElement('canvas');fc.width=W;fc.height=H;const fx=fc.getContext('2d');fx.fillStyle='#d6d6d6';fx.fillRect(0,0,W,H);fx.drawImage(oc,0,0);
+ return new Promise(ok=>fc.toBlob(b=>ok(b),'image/jpeg',.86))}
+async function szPrep(file,st){const b=await szShrink(file);if(!szBgOn())return b;if(st)st('Wycinam tło…');try{return(await szCutBg(b))||b}catch(e){console.warn('tło',e);return b}}
 /* Szafa: ręczne dodawanie rzeczy (zdjęcia + rozmiar + cena) i wystawianie na Vinted */
 var szMFiles=[],vtCur=null;
 $('#szMC').innerHTML=SZ_CATS.map(c=>`<option>${esc(c)}</option>`).join('');$('#szMC').value='Góra';
 $('#szMCo').innerHTML='<option value="">Stan (nie musisz)</option>'+SZ_COND.map(c=>`<option>${esc(c)}</option>`).join('');
+$('#szBgC').checked=szBgOn();$('#szBgC').addEventListener('change',e=>{try{localStorage.setItem(LS+'-szbg',e.target.checked?'1':'0')}catch(err){}if(e.target.checked)szBgLoad()});
 function szMDraw(){$('#szMPv').innerHTML=szMFiles.map((f,i)=>`<span class="szPh"><img src="${f._u||(f._u=URL.createObjectURL(f))}" alt=""><button type="button" class="x" data-szmx="${i}" aria-label="Usuń zdjęcie ${i+1}">×</button></span>`).join('');$('#szMSt').textContent=szMFiles.length?'Wybrano zdjęć: '+szMFiles.length+' z 5.':''}
 $('#szMPh').addEventListener('change',e=>{const add=[...e.target.files].filter(f=>/^image\//.test(f.type));e.target.value='';szMFiles=[...szMFiles,...add].slice(0,5);if(szMFiles.length===5&&add.length)$('#szMSt').textContent='';szMDraw()});
 $('#szMPv').addEventListener('click',e=>{const b=e.target.closest('[data-szmx]');if(!b)return;const f=szMFiles.splice(+b.dataset.szmx,1)[0];if(f&&f._u)URL.revokeObjectURL(f._u);szMDraw()});
@@ -1629,7 +1652,7 @@ $('#szMF').addEventListener('submit',async e=>{e.preventDefault();if(szBusy)retu
  if(!szMFiles.length&&!name){$('#szMSt').textContent='Dodaj zdjęcie albo wpisz nazwę.';return}
  const be=await szBackend();if(szMFiles.length&&!be){$('#szMSt').textContent='Zapisywanie zdjęć nie jest tu dostępne.';return}
  szBusy=true;$('#szMGo').disabled=true;const it={id:'w'+newId(),name,cat:$('#szMC').value,size:$('#szMS').value.trim().slice(0,20),price:trN($('#szMP').value),brand:$('#szMB').value.trim().slice(0,40),cond:$('#szMCo').value,desc:$('#szMD').value.trim().slice(0,600),color:'',style:'',season:'',created:Date.now()};
- try{const ups=[];for(let i=0;i<szMFiles.length;i++){$('#szMSt').textContent='Wysyłam zdjęcie '+(i+1)+' z '+szMFiles.length+'…';const b=await szShrink(szMFiles[i]);
+ try{const ups=[];for(let i=0;i<szMFiles.length;i++){$('#szMSt').textContent='Wysyłam zdjęcie '+(i+1)+' z '+szMFiles.length+'…';const b=await szPrep(szMFiles[i],t=>$('#szMSt').textContent=t+' ('+(i+1)+' z '+szMFiles.length+')');
    if(i===0){$('#szMSt').textContent='Rozpoznaję rzecz na zdjęciu…';try{const d=(await be.describe(b)||[])[0];if(d){if(!name)it.name=String(d.name||'').slice(0,80);if(!name&&SZ_CATS.includes(d.cat))it.cat=d.cat;it.color=String(d.color||'').slice(0,40);it.style=String(d.style||'').slice(0,60);it.season=String(d.season||'').slice(0,40)}}catch(err){}}
    ups.push(await be.upload(b))}
   if(!it.name)it.name='Ubranie';if(ups[0]){it.photo=String(ups[0].id);it.url=String(ups[0].url||'')}if(ups.length>1)it.more=ups.slice(1).map(u=>({id:String(u.id),url:String(u.url||'')}));

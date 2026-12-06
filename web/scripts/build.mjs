@@ -2,7 +2,7 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 
 const OUT = "public";
-const STATIC = ["index.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "promo.json", "ex"];
+const STATIC = ["index.html", "manifest.webmanifest", "sw.js", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "promo.json", "ex", "bg"];
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);

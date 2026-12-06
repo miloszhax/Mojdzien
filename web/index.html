@@ -1108,7 +1108,7 @@ function renderTasks(){
   a.sort((x,y)=>(y.prio||0)-(x.prio||0)||due(x)-due(y)||x.created-y.created);
   h+=`<h2 class="${k==='late'?'late':''}">${name} <small>${a.length}</small></h2><ul>${a.map(t=>item(t,td,tom)).join('')}</ul>`}
  if(by.done){by.done.sort((x,y)=>(y.doneAt||0)-(x.doneAt||0));
-  h+=`<details ${q?'open':''}><summary>Zrobione (${by.done.length})</summary><ul>${by.done.map(t=>item(t,td,tom)).join('')}</ul></details>`}
+  h+=`<details ${q?'open':''}><summary>Zrobione (${by.done.length}) <small class="lbl">znikają po godzinie</small></summary><ul>${by.done.map(t=>item(t,td,tom)).join('')}</ul></details>`}
  $('#list').innerHTML=h;
  const f=$('[data-edit] input');if(f){f.focus();f.setSelectionRange(f.value.length,f.value.length)}
 }
@@ -2143,7 +2143,14 @@ function renderHead(){
 }
 let seen=new Set(),seenReady=false,popId=null;
 function fx(id){return(seenReady&&!seen.has(id)?' new':'')+(popId===id?' pop':'')}
-function renderAll(){renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();
+/* zrobione zadania znikają godzinę po odhaczeniu (Kamil 2026-12-06) */
+const DONE_TTL=60*60e3;let sweepAt=0;
+function sweepDone(){if(!['cloud','web','local'].includes(mode)||editing)return;const now=Date.now();if(now-sweepAt<20e3)return;sweepAt=now;let gone=0,fix=false;
+ data.tasks.slice().forEach(t=>{if(!t.done)return;if(!t.doneAt){t.doneAt=now;save('tasks',t);fix=true;return}
+  if(now-t.doneAt>=DONE_TTL){data.tasks=data.tasks.filter(x=>x!==t);remove('tasks',t.id);gone++}});
+ return gone||fix}
+setInterval(()=>{sweepAt=0;if(sweepDone())renderAll()},60e3);
+function renderAll(){sweepDone();renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();
  seen=new Set();KINDS.forEach(k=>data[k].forEach(x=>seen.add(x.id)));seenReady=true;popId=null}
 
 /* ---------- cofnij usunięcie ---------- */

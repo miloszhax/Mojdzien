@@ -1570,10 +1570,9 @@ $('#szFile').addEventListener('change',async e=>{
  for(let i=0;i<files.length;i++){
   $('#szSt').textContent='Rozpoznaję ubrania na zdjęciu '+(i+1)+' z '+files.length+'…';
   try{
-   const blob=await szShrink(files[i]);const items=await be.describe(blob);
-   const list=(Array.isArray(items)?items:[]).slice(0,25);
-   if(!list.length)continue;
-   const up=await be.upload(blob);
+   const blob=await szShrink(files[i]);const up=await be.upload(blob);
+   let list=[],aiErr=null;try{const items=await be.describe(blob);list=(Array.isArray(items)?items:[]).slice(0,25)}catch(err){aiErr=err}
+   if(!list.length){list=[{name:'Ubranie do opisania',cat:'Dodatki'}];if(aiErr)$('#szSt').textContent='Zdjęcie '+(i+1)+' zapisane, ale AI go nie opisało ('+szErr(aiErr)+') Popraw nazwę przyciskiem ✏️.'}
    for(const x of list){const it={id:'w'+newId(),photo:String(up.id),url:String(up.url||''),name:String(x.name||'ubranie').slice(0,80),cat:SZ_CATS.includes(x.cat)?x.cat:'Dodatki',
     color:String(x.color||'').slice(0,40),style:String(x.style||'').slice(0,60),season:String(x.season||'').slice(0,40),created:Date.now()};data.wardrobe.push(it);save('wardrobe',it);added++}
    renderSzafa();

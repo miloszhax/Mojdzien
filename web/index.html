@@ -24,7 +24,7 @@ if(/\.vercel\.app$|^localhost$/.test(location.hostname)){
    PICTURE: the working list itself, right under a modest title with today's date and the day's progress.
    COLOUR and TYPE: white paper, ballpoint blue #1f3fbf, highlighter yellow #ffd60a; Lexend, Caveat for the handwritten date.
    LAYOUT: blue band with title and tabs, one calm column up to 760px; each tab is one list. */
-:root{color-scheme:light dark;
+:root{--swt:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22a%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23c9cdd1%22/%3E%3Cstop offset=%221%22 stop-color=%22%239aa0a6%22/%3E%3C/linearGradient%3E%3C/defs%3E %3Cpath d=%22M22 8 Q32 14 42 8 L54 14 Q60 18 60 26 L60 50 Q60 53 57 53 L52 53 L52 30 L50 30 L50 58 L14 58 L14 30 L12 30 L12 53 L7 53 Q4 53 4 50 L4 26 Q4 18 10 14Z%22 fill=%22url%28%23a%29%22 stroke=%22%237d8389%22 stroke-width=%221.5%22 stroke-linejoin=%22round%22/%3E %3Cpath d=%22M22 8 Q32 18 42 8%22 fill=%22none%22 stroke=%22%237d8389%22 stroke-width=%223%22/%3E %3Cg stroke=%22%238b9197%22 stroke-width=%221.4%22 fill=%22none%22 opacity=%22.8%22%3E%3Cpath d=%22M20 22 l3 4 3-4 3 4 3-4 3 4 3-4 3 4 3-4%22/%3E%3Cpath d=%22M20 32 l3 4 3-4 3 4 3-4 3 4 3-4 3 4 3-4%22/%3E%3Cpath d=%22M20 42 l3 4 3-4 3 4 3-4 3 4 3-4 3 4 3-4%22/%3E%3C/g%3E %3Cpath d=%22M14 54 H50 M4 48 H12 M52 48 H60%22 stroke=%22%2380868c%22 stroke-width=%223%22/%3E%3C/svg%3E");color-scheme:light dark;
  --bg:light-dark(#ffffff,#0f1428);--paper:light-dark(#ffffff,#161c36);--ink:light-dark(#141a33,#eef1ff);
  --soft:light-dark(#5b6386,#a9b1d6);--line:light-dark(#dfe4f3,#2a3358);--pen:light-dark(#1f3fbf,#8ea6ff);
  --hl:var(--pen);--hlink:var(--bg);--barFill:#fff;--band:#1f3fbf;--bandInk:#fff;--track:rgba(255,255,255,.25);--late:light-dark(#c62828,#ff8a80);--card:light-dark(#f3f6ff,#1c2445)}
@@ -101,7 +101,8 @@ html:is([data-kolor=red],[data-kolor=blue],[data-kolor=green],[data-kolor=pink],
  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='110' preserveAspectRatio='none'%3E%3Cpath d='M0 40C70 10 130 10 200 40s130 30 200 0v70H0z'/%3E%3C/svg%3E") 0 0/400px 100% repeat-x}
 html[data-kolor=white] body::after{background:#1f3fbf}
 html[data-kolor=pink] body{background:#f3e6e5 url(rozowa-koronka.jpg) center top/380px auto repeat}
-html[data-kolor=pink] form.add,html[data-kolor=pink] li,html[data-kolor=pink] .card,html[data-kolor=pink] .ev,html[data-kolor=pink] details.trW{background:rgba(255,250,250,.86);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);border:1px solid rgba(255,255,255,.95);box-shadow:0 4px 16px rgba(150,90,100,.14)}
+html[data-kolor=pink] form.add,html[data-kolor=pink] li,html[data-kolor=pink] .card,html[data-kolor=pink] .ev,html[data-kolor=pink] details.lcCh{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.lcCh span{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:18px;background:var(--card);border:1px solid var(--line);font-size:14px}.lcCh button{width:30px;height:30px;min-height:0;border:0;border-radius:50%;background:none;color:var(--soft);font-size:18px;cursor:pointer}.lcP{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 10px;background:var(--paper)}.lcP b{font-size:16px}.lcP small{display:block;color:var(--soft)}.lcP iframe{width:100%;height:260px;border:0;border-radius:10px;margin-top:8px}.lcP .row{gap:8px;flex-wrap:wrap;margin-top:8px}.lcP a,.lcP button{display:inline-flex;align-items:center;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-decoration:none;font:inherit;font-size:14px;cursor:pointer}
+.trW{background:rgba(255,250,250,.86);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);border:1px solid rgba(255,255,255,.95);box-shadow:0 4px 16px rgba(150,90,100,.14)}
 html[data-kolor=pink] h1{font-family:Caveat,cursive;font-size:clamp(44px,9vw,64px)}
 html[data-kolor=pink] .empty{background:rgba(255,250,250,.8);border-radius:16px;padding:14px}
 html[data-kolor=black] body::after{background:#2b2b2b}
@@ -153,12 +154,14 @@ html[data-wyglad=kafelki] nav a[data-tab=gry]::before{content:"🎮";background:
 html[data-wyglad=kafelki] nav a[data-tab=treningi]::before{content:"🏋️";background:linear-gradient(160deg,#5ee7df,#1c8fa8)}
 html[data-wyglad=kafelki] nav a[data-tab=przepisy]::before{content:"🍳";background:linear-gradient(160deg,#ffb36b,#e8590c)}
 html[data-wyglad=kafelki] nav a[data-tab=jedzenie]::before{content:"🥗";background:linear-gradient(160deg,#c6f07a,#4caf50)}
-html[data-wyglad=kafelki] nav a[data-tab=szafa]::before{content:"👕";background:linear-gradient(160deg,#7fd1c7,#22867a)}
+html[data-wyglad=kafelki] nav a[data-tab=szafa]::before{content:"";background:var(--swt) center/40px 40px no-repeat,linear-gradient(160deg,#eef0f2,#c3c8cc)}
+html[data-wyglad=kafelki] nav a[data-tab=lokalizacja]::before{content:"📍";background:linear-gradient(160deg,#ff8f8f,#d64545)}
 html[data-wyglad=kafelki] nav a[data-tab=dlugi]::before{content:"💸";background:linear-gradient(160deg,#a8e063,#2e9e5b)}
 html[data-wyglad=kafelki] nav a[aria-current=page]{background:none;color:#fff;font-weight:700}
 html[data-wyglad=kafelki] nav a[aria-current=page]::before{outline:3px solid #fff;outline-offset:3px}
 html[data-wyglad=kafelki] nav a[aria-current=page]::after{content:"";width:6px;height:6px;border-radius:50%;background:#fff;margin-top:-2px}
 html[data-wyglad=kafelki][data-kolor=pink] nav a::before{background:linear-gradient(160deg,#f8dbe2,#e7aebd)!important;box-shadow:0 6px 14px rgba(160,90,110,.25),inset 0 1px 0 rgba(255,255,255,.7)}
+html[data-wyglad=kafelki][data-kolor=lace] nav a[data-tab=szafa]::before{background:var(--swt) center/40px 40px no-repeat,linear-gradient(160deg,#5c6166,#1f2225)!important}html[data-wyglad=kafelki][data-kolor=pink] nav a[data-tab=szafa]::before{background:var(--swt) center/40px 40px no-repeat,linear-gradient(160deg,#f8dbe2,#e7aebd)!important}
 html[data-wyglad=kafelki][data-kolor=pink] nav a[aria-current=page]{color:#4a2433}html[data-wyglad=kafelki][data-kolor=pink] nav a[aria-current=page]::before{outline-color:#c25f7d}html[data-wyglad=kafelki][data-kolor=pink] nav a[aria-current=page]::after{background:#c25f7d}
 html:root[data-kolor=lace]{color-scheme:light;--bg:#e9ebea;--paper:rgba(255,255,255,.88);--ink:#2e3236;--soft:#666d72;--line:#d3d7d6;--card:rgba(255,255,255,.82);--band:#d9dcdb;--bandInk:#2e3236;--barFill:#5b6870;--track:rgba(46,50,54,.15);--pen:#5b6870;--hl:#5b6870;--hlink:#fff}
 html[data-kolor=lace] body{background:#e9ebea url(koronka.jpg) center top/100% auto repeat-y}
@@ -500,6 +503,7 @@ nav a{transition:background-color .25s,color .25s}
   <a href="#gry" data-tab="gry">Gry</a>
   <a href="#przepisy" data-tab="przepisy">Przepisy</a>
   <a href="#treningi" data-tab="treningi">Treningi</a>
+  <a href="#lokalizacja" data-tab="lokalizacja">Lokalizacja</a>
  </nav>
 </div></header>
 
@@ -658,6 +662,22 @@ nav a{transition:background-color .25s,color .25s}
    </div>
    <p class="lbl">Domyślne cele są dla przeciętnej dorosłej osoby; dokładniejsze policzysz w „Moje dane”. Wartości posiłków są szacunkowe.</p>
   </details>
+  </div>
+ </section>
+ <section id="s-lokalizacja" hidden>
+  <div id="lcOff" class="empty"><b>Lokalizacja</b>Udostępnianie położenia działa na stronie mojdzienn.vercel.app po zalogowaniu na profil (menu Profil). Każdy sam wybiera, komu pokazuje swoje położenie.</div>
+  <div id="lcOn" hidden>
+   <form class="add" id="lcF" autocomplete="off">
+    <b>Komu pokazuję moje położenie</b>
+    <div class="lcCh" id="lcWho"></div>
+    <div class="row"><input type="text" id="lcName" class="grow" maxlength="40" placeholder="Nazwa profilu, np. Mama" aria-label="Nazwa profilu"><button type="submit">➕ Udostępnij</button></div>
+    <div class="row"><button type="button" class="primary" id="lcNow">📍 Wyślij moje położenie</button></div>
+    <label class="szBg"><input type="checkbox" id="lcLive"> Aktualizuj co minutę, gdy strona jest otwarta</label>
+    <div class="szSt" id="lcSt" aria-live="polite"></div>
+    <p class="muted">Telefon nie wysyła położenia w tle: wysyła tylko, gdy masz otwartą tę stronę. Usunięcie osoby z listy od razu zabiera jej dostęp.</p>
+   </form>
+   <h2>Widzę położenie</h2>
+   <div id="lcL"></div>
   </div>
  </section>
  <section id="s-treningi" hidden>
@@ -1146,7 +1166,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=docum
 document.querySelectorAll('details.menu').forEach(m=>m.addEventListener('toggle',()=>{if(m.open)document.querySelectorAll('details.menu[open]').forEach(o=>{if(o!==m)o.open=false})}));
 
 /* ---------- zakładki ---------- */
-const TABS=['zadania','plan','zakupy','prezenty','kody','loginy','daty','dlugi','filmy','szafa','jedzenie','gry','przepisy','treningi'];
+const TABS=['zadania','plan','zakupy','prezenty','kody','loginy','daty','dlugi','filmy','szafa','jedzenie','gry','przepisy','treningi','lokalizacja'];
 function route(){
  const t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'zadania';
  TABS.forEach(n=>{$('#s-'+n).hidden=n!==t;document.querySelector(`[data-tab=${n}]`).toggleAttribute('aria-current',n===t);
@@ -1762,6 +1782,31 @@ async function szAvail(){
  $('#szOff').hidden=on;$('#szOn').hidden=!on;if(!on)$('#szOff').innerHTML='<b>Szafa</b>'+esc(msg);
 }
 szAvail();jdAvail();
+/* ---------- LOKALIZACJA: udostępnianie położenia między profilami (Convex, tylko strona) ---------- */
+var lcSub=null,lcTok='',lcRes=null,lcWatch=null,lcLast=0,lcMap={};
+function lcAgo(t){if(!t)return'';const m=Math.round((Date.now()-t)/60000);return m<1?'przed chwilą':m<60?m+' min temu':m<1440?Math.round(m/60)+' godz. temu':Math.round(m/1440)+' dni temu'}
+function lcApi(){return convex.anyApi.locs}
+function renderLokalizacja(){if(!$('#lcL'))return;const on=szWeb();$('#lcOff').hidden=on;$('#lcOn').hidden=!on;
+ if(!on){if(lcSub){try{lcSub()}catch(e){}lcSub=null;lcTok=''}return}
+ if(lcTok!==webUser.token){if(lcSub){try{lcSub()}catch(e){}}lcTok=webUser.token;lcSub=cvx.onUpdate(lcApi().view,{token:lcTok},r=>{lcRes=r;lcDraw()})}
+ lcDraw()}
+function lcDraw(){const r=lcRes;if(!r||!$('#lcWho'))return;
+ $('#lcWho').innerHTML=r.sharingWith.length?r.sharingWith.map(n=>`<span>${esc(n)}<button type="button" data-lcx="${esc(n)}" aria-label="Przestań pokazywać ${esc(n)}">×</button></span>`).join(''):'<small class="muted">Nikomu. Wpisz nazwę profilu osoby, która ma widzieć Twoje położenie.</small>';
+ if(r.me&&!$('#lcSt').dataset.busy)$('#lcSt').textContent='Twoje położenie wysłane '+lcAgo(r.me.at)+'.';
+ $('#lcL').innerHTML=r.others.length?r.others.map(o=>{const has=o.lat!=null;const k=o.name.toLowerCase();
+  return`<div class="lcP"><b>${esc(o.name)}</b><small>${has?'Ostatnio '+lcAgo(o.at)+(o.acc?' · dokładność ok. '+Math.round(o.acc)+' m':''):'Położenie jeszcze nie zostało wysłane.'}</small>${has?`<div class="row"><button type="button" data-lcm="${esc(k)}">${lcMap[k]?'Ukryj mapę':'🗺️ Pokaż na mapie'}</button><a href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lon}" target="_blank" rel="noopener">Otwórz w Mapach</a></div>${lcMap[k]?`<iframe loading="lazy" title="Mapa: ${esc(o.name)}" src="https://www.openstreetmap.org/export/embed.html?bbox=${o.lon-0.01},${o.lat-0.006},${o.lon+0.01},${o.lat+0.006}&layer=mapnik&marker=${o.lat},${o.lon}"></iframe>`:''}`:''}</div>`}).join(''):'<div class="empty"><b>Nikt jeszcze nie udostępnia</b>Gdy ktoś doda Twoją nazwę profilu u siebie, zobaczysz tu jego położenie.</div>'}
+$('#lcF').addEventListener('submit',async e=>{e.preventDefault();const n=$('#lcName').value.trim();if(!n||!szWeb())return;
+ const r=await cvx.mutation(lcApi().share,{token:webUser.token,to:n});$('#lcSt').textContent=r.ok?'Teraz '+n+' widzi Twoje położenie, gdy je wyślesz.':r.status===404?'Nie ma profilu o nazwie „'+n+'”.':r.status===400?'To Twój własny profil.':'Nie udało się. Spróbuj ponownie.';if(r.ok){$('#lcName').value='';lcSend()}});
+$('#lcWho').addEventListener('click',async e=>{const b=e.target.closest('[data-lcx]');if(!b||!szWeb())return;await cvx.mutation(lcApi().unshare,{token:webUser.token,to:b.dataset.lcx});$('#lcSt').textContent=b.dataset.lcx+' już nie widzi Twojego położenia.'});
+$('#lcL').addEventListener('click',e=>{const b=e.target.closest('[data-lcm]');if(!b)return;lcMap[b.dataset.lcm]=!lcMap[b.dataset.lcm];lcDraw()});
+function lcSend(){if(!szWeb()||!navigator.geolocation)return;if(lcRes&&!lcRes.sharingWith.length){$('#lcSt').textContent='Najpierw dodaj osobę, która ma widzieć Twoje położenie.';return}
+ $('#lcSt').dataset.busy='1';$('#lcSt').textContent='Pobieram położenie…';
+ navigator.geolocation.getCurrentPosition(async p=>{lcLast=Date.now();const r=await cvx.mutation(lcApi().set,{token:webUser.token,lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy||0});delete $('#lcSt').dataset.busy;$('#lcSt').textContent=r.ok?'Wysłano położenie.':r.status===409?'Najpierw dodaj osobę, która ma widzieć Twoje położenie.':'Nie udało się wysłać.'},
+  err=>{delete $('#lcSt').dataset.busy;$('#lcSt').textContent=err.code===1?'Telefon nie pozwolił na położenie. Zezwól w ustawieniach przeglądarki.':'Nie udało się ustalić położenia.'},{enableHighAccuracy:true,timeout:20000,maximumAge:30000})}
+$('#lcNow').addEventListener('click',lcSend);
+try{$('#lcLive').checked=localStorage.getItem(LS+'-lc-live')==='1'}catch(e){}
+function lcLiveSet(){if(lcWatch){clearInterval(lcWatch);lcWatch=null}if($('#lcLive').checked){lcWatch=setInterval(()=>{if(document.visibilityState==='visible'&&szWeb()&&lcRes&&lcRes.sharingWith.length)lcSend()},60000)}}
+$('#lcLive').addEventListener('change',()=>{try{localStorage.setItem(LS+'-lc-live',$('#lcLive').checked?'1':'0')}catch(e){}lcLiveSet();if($('#lcLive').checked)lcSend()});lcLiveSet();
 /* ---------- TRENINGI: ćwiczenia, serie, postępy ---------- */
 var TR_BASE=['Wyciskanie na ławce','Przysiad ze sztangą','Martwy ciąg','Wyciskanie nad głowę','Podciąganie','Pompki','Wiosłowanie sztangą','Uginanie ramion ze sztangą','Dipy','Wykroki','Plank','Bieganie','Rower','Pływanie','Spacer','Orbitrek','Skakanka'];
 var EX_CAT=[["Barbell_Incline_Bench_Press_-_Medium_Grip", "Wyciskanie na skosie", "skos|incline"], ["Close-Grip_Barbell_Bench_Press", "Wyciskanie wąsko", "wąsk|wask|close"], ["Dumbbell_Bench_Press", "Wyciskanie hantli na ławce", "hantl.*ław|hantl.*law|dumbbell bench"], ["Barbell_Bench_Press_-_Medium_Grip", "Wyciskanie na ławce", "ławk|ławc|lawk|lawc|bench|klata|klatk"], ["Arnold_Dumbbell_Press", "Arnoldki", "arnold"], ["Dumbbell_Shoulder_Press", "Wyciskanie hantli nad głowę", "hantl.*(głow|glow|bark)|shoulder press"], ["Barbell_Shoulder_Press", "Wyciskanie nad głowę", "nad głow|nad glow|żołniersk|zolniersk|ohp|military|bark"], ["Front_Squat_Clean_Grip", "Przysiad przedni", "przysiad przedni|front squat"], ["Goblet_Squat", "Przysiad goblet", "goblet"], ["Bodyweight_Squat", "Przysiad bez obciążenia", "przysiad bez|przysiady bez|bodyweight squat"], ["Barbell_Hack_Squat", "Hack przysiad", "hack"], ["Barbell_Squat", "Przysiad ze sztangą", "przysiad|squat"], ["Romanian_Deadlift", "Martwy ciąg rumuński", "rumuń|rumun|romanian|rdl"], ["Barbell_Deadlift", "Martwy ciąg", "martwy|deadlift"], ["Chin-Up", "Podciąganie podchwytem", "podchwyt|chin"], ["Wide-Grip_Lat_Pulldown", "Ściąganie drążka", "ściągan|sciagan|wyciąg górn|wyciag gorn|pulldown|lat"], ["Pullups", "Podciąganie", "podciąg|podciag|pull.?up|drążek|drazek"], ["Pushups", "Pompki", "pompk|push.?up"], ["Seated_Cable_Rows", "Wiosłowanie na wyciągu", "wiosł.*wyciąg|wiosl.*wyciag|cable row|wyciąg dol|wyciag dol"], ["Rowing_Stationary", "Ergometr wioślarski", "ergometr|wioślarz|wioslarz|rowing machine"], ["Bent_Over_Barbell_Row", "Wiosłowanie sztangą", "wiosł|wiosl|row"], ["Hammer_Curls", "Uginanie młotkowe", "młotk|mlotk|hammer"], ["Barbell_Curl", "Uginanie ramion", "uginanie ramion|biceps|curl|uginanie ze|uginanie hant"], ["Triceps_Pushdown", "Prostowanie ramion na wyciągu", "prostowanie ramion|triceps|pushdown"], ["EZ-Bar_Skullcrusher", "Francuskie wyciskanie", "francusk|skull"], ["Dips_-_Triceps_Version", "Dipy", "dip|pompki na poręcz|porecz"], ["Bodyweight_Walking_Lunge", "Wykroki", "wykrok|zakrok|lunge|bułgar|bulgar"], ["Leg_Press", "Suwnica", "suwnic|leg press|prasa"], ["Leg_Extensions", "Prostowanie nóg", "prostowanie nóg|prostowanie nog|leg extension|czwórgł"], ["Lying_Leg_Curls", "Uginanie nóg", "uginanie nóg|uginanie nog|leg curl|dwugł"], ["Standing_Calf_Raises", "Wspięcia na palce", "łydk|lydk|wspięc|wspiec|calf"], ["Barbell_Hip_Thrust", "Hip thrust", "hip thrust|unoszenie bioder"], ["Barbell_Glute_Bridge", "Mostek biodrowy", "mostek|glute bridge|pośladk|poslad"], ["Side_Lateral_Raise", "Unoszenie hantli bokiem", "bokiem|lateral|wznos"], ["Face_Pull", "Face pull", "face"], ["Dumbbell_Flyes", "Rozpiętki", "rozpięt|rozpiet|fly|butterfly|motylk"], ["Barbell_Shrug", "Szrugsy", "szrug|shrug|kaptur"], ["Hyperextensions_Back_Extensions", "Wyprosty tułowia", "wyprost|hiperekst|hyperext|prostowniki"], ["Good_Morning", "Dzień dobry", "dzień dobry|dzien dobry|good morning"], ["Hanging_Leg_Raise", "Unoszenie nóg w zwisie", "unoszenie nóg|unoszenie nog|leg raise|zwis"], ["Russian_Twist", "Rosyjski skręt", "rosyjsk|russian|skręt|skret"], ["Crunch_-_Hands_Overhead", "Brzuszki", "brzusz|crunch|sit.?up|spięc|spiec|brzuch"], ["Plank", "Plank", "plank|deska"], ["Mountain_Climbers", "Wspinaczka", "wspinacz|mountain"], ["Burpees", "Burpees", "burpe|padnij"], ["Jumping_Jacks", "Pajacyki", "pajac|jumping jack"], ["One-Arm_Kettlebell_Swings", "Swing kettlebell", "kettl|odważnik|odwaznik|swing"], ["Front_Box_Jump", "Wskoki na skrzynię", "skrzyn|box jump|wskok"], ["Barbell_Step_Ups", "Wejścia na skrzynię", "step|wejścia|wejscia"], ["Superman", "Superman", "superman"], ["Rope_Jumping", "Skakanka", "skakank|rope"], ["Elliptical_Trainer", "Orbitrek", "orbitrek|elipt"], ["Stairmaster", "Schody", "schod|stair"], ["Bicycling_Stationary", "Rower stacjonarny", "rower stacjonar|rowerek|spinning"], ["Bicycling", "Rower", "rower|bik|cycl"], ["Running_Treadmill", "Bieganie", "bieg|bież|biez|run|jogging|trucht"], ["Walking_Treadmill", "Spacer", "spacer|marsz|chód|chod|walk|nordic"]];
@@ -2475,7 +2520,7 @@ function sweepDone(){if(!['cloud','web','local'].includes(mode)||editing)return;
   if(now-t.doneAt>=DONE_TTL){data.tasks=data.tasks.filter(x=>x!==t);remove('tasks',t.id);gone++}});
  return gone||fix}
 setInterval(()=>{sweepAt=0;if(sweepDone())renderAll()},60e3);
-function renderAll(){sweepDone();renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();renderTreningi();
+function renderAll(){sweepDone();renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();renderTreningi();renderLokalizacja();
  seen=new Set();KINDS.forEach(k=>data[k].forEach(x=>seen.add(x.id)));seenReady=true;popId=null}
 
 /* ---------- cofnij usunięcie ---------- */

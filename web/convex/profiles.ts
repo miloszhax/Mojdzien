@@ -140,6 +140,11 @@ export const remove = mutation({
     if (d) await ctx.db.delete(d._id);
     const ss = await ctx.db.query("sessions").withIndex("by_key", (q) => q.eq("key", key)).collect();
     for (const s of ss) await ctx.db.delete(s._id);
+    const sh1 = await ctx.db.query("shares").withIndex("by_from", (q) => q.eq("from", key)).collect();
+    const sh2 = await ctx.db.query("shares").withIndex("by_to", (q) => q.eq("to", key)).collect();
+    for (const x of [...sh1, ...sh2]) await ctx.db.delete(x._id);
+    const lc = await ctx.db.query("locs").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    if (lc) await ctx.db.delete(lc._id);
     return { ok: true, status: 200 };
   },
 });

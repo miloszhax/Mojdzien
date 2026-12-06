@@ -24,4 +24,21 @@ export default defineSchema({
   })
     .index("by_token", ["token"])
     .index("by_key", ["key"]),
+  // Lokalizacja: ostatnie położenie profilu (tylko gdy sam je udostępnia).
+  locs: defineTable({
+    key: v.string(),
+    name: v.string(),
+    lat: v.number(),
+    lon: v.number(),
+    acc: v.number(),
+    at: v.number(),
+  }).index("by_key", ["key"]),
+  // from udostępnia swoje położenie profilowi to.
+  shares: defineTable({
+    from: v.string(),
+    to: v.string(),
+    created: v.number(),
+  })
+    .index("by_from", ["from"])
+    .index("by_to", ["to"]),
 });

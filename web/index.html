@@ -259,7 +259,10 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .wx{font:500 15px/1.2 Lexend,system-ui,sans-serif;margin-left:12px;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bandInk) 35%,transparent);background:color-mix(in srgb,var(--bandInk) 10%,transparent);color:inherit;vertical-align:.25em;cursor:pointer;white-space:nowrap}
 .wx small{opacity:.8;font-size:12.5px}
 .pen{flex:none;width:40px;border:0;background:none;font-size:17px;padding:0;cursor:pointer;opacity:.75}.pen:hover{opacity:1}
-html[data-wyglad=kafelki] .main li .pen{margin-left:auto}html[data-wyglad=kafelki] .main li .pen+.x{margin-left:0}
+html[data-wyglad=kafelki] .main li:has(.pen){position:relative;padding-right:46px;min-height:88px}
+html[data-wyglad=kafelki] .main li:has(.pen)>.x,html[data-wyglad=kafelki] .main li>.pen{position:absolute;right:6px;width:38px;height:38px;margin:0}
+html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki] .main li>.pen{bottom:6px}
+.dtG span{display:inline-block}
 .edB{display:grid;gap:10px;max-height:60vh;overflow:auto}.modal .edB textarea,.modal .edB select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;min-height:44px}
 .modal .edB textarea{min-height:110px;resize:vertical}
 .prio{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;vertical-align:.1em;color:#fff}.prio.p3{background:#d93025}.prio.p2{background:#e8710a}.prio.p1{background:#1e8e3e}

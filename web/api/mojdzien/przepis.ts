@@ -1,0 +1,74 @@
+/**
+ * Przepisy na stronie (poza Claude): z nazwy dania, własnego tekstu albo zdjęcia
+ * AI (Gemini, lib/gemini) układa przepis: składniki i kroki.
+ *
+ * GET                                                   -> {ok} albo 503, gdy brak klucza
+ * POST {action:"recipe", name?, text?, image?:"base64"} -> {recipe:{name,emoji,time,servings,ingredients:[{item,amount}],steps:[...],tip}}
+ */
+
+import { askGemini, geminiKey } from "../../lib/gemini";
+
+function json(body: unknown, status = 200): Response {
+  return Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+}
+const s = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+
+export function recipePrompt(name: string, text: string, hasImage: boolean): string {
+  return (
+    "Jesteś kucharzem. " +
+    (name ? `Danie: "${name.replace(/"/g, "'")}". ` : "") +
+    (text ? `Kamil podał swój przepis, zachowaj go wiernie i tylko uporządkuj:\n"""${text.replace(/"""/g, "'")}"""\n` : "") +
+    (hasImage && !text ? "Na zdjęciu jest danie: rozpoznaj je i podaj przepis na nie. " : "") +
+    (!text ? "Podaj sprawdzony, domowy przepis z produktów dostępnych w polskim sklepie. " : "") +
+    'Zwróć wyłącznie JSON po polsku: {"recipe":{"name":"nazwa dania","emoji":"jedno emoji pasujące do dania","time":czas przygotowania w minutach (liczba),"servings":liczba porcji,' +
+    '"ingredients":[{"item":"składnik, np. mąka pszenna","amount":"ilość, np. 200 g"}],"steps":["krok 1","krok 2"],"tip":"krótka rada albo pusty tekst"}}. ' +
+    'Jeśli to nie jest jedzenie ani napój, zwróć {"recipe":null}.'
+  );
+}
+
+export function cleanRecipe(r: unknown) {
+  if (!r || typeof r !== "object") return null;
+  const o = r as Record<string, unknown>;
+  const n = (v: unknown, max: number) => {
+    const x = Math.round(Number(v));
+    return Number.isFinite(x) && x > 0 && x <= max ? x : 0;
+  };
+  const ingredients = (Array.isArray(o.ingredients) ? o.ingredients : [])
+    .slice(0, 40)
+    .map((i) => ({ item: s((i as Record<string, unknown>)?.item, 80), amount: s((i as Record<string, unknown>)?.amount, 40) }))
+    .filter((i) => i.item);
+  const steps = (Array.isArray(o.steps) ? o.steps : []).slice(0, 30).map((x) => s(x, 400)).filter(Boolean);
+  if (!ingredients.length && !steps.length) return null;
+  return { name: s(o.name, 80) || "Przepis", emoji: s(o.emoji, 8), time: n(o.time, 2000), servings: n(o.servings, 50), ingredients, steps, tip: s(o.tip, 300) };
+}
+
+export async function GET(): Promise<Response> {
+  return geminiKey() ? json({ ok: true }) : json({ error: "brak-klucza" }, 503);
+}
+
+export async function POST(request: Request): Promise<Response> {
+  if (!geminiKey()) return json({ error: "brak-klucza" }, 503);
+  const raw = await request.text();
+  if (raw.length > 3_500_000) return json({ error: "za-duzo" }, 413);
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return json({ error: "zle-zadanie" }, 400);
+  }
+  if (body.action !== "recipe") return json({ error: "zle-zadanie" }, 400);
+  const img = typeof body.image === "string" ? body.image.replace(/^data:image\/\w+;base64,/, "") : "";
+  const name = s(body.name, 120);
+  const text = s(body.text, 6000);
+  if (!img && !name && !text) return json({ error: "zle-dane" }, 400);
+  if (img && !/^[A-Za-z0-9+/=]+$/.test(img)) return json({ error: "zle-dane" }, 400);
+  try {
+    const parts: unknown[] = [{ text: recipePrompt(name, text, !!img) }];
+    if (img) parts.push({ inline_data: { mime_type: "image/jpeg", data: img } });
+    const v = (await askGemini(parts)) as { recipe?: unknown };
+    return json({ recipe: cleanRecipe(v?.recipe) });
+  } catch (e) {
+    const st = (e as { status?: number }).status === 429 ? 429 : 502;
+    return json({ error: st === 429 ? "limit" : "blad-ai" }, st);
+  }
+}

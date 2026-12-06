@@ -270,6 +270,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 #prio{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:0 10px;min-height:44px;font:inherit}
 .wxL{display:grid;gap:6px;max-height:60vh;overflow:auto}.prioRow{align-items:center}.prioRow .lbl{margin:0}.wxD{display:grid;grid-template-columns:78px 30px minmax(0,1fr) auto;gap:8px;font-size:14px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--card)}
 .wxD b{font-weight:600}.wxD .i{font-size:24px}.wxD small{color:var(--soft);display:block;font-size:12.5px}.wxD .t{white-space:nowrap;font-weight:600}.wxD .t span{color:var(--soft);font-weight:400}
+.bioB{width:100%;min-height:48px;font-size:16px;margin-top:8px}
 /* nawyki */
 .hab{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--line)}
 .hab .top2{display:flex;gap:10px;align-items:center}
@@ -417,6 +418,7 @@ nav a{transition:background-color .25s,color .25s}
     <div id="webBox" hidden>
      <p class="lbl" id="webWho"></p>
      <button type="button" class="sw small" id="webSwitch">Zmień profil / nowy profil</button>
+     <button type="button" class="sw small" id="webBio" hidden>👆 Logowanie odciskiem palca</button>
      <button type="button" class="sw small" id="webOut">Wyloguj</button>
      <button type="button" class="sw small danger" id="webDel">Usuń ten profil</button>
      <button type="button" class="sw small instB" hidden>📲 Zainstaluj na telefonie</button>
@@ -699,6 +701,7 @@ nav a{transition:background-color .25s,color .25s}
     <input type="password" id="vPw2" class="grow" placeholder="Powtórz hasło główne" aria-label="Powtórz hasło główne" autocomplete="off" hidden>
     <button class="primary" type="submit" id="vBtn">Odblokuj</button>
    </div></form>
+   <button type="button" class="primary bioB" id="vBio" hidden>👆 Odblokuj odciskiem palca</button>
   </div>
   <div id="vOpen" hidden>
    <form class="add" id="lgF" autocomplete="off">
@@ -710,7 +713,7 @@ nav a{transition:background-color .25s,color .25s}
      <button class="primary" type="submit">Zapisz</button>
     </div>
    </form>
-   <div class="tools"><input type="search" id="lgq" placeholder="Szukaj strony lub loginu" aria-label="Szukaj loginów"><button type="button" id="vLockB">Zablokuj</button></div>
+   <div class="tools"><input type="search" id="lgq" placeholder="Szukaj strony lub loginu" aria-label="Szukaj loginów"><button type="button" id="vLockB">Zablokuj</button><button type="button" id="vBioOn" hidden>👆 Odcisk palca</button></div>
    <div id="lgL"></div>
   </div>
  </section>
@@ -732,6 +735,7 @@ nav a{transition:background-color .25s,color .25s}
  <label>Nazwa profilu<input type="text" id="wName" maxlength="30" autocomplete="username"></label>
  <label>PIN (4 cyfry)<input type="password" id="wPin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="current-password"></label>
  <div class="err" id="wErr"></div>
+ <button type="button" class="primary bioB" id="wBio" hidden>👆 Zaloguj odciskiem palca</button>
  <div class="row"><button type="submit" class="primary" id="wLogin">Zaloguj</button><button type="button" id="wNew">Utwórz profil</button></div>
  <button type="button" class="sw small" id="wSkip">Kontynuuj bez profilu</button>
  <button type="button" class="sw small instB" hidden>📲 Zainstaluj na telefonie</button>
@@ -852,6 +856,7 @@ function renderProfiles(){
  const show=cloud&&all.length>1;$('#profN').hidden=!show;$('#profN').textContent=': '+pName(curP);
 }
 function openModal(o,cb){
+ $('#mName').type='text';
  $('#mT').textContent=o.title;$('#mP').textContent=o.text||'';$('#mNameL').hidden=!o.name;$('#mNameT').textContent=o.nameLabel||'Imię lub nazwa profilu';$('#mName').maxLength=o.nameMax||30;$('#mPinL').hidden=!o.pin;
  $('#mName').value=o.nameVal||'';$('#mPin').value='';$('#mErr').textContent='';$('#mOk').textContent=o.ok||'OK';
  modalCb=cb;$('#modal').classList.toggle('warn',!!o.warn);$('#modal').classList.add('on');setTimeout(()=>(o.name?$('#mName'):$('#mPin')).focus(),50);
@@ -968,12 +973,12 @@ function enterWeb(name,pin,d,token){
  try{localStorage.setItem(SKEY,JSON.stringify(webUser))}catch(e){}
  $('#status').textContent=webBackend==='remote'?'Profil „'+name+'”: wpisy zapisują się na serwerze i są widoczne na każdym urządzeniu po zalogowaniu.':'Profil „'+name+'”: wpisy zapisują się tylko w tej przeglądarce.';
  if(CVX_URL&&webBackend==='remote')$('#status').textContent='Profil „'+name+'”: wpisy zapisują się w bazie i zmieniają się na żywo na każdym urządzeniu.';
- $('#webM').classList.remove('on');renderAll();cvxWatch();szAvail();
+ $('#webM').classList.remove('on');renderAll();cvxWatch();szAvail();bioRefresh();
 }
 function webLoginScreen(msg){
  $('#wErr').textContent=msg||'';$('#wPin').value='';
  $('#wNote').textContent=webBackend==='local'?'Uwaga: profile zapisują się na razie tylko w tej przeglądarce.':'';
- $('#webM').classList.add('on');setTimeout(()=>$('#wName').focus(),50);
+ $('#webM').classList.add('on');bioRefresh();setTimeout(()=>$('#wName').focus(),50);
 }
 async function startWeb(){
  stopCloud();mode='webwait';setData({});renderAll();
@@ -1915,7 +1920,7 @@ async function vDec(it,key){const pt=await crypto.subtle.decrypt({name:'AES-GCM'
 function vMeta(){return data.logins.find(x=>x.id===VAULT_ID)}
 function vTouch(){clearTimeout(vTimer);vTimer=setTimeout(vLock,5*60*1000)}
 function vReset(){vKey=null;vSalt=null;vPlain=[];clearTimeout(vTimer)}
-function vLock(){vReset();renderLogins()}
+function vLock(){vReset();renderLogins();if(typeof bioRefresh==='function')bioRefresh()}
 async function vRefresh(){const out=[];for(const it of data.logins){if(it.id===VAULT_ID||!it.ct)continue;try{out.push({...(await vDec(it)),id:it.id})}catch(e){}}return out}
 function renderLogins(){
  if(!$('#vLock'))return;
@@ -1952,7 +1957,7 @@ $('#vF').addEventListener('submit',async e=>{
    vKey=k;vSalt=m.salt;
   }
  }catch(err){vReset();showToastPlain('Nie udało się odblokować');return}
- $('#vPw').value='';$('#vPw2').value='';vTouch();renderLogins();
+ $('#vPw').value='';$('#vPw2').value='';vTouch();renderLogins();bioRefresh();
 });
 $('#lgF').addEventListener('submit',async e=>{
  e.preventDefault();if(!vKey){renderLogins();return}
@@ -1977,6 +1982,52 @@ $('#lgL').addEventListener('click',e=>{
  const b=e.target.closest('[data-show]');
  if(b){const el=li.querySelector('[data-pw]'),on=b.textContent==='Pokaż';el.textContent=on?x.pass:'••••••••';b.textContent=on?'Ukryj':'Pokaż'}
 });
+
+
+/* ---------- ODCISK PALCA (WebAuthn + PRF): klucz z czytnika szyfruje hasło/PIN tylko na tym urządzeniu ---------- */
+const BIO_KEY=LS+'-bio',BIO_SALT=new TextEncoder().encode('moj-dzien-bio-v1-salt-0000000000').slice(0,32);
+const bioB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))),bioUb=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+function bioAll(){try{return JSON.parse(localStorage.getItem(BIO_KEY)||'{}')||{}}catch(e){return{}}}
+function bioPut(o){try{localStorage.setItem(BIO_KEY,JSON.stringify(o))}catch(e){}}
+let bioOk;
+function bioAvail(){if(bioOk===undefined)bioOk=(async()=>{try{if(!window.PublicKeyCredential||!navigator.credentials||!window.crypto||!crypto.subtle)return false;
+ return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch(e){return false}})();return bioOk}
+async function bioKey(first){return crypto.subtle.importKey('raw',first,'AES-GCM',false,['encrypt','decrypt'])}
+async function bioAssert(cred){
+ const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:bioUb(cred)}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:BIO_SALT}}}}});
+ const r=a.getClientExtensionResults&&a.getClientExtensionResults();const f=r&&r.prf&&r.prf.results&&r.prf.results.first;if(!f)throw{code:'noprf'};return bioKey(f)}
+async function bioEnroll(label){
+ const c=await navigator.credentials.create({publicKey:{rp:{name:'Mój dzień'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:label,displayName:label},
+  challenge:crypto.getRandomValues(new Uint8Array(32)),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],timeout:60000,
+  authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},extensions:{prf:{eval:{first:BIO_SALT}}}}});
+ const cred=bioB64(c.rawId),r=c.getClientExtensionResults&&c.getClientExtensionResults();
+ if(r&&r.prf&&r.prf.enabled===false)throw{code:'noprf'};
+ const f=r&&r.prf&&r.prf.results&&r.prf.results.first;return{cred,key:f?await bioKey(f):await bioAssert(cred)}}
+async function bioSeal(slot,label,secret){const {cred,key}=await bioEnroll(label);const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(secret)));const o=bioAll();o[slot]={cred,iv:bioB64(iv),ct:bioB64(ct)};bioPut(o)}
+async function bioOpen(slot){const e=bioAll()[slot];if(!e)throw{code:'none'};const key=await bioAssert(e.cred);
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bioUb(e.iv)},key,bioUb(e.ct))))}
+function bioDrop(slot){const o=bioAll();delete o[slot];bioPut(o)}
+function bioErr(e){return e&&e.code==='noprf'?'Ten telefon lub przeglądarka nie obsługuje tu odcisku palca. Najlepiej działa Chrome na Androidzie i Safari na iPhonie (iOS 18 lub nowszy).'
+ :e&&e.name==='NotAllowedError'?'Anulowano albo odcisk palca nie został rozpoznany.':'Nie udało się użyć odcisku palca.'}
+async function bioRefresh(){const ok=await bioAvail(),o=bioAll(),vm=vMeta&&vMeta();
+ if(o.vault&&(!vm||o.vault.salt!==vm.salt))bioDrop('vault');
+ const v=bioAll().vault;$('#vBio').hidden=!(ok&&v&&!vKey);$('#vBioOn').hidden=!(ok&&vKey);$('#vBioOn').textContent=v?'👆 Wyłącz odcisk palca':'👆 Włącz odcisk palca';
+ const lg=bioAll().login;$('#wBio').hidden=!(ok&&lg);if(lg)$('#wBio').textContent='👆 Zaloguj odciskiem palca ('+lg.name+')';
+ $('#webBio').hidden=!(ok&&webUser);$('#webBio').textContent=lg&&webUser&&lg.name===webUser.name?'👆 Wyłącz logowanie odciskiem palca':'👆 Logowanie odciskiem palca'}
+$('#vBio').addEventListener('click',async()=>{try{const {pw}=await bioOpen('vault');$('#vPw').value=pw;$('#vF').requestSubmit()}catch(e){showToastPlain(bioErr(e))}});
+$('#vBioOn').addEventListener('click',async()=>{vTouch();const o=bioAll();if(o.vault){bioDrop('vault');showToastPlain('Odcisk palca wyłączony dla Loginów.');bioRefresh();return}
+ openModal({title:'Odcisk palca dla Loginów',text:'Wpisz hasło główne jeszcze raz. Zaszyfruję je odciskiem palca tylko na tym urządzeniu.',name:true,nameLabel:'Hasło główne',nameMax:200,ok:'Dalej'},async pw=>{
+  const m=vMeta();if(!m||!pw)return'Wpisz hasło główne.';try{await vDec(m,await vDerive(pw,ub64(m.salt)))}catch(e){return'Złe hasło główne.'}
+  try{await bioSeal('vault','Loginy – Mój dzień',{pw});const o=bioAll();o.vault.salt=m.salt;bioPut(o);showToastPlain('Gotowe: Loginy odblokujesz odciskiem palca.');bioRefresh();return null}catch(e){return bioErr(e)}});
+ $('#mName').type='password'});
+$('#webBio').addEventListener('click',async()=>{closeMenus();if(!webUser)return;const lg=bioAll().login;
+ if(lg&&lg.name===webUser.name){bioDrop('login');showToastPlain('Logowanie odciskiem palca wyłączone.');bioRefresh();return}
+ try{await bioSeal('login','Profil '+webUser.name,{name:webUser.name,pin:webUser.pin});const o=bioAll();o.login.name=webUser.name;bioPut(o);
+  showToastPlain('Gotowe: po wylogowaniu zalogujesz się odciskiem palca.');bioRefresh()}catch(e){showToastPlain(bioErr(e))}});
+$('#wBio').addEventListener('click',async()=>{$('#wErr').textContent='';try{const {name,pin}=await bioOpen('login');$('#wErr').textContent='Chwila…';
+ const r=await webCall('login',name,pin);if(r.ok)enterWeb(r.name||name,pin,r.data,r.token);else{$('#wErr').textContent=webErr(r);if(r.status===401)bioDrop('login'),bioRefresh()}}catch(e){$('#wErr').textContent=bioErr(e)}});
+bioRefresh();
 
 /* ---------- PROMOCJE Z INTERNETU: sklepy wpisane przez Kamila, wyniki wpisuje Claude ---------- */
 let promo=null;

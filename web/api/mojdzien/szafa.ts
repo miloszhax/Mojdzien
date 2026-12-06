@@ -25,7 +25,7 @@ async function model(k: string): Promise<string> {
   const fixed = (process.env.GEMINI_MODEL || "").trim();
   if (fixed) return fixed.replace(/^models\//, "");
   if (modelCache) return modelCache;
-  const r = await fetch(`${API}/models?pageSize=200&key=${encodeURIComponent(k)}`, { cache: "no-store" });
+  const r = await fetch(`${API}/models?pageSize=200`, { cache: "no-store", headers: { "x-goog-api-key": k } });
   if (!r.ok) throw new Error(`models ${r.status}`);
   const j = (await r.json()) as { models?: { name: string; supportedGenerationMethods?: string[] }[] };
   const names = (j.models || [])
@@ -47,9 +47,9 @@ async function model(k: string): Promise<string> {
 async function ask(parts: unknown[]): Promise<unknown> {
   const k = key();
   const m = await model(k);
-  const r = await fetch(`${API}/models/${m}:generateContent?key=${encodeURIComponent(k)}`, {
+  const r = await fetch(`${API}/models/${m}:generateContent`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-goog-api-key": k },
     body: JSON.stringify({ contents: [{ role: "user", parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } }),
   });
   if (r.status === 429) throw Object.assign(new Error("limit"), { status: 429 });

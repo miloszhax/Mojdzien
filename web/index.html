@@ -342,6 +342,8 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .dtLeft{flex:none;text-align:center;min-width:64px;font-weight:700;color:var(--pen);line-height:1.1}
 .dtLeft small{display:block;font-weight:400;font-size:12px;color:var(--soft)}
 .dtC .body{cursor:pointer}
+.dtSch{margin:0 0 10px;font-size:.9rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dtSch select{max-width:100%;padding:6px 8px;border-radius:10px;border:1px solid var(--line,#ccc);background:var(--card,#fff);color:inherit;font:inherit}
+.dtC.sch .body{cursor:default}.dtTag{display:inline-block;font-size:.72rem;padding:1px 7px;border-radius:9px;background:var(--line,#e5e5e5);margin-left:6px;vertical-align:middle}
 #dbDesc,#gfDesc{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:8px 0}
 #dbAmt,#gfPrice{width:90px;flex:none!important}#gfF .lbl2{flex:none}#gfWho,#gfOcc{min-width:0}
 #jdT{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:8px 0}
@@ -613,6 +615,7 @@ nav a{transition:background-color .25s,color .25s}
    </div>
   </form>
   <div class="tools"><input type="search" id="dtq" placeholder="Szukaj w datach" aria-label="Szukaj dat"></div>
+  <div class="dtSch"><label for="dtWoj">🏫 Ferie i wolne dla szkół:</label> <select id="dtWoj"><option value="">wybierz województwo</option></select></div>
   <div id="dtL"></div>
  </section>
  <section id="s-gry" hidden>
@@ -1496,15 +1499,34 @@ function dtGifts(d){const n=dtNorm(d.name);if(!n)return[];const w=' '+n+' ';
 /* odmiana: „mama” pasuje do „Urodziny mamy”, „Kasia” do „Imieniny Kasi” */
 function dtStem(who,n){const ws=who.split(' ').filter(Boolean),ns=n.split(' ');if(!ws.length||ws.some(x=>x.length<3))return false;
  return ws.every(x=>{const st=x.slice(0,Math.max(3,x.length-1));return ns.some(y=>y.startsWith(st)&&Math.abs(y.length-x.length)<=2)})}
+/* Szkolne terminy (kalendarz MEN 2026/2027): ferie zimowe wg województwa, wakacje i dłuższe wolne.
+   Nie zapisują się w danych. Dłuższe wolne pokazuje się tylko najbliższe (Kamil 2026-12-07). */
+const DT_FERIE={'2027-01-18|2027-01-31':['dolnośląskie','łódzkie','opolskie','podkarpackie','podlaskie','śląskie'],
+ '2027-02-01|2027-02-14':['lubelskie','mazowieckie','pomorskie','świętokrzyskie'],
+ '2027-02-15|2027-02-28':['kujawsko-pomorskie','lubuskie','małopolskie','warmińsko-mazurskie','wielkopolskie','zachodniopomorskie']};
+const DT_LONG=[['🎄 Przerwa świąteczna','2026-12-23','2027-01-03','23–31 grudnia przerwa w szkole, potem Nowy Rok i weekend'],
+ ['🐣 Wiosenna przerwa świąteczna (Wielkanoc)','2027-03-25','2027-03-30',''],
+ ['🌷 Majówka','2027-05-01','2027-05-03','sobota 1 maja, niedziela, poniedziałek 3 maja'],
+ ['⛪ Boże Ciało, długi weekend','2027-05-27','2027-05-30','czwartek 27 maja; piątek często wolny w szkołach']];
+const DT_WAK=[['☀️ Wakacje','2027-06-26','2027-08-31','koniec lekcji 25 czerwca 2027']];
+let dtWoj='';try{dtWoj=localStorage.getItem('mojdzien-woj')||''}catch(e){}
+(()=>{const sel=$('#dtWoj');if(!sel)return;const all=Object.values(DT_FERIE).flat().sort((a,b)=>a.localeCompare(b,'pl'));
+ sel.innerHTML+=all.map(w=>`<option>${w}</option>`).join('')+'<option value="-">nie pokazuj</option>';sel.value=dtWoj;
+ sel.addEventListener('change',()=>{dtWoj=sel.value;try{localStorage.setItem('mojdzien-woj',dtWoj)}catch(e){}renderDates()})})();
+function dtSchool(td){if(dtWoj==='-')return[];const out=[],mk=([name,from,to,desc],k)=>({id:'sch-'+k+from,name,date:from,to,desc,sch:1});
+ if(dtWoj)for(const [k,ws] of Object.entries(DT_FERIE))if(ws.includes(dtWoj)){const [f,t]=k.split('|');out.push(mk(['❄️ Ferie zimowe',f,t,'województwo '+dtWoj],'f'))}
+ const nx=DT_LONG.find(x=>x[2]>=td);if(nx)out.push(mk(nx,'l'));
+ for(const w of DT_WAK)out.push(mk(w,'w'));return out.filter(x=>x.to>=td)}
 function renderDates(){
  if(!$('#dtL'))return;const D=data.dates,td=today(),q=$('#dtq').value.trim().toLowerCase();
- if(!D.length){$('#dtL').innerHTML='<div class="empty"><b>Ważne daty</b>Urodziny, rocznice, wizyty, terminy. Wpisz nazwę i datę, a tu zobaczysz, ile dni zostało.</div>';return}
+ const S=dtSchool(td).filter(d=>!q||(d.name+' '+d.desc).toLowerCase().includes(q));
+ if(!D.length&&!S.length){$('#dtL').innerHTML='<div class="empty"><b>Ważne daty</b>Urodziny, rocznice, wizyty, terminy. Wpisz nazwę i datę, a tu zobaczysz, ile dni zostało.</div>';return}
  const vis=D.filter(d=>!q||(d.name+' '+(d.desc||'')).toLowerCase().includes(q));
- if(!vis.length){$('#dtL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
- const withN=vis.map(d=>({d,n:dtNext(d)}));
+ if(!vis.length&&!S.length){$('#dtL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
+ const withN=vis.map(d=>({d,n:dtNext(d)})).concat(S.map(d=>({d,n:d.date<td?td:d.date})));
  const up=withN.filter(x=>x.n>=td).sort((a,b)=>a.n<b.n?-1:a.n>b.n?1:a.d.name.localeCompare(b.d.name,'pl'));
  const past=withN.filter(x=>x.n<td).sort((a,b)=>a.n>b.n?-1:1);
- const card=({d,n})=>{const left=Math.round((parseLocal(n)-parseLocal(td))/864e5);
+ const card=({d,n})=>{if(d.sch)return dtSchCard(d,td);const left=Math.round((parseLocal(n)-parseLocal(td))/864e5);
   const sp=left>1?dtSpan(td,n):null;const big=left<0?'minęło':left===0?'dziś!':left===1?'jutro':String(sp.m||sp.w&&left>=14&&sp.w||left);const sm=!sp?'':sp.m?dtPl(sp.m,'miesiąc','miesiące','miesięcy'):left>=14?dtPl(sp.w,'tydzień','tygodnie','tygodni'):'dni';
   const inT=sp&&(sp.m||left>=14)?'za '+dtSpanTxt(sp):'';let info=nice(n);if(d.yearly){const yrs=+n.slice(0,4)-+d.date.slice(0,4);info+=' · co roku'+(yrs>0?' · '+yrs+' '+dtLat(yrs):'')}
   return`<li class="dtC${left<0?' done':''}${fx(d.id)}" data-id="${esc(d.id)}">
@@ -1514,6 +1536,12 @@ function renderDates(){
  $('#dtL').innerHTML=(up.length?`<h2>Nadchodzące <small>${up.length}</small></h2><ul>${up.map(card).join('')}</ul>`:'<p class="empty">Brak nadchodzących dat.</p>')
   +(past.length?`<details><summary>Minione (${past.length})</summary><ul>${past.map(card).join('')}</ul></details>`:'');
 }
+function dtSchCard(d,td){const on=d.date<=td,left=Math.round((parseLocal(d.date)-parseLocal(td))/864e5),days=Math.round((parseLocal(d.to)-parseLocal(d.date))/864e5)+1;
+ const sp=!on&&left>1?dtSpan(td,d.date):null;const big=on?'trwa':left===1?'jutro':String(sp.m||sp.w&&left>=14&&sp.w||left);
+ const sm=on||!sp?'':sp.m?dtPl(sp.m,'miesiąc','miesiące','miesięcy'):left>=14?dtPl(sp.w,'tydzień','tygodnie','tygodni'):'dni';
+ const end=Math.round((parseLocal(d.to)-parseLocal(td))/864e5);const inT=on?(end?'jeszcze '+(end+1)+' '+dtPl(end+1,'dzień','dni','dni'):'ostatni dzień'):sp&&(sp.m||left>=14)?'za '+dtSpanTxt(sp):'';
+ return`<li class="dtC sch"><div class="dtLeft">${esc(big)}${sm?`<small>${sm}</small>`:''}</div>
+  <div class="body"><div class="shopN">${esc(d.name)}<span class="dtTag">szkoła</span></div>${inT?`<div class="dtIn">${esc(inT)}</div>`:''}<div class="when ${!on&&left<=7?'late':''}">${esc(nice(d.date)+' – '+nice(d.to)+' · '+days+' '+dtPl(days,'dzień','dni','dni'))}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}</div></li>`}
 $('#dtL').addEventListener('click',e=>{
  const li=e.target.closest('li');if(!li)return;const d=data.dates.find(x=>x.id===li.dataset.id);if(!d)return;
  if(e.target.closest('[data-del]')){if(dtEdit===d.id)dtResetForm();delItem('dates',d,d.name);return}

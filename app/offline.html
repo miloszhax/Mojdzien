@@ -1519,9 +1519,19 @@ function dtSchool(td){if(dtWoj==='-')return[];const out=[],mk=([name,from,to,des
  if(dtWoj)for(const [k,ws] of Object.entries(DT_FERIE))if(ws.includes(dtWoj)){const [f,t]=k.split('|');out.push(mk(['❄️ Ferie zimowe',f,t,'województwo '+dtWoj],'f'))}
  const nx=DT_LONG.find(x=>x[2]>=td);if(nx)out.push(mk(nx,'l'));
  for(const w of DT_WAK)out.push(mk(w,'w'));return out.filter(x=>x.to>=td)}
+/* Najbliższe święto: tylko jedno, następne pojawia się, gdy to minie (Kamil 2026-12-07). Wielkanoc liczona algorytmem. */
+function dtEaster(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=(h+l-7*m+114)%31+1;return new Date(y,mo-1,da)}
+function dtHolidays(y){const E=dtEaster(y),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
+ eo=n=>iso(new Date(E.getFullYear(),E.getMonth(),E.getDate()+n)),f=md=>y+'-'+md;
+ return[[f('01-01'),'🎆 Nowy Rok',1],[f('01-06'),'👑 Trzech Króli',1],[f('01-21'),'👵 Dzień Babci'],[f('01-22'),'👴 Dzień Dziadka'],[eo(-52),'🍩 Tłusty czwartek'],[f('02-14'),'💘 Walentynki'],
+ [f('03-08'),'💐 Dzień Kobiet'],[eo(-46),'✝️ Środa Popielcowa'],[eo(0),'🐣 Wielkanoc',1],[eo(1),'💦 Poniedziałek Wielkanocny (śmigus-dyngus)',1],[f('05-01'),'🛠️ Święto Pracy',1],[f('05-03'),'🇵🇱 Święto Konstytucji 3 Maja',1],
+ [eo(49),'🕊️ Zielone Świątki',1],[f('05-26'),'💐 Dzień Matki'],[eo(60),'⛪ Boże Ciało',1],[f('06-01'),'🧸 Dzień Dziecka'],[f('06-23'),'👔 Dzień Ojca'],[f('08-15'),'⛪ Wniebowzięcie NMP',1],
+ [f('11-01'),'🕯️ Wszystkich Świętych',1],[f('11-11'),'🇵🇱 Święto Niepodległości',1],[f('11-29'),'🔮 Andrzejki'],[f('12-06'),'🎅 Mikołajki'],[f('12-24'),'🎄 Wigilia',1],[f('12-25'),'🎄 Boże Narodzenie',1],[f('12-26'),'🎁 Drugi dzień świąt',1],[f('12-31'),'🥂 Sylwester']]}
+function dtHoliday(td){const y=+td.slice(0,4);const h=dtHolidays(y).concat(dtHolidays(y+1)).filter(x=>x[0]>=td).sort((a,b)=>a[0]<b[0]?-1:1)[0];
+ return h?{id:'hol-'+h[0],name:h[1],date:h[0],to:h[0],desc:h[2]?'dzień wolny od pracy':'',sch:1,tag:'święto'}:null}
 function renderDates(){
  if(!$('#dtL'))return;const D=data.dates,td=today(),q=$('#dtq').value.trim().toLowerCase();
- const S=dtSchool(td).filter(d=>!q||(d.name+' '+d.desc).toLowerCase().includes(q));
+ const S=dtSchool(td).concat([dtHoliday(td)].filter(Boolean)).filter(d=>!q||(d.name+' '+d.desc).toLowerCase().includes(q));
  if(!D.length&&!S.length){$('#dtL').innerHTML='<div class="empty"><b>Ważne daty</b>Urodziny, rocznice, wizyty, terminy. Wpisz nazwę i datę, a tu zobaczysz, ile dni zostało.</div>';return}
  const vis=D.filter(d=>!q||(d.name+' '+(d.desc||'')).toLowerCase().includes(q));
  if(!vis.length&&!S.length){$('#dtL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
@@ -1539,11 +1549,11 @@ function renderDates(){
   +(past.length?`<details><summary>Minione (${past.length})</summary><ul>${past.map(card).join('')}</ul></details>`:'');
 }
 function dtSchCard(d,td){const on=d.date<=td,left=Math.round((parseLocal(d.date)-parseLocal(td))/864e5),days=Math.round((parseLocal(d.to)-parseLocal(d.date))/864e5)+1;
- const sp=!on&&left>1?dtSpan(td,d.date):null;const big=on?'trwa':left===1?'jutro':String(sp.m||sp.w&&left>=14&&sp.w||left);
+ const one=d.to===d.date;const sp=!on&&left>1?dtSpan(td,d.date):null;const big=on?(one?'dziś!':'trwa'):left===1?'jutro':String(sp.m||sp.w&&left>=14&&sp.w||left);
  const sm=on||!sp?'':sp.m?dtPl(sp.m,'miesiąc','miesiące','miesięcy'):left>=14?dtPl(sp.w,'tydzień','tygodnie','tygodni'):'dni';
- const end=Math.round((parseLocal(d.to)-parseLocal(td))/864e5);const inT=on?(end?'jeszcze '+(end+1)+' '+dtPl(end+1,'dzień','dni','dni'):'ostatni dzień'):sp&&(sp.m||left>=14)?'za '+dtSpanTxt(sp):'';
+ const end=Math.round((parseLocal(d.to)-parseLocal(td))/864e5);const inT=on&&one?'':on?(end?'jeszcze '+(end+1)+' '+dtPl(end+1,'dzień','dni','dni'):'ostatni dzień'):sp&&(sp.m||left>=14)?'za '+dtSpanTxt(sp):'';
  return`<li class="dtC sch"><div class="dtLeft">${esc(big)}${sm?`<small>${sm}</small>`:''}</div>
-  <div class="body"><div class="shopN">${esc(d.name)}<span class="dtTag">szkoła</span></div>${inT?`<div class="dtIn">${esc(inT)}</div>`:''}<div class="when ${!on&&left<=7?'late':''}">${esc(nice(d.date)+' – '+nice(d.to)+' · '+days+' '+dtPl(days,'dzień','dni','dni'))}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}</div></li>`}
+  <div class="body"><div class="shopN">${esc(d.name)}<span class="dtTag">${esc(d.tag||'szkoła')}</span></div>${inT?`<div class="dtIn">${esc(inT)}</div>`:''}<div class="when ${!on&&left<=7?'late':''}">${esc(days>1?nice(d.date)+' – '+nice(d.to)+' · '+days+' '+dtPl(days,'dzień','dni','dni'):nice(d.date))}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}</div></li>`}
 $('#dtL').addEventListener('click',e=>{
  const li=e.target.closest('li');if(!li)return;const d=data.dates.find(x=>x.id===li.dataset.id);if(!d)return;
  if(e.target.closest('[data-del]')){if(dtEdit===d.id)dtResetForm();delItem('dates',d,d.name);return}

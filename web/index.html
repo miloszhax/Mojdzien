@@ -462,6 +462,7 @@ nav a{transition:background-color .25s,color .25s}
      <p class="lbl" id="webWho"></p>
      <button type="button" class="sw small" id="webSwitch">Zmień profil / nowy profil</button>
      <button type="button" class="sw small" id="webBio" hidden>👆 Logowanie odciskiem palca</button>
+     <button type="button" class="sw small" id="webPush" hidden>🔔 Włącz powiadomienia</button>
      <button type="button" class="sw small" id="webOut">Wyloguj</button>
      <button type="button" class="sw small danger" id="webDel">Usuń ten profil</button>
      <button type="button" class="sw small instB" hidden>📲 Zainstaluj na telefonie</button>
@@ -2496,6 +2497,28 @@ $('#lgL').addEventListener('click',e=>{
  if(b){const el=li.querySelector('[data-pw]'),on=b.textContent==='Pokaż';el.textContent=on?x.pass:'••••••••';b.textContent=on?'Ukryj':'Pokaż'}
 });
 
+
+/* ---------- POWIADOMIENIA PUSH: serwer co 5 min wysyła przypomnienie godzinę przed zadaniem z godziną, a o 8:00 o Datach ---------- */
+function pushIOS(){return /iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function pushStandalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+function pushCan(){return 'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window}
+function pushB64(b){const p='='.repeat((4-b.length%4)%4),r=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))}
+async function pushSub(){const r=await navigator.serviceWorker.ready;return r.pushManager.getSubscription()}
+async function pushDraw(){const b=$('#webPush');if(!b)return;const web=szWeb();b.hidden=!web;if(!web)return;
+ if(!pushCan()){b.dataset.st='no';b.textContent='🔔 Powiadomienia: jak włączyć?';return}
+ let on=false;try{const s=Notification.permission==='granted'&&await pushSub();on=!!s&&!!(await cvx.query(convex.anyApi.push.status,{token:webUser.token,endpoint:s.endpoint}))}catch(e){}
+ b.dataset.st=on?'on':'off';b.textContent=on?'🔕 Wyłącz powiadomienia':'🔔 Włącz powiadomienia'}
+$('#webPush').closest('details').addEventListener('toggle',pushDraw);
+$('#webPush').addEventListener('click',async()=>{const b=$('#webPush'),st=b.dataset.st;closeMenus();
+ if(st==='no'){showToastPlain(pushIOS()&&!pushStandalone()?'Na iPhonie: Safari → Udostępnij → „Do ekranu początkowego”, otwórz aplikację z ikonki i włącz powiadomienia tutaj.':'Ta przeglądarka nie obsługuje powiadomień. Użyj Chrome na Androidzie albo aplikacji dodanej do ekranu iPhone’a.');return}
+ try{if(st==='on'){const s=await pushSub();if(s){await cvx.mutation(convex.anyApi.push.unsubscribe,{token:webUser.token,endpoint:s.endpoint});await s.unsubscribe()}showToastPlain('Powiadomienia wyłączone na tym telefonie.');pushDraw();return}
+  const perm=await Notification.requestPermission();if(perm!=='granted'){showToastPlain('Telefon nie pozwolił na powiadomienia. Włącz je w ustawieniach telefonu dla tej aplikacji.');return}
+  showToastPlain('Włączam powiadomienia…');const pub=await cvx.action(convex.anyApi.pushNode.init,{});const reg=await navigator.serviceWorker.ready;
+  let s=await reg.pushManager.getSubscription();if(!s)s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushB64(pub)});
+  const j=s.toJSON();const r=await cvx.mutation(convex.anyApi.push.subscribe,{token:webUser.token,endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth});
+  if(!r.ok){showToastPlain('Nie udało się zapisać powiadomień. Zaloguj się ponownie.');return}
+  await cvx.action(convex.anyApi.pushNode.test,{token:webUser.token});showToastPlain('Gotowe! Dam znać godzinę przed każdym zadaniem z godziną. 🔔');pushDraw()}
+ catch(e){console.log('push',e);showToastPlain('Nie udało się włączyć powiadomień. Spróbuj ponownie.')}});
 
 /* ---------- ODCISK PALCA (WebAuthn + PRF): klucz z czytnika szyfruje hasło/PIN tylko na tym urządzeniu ---------- */
 const BIO_KEY=LS+'-bio',BIO_SALT=new TextEncoder().encode('moj-dzien-bio-v1-salt-0000000000').slice(0,32);

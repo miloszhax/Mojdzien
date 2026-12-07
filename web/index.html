@@ -1697,7 +1697,7 @@ async function szBackend(){
   describe:async blob=>{const v=await sample.json(SZ_DESC,{images:[blob],modelTier:'default'});return v&&v.items},
   outfit:async(want,inv)=>sample.json('Jesteś stylistą. Kamil chce się ubrać tak: "'+want.replace(/"/g,"'")+'". Dziś jest '+today()+' (Polska). '
    +'Ubrania w jego szafie (id | kategoria | nazwa | kolor | styl | sezon):\n'+inv.map(x=>[x.id,x.cat,x.name,x.color,x.style,x.season].join(' | ')).join('\n')+'\n'
-   +'Dobierz do 3 różnych kompletnych strojów WYŁĄCZNIE z tych ubrań (góra + dół albo sukienka, do tego buty, okrycie i dodatki, jeśli pasują i są). Kolory mają do siebie pasować. '
+   +'Prośba osoby jest NAJWAŻNIEJSZA: kolor, styl i jej wyjątki od pogody mają pierwszeństwo. Dobierz DOKŁADNIE 3 różne, pasujące do siebie zestawy (mniej tylko, gdy w szafie naprawdę brakuje rzeczy), kompletne WYŁĄCZNIE z tych ubrań (góra + dół albo sukienka, do tego buty, okrycie i dodatki, jeśli pasują i są). Kolory mają do siebie pasować. '
    +'NAJWAŻNIEJSZE: każda rzecz w każdym stroju musi spełniać prośbę. Gdy prośba mówi o cieple, zimnie, zimie lub mrozie, bierz tylko ciepłe rzeczy (swetry, bluzy, długie spodnie, kurtki, płaszcze, czapki, szaliki, zakryte buty) i nigdy nie dawaj krótkich rękawów bez okrycia, szortów, spódniczek mini, sandałów ani klapek. Gdy prośba mówi o upale lub lecie, odwrotnie. Stroje mogą się różnić stylem i kolorami, ale nie tym, czy spełniają prośbę. Lepiej mniej strojów (nawet 1) niż strój z rzeczą, która nie pasuje. '
    +'Przy każdej rzeczy w polu styl jest „ciepłość N/3”. Przy zimnie każdy strój MUSI mieć co najmniej jedną rzecz z ciepłością 2 lub 3 jako wierzchnią warstwę (najlepiej bluza z kapturem, kurtka, płaszcz), a najcieplejsze rzeczy mają pierwszeństwo. '
    +'Zwróć wyłącznie JSON: {"outfits":[{"title":"krótka nazwa stroju","items":["id",...],"why":"jedno lub dwa zdania po polsku, dlaczego to pasuje"}],"missing":"czego brakuje w szafie do tego stylu albo pusty tekst"}.',{modelTier:'default'})};
@@ -1731,11 +1731,12 @@ $('#szF').addEventListener('submit',async e=>{
  szBusy=true;$('#szSt').textContent='Dobieram strój…';$('#szGo').disabled=true;
  try{
   try{if(!szWx())await wxLoad(false,false)}catch(e){}
-  const wxT=szWxTxt(),wantAI=(want+(szCold(want)&&!szColdAsk(want)?' (ma być ciepło)':szHot(want)&&!szHotAsk(want)?' (ma być lekko i przewiewnie)':'')+(wxT?'. '+wxT+' Dobierz pod tę pogodę (deszcz: coś z kapturem lub nieprzemakalne).':'')).slice(0,300);
-  const v=await be.outfit(wantAI,data.wardrobe.filter(x=>x.sale!=='sold'&&szFits(want,x)).map(x=>({id:x.id,cat:x.cat,name:[x.brand,x.name].filter(Boolean).join(' '),color:x.color,style:[x.style,'ciepłość '+szWarm(x)+'/3'].filter(Boolean).join(', '),season:x.season})));
+  const wxT=szWxTxt(),inv=szInv(want),tT=szTemp(want),wantAI=(want+(szNeedOuter(want)?' (WAŻNE: każdy zestaw MUSI mieć bluzę lub kurtkę'+(tT!=null?', jest '+tT+'°C':'')+')':szNoOuter(want)?' (WAŻNE: bez bluz i kurtek'+(tT!=null&&szHot(want)?', jest '+tT+'°C':'')+')':'')+(szColorRx(want)?' (trzymaj się koloru z prośby)':'')+(wxT?'. '+wxT+' Dobierz pod tę pogodę (deszcz: coś z kapturem lub nieprzemakalne).':'')).slice(0,300);
+  const v=await be.outfit(wantAI,inv.map(x=>({id:x.id,cat:x.cat,name:[x.brand,x.name].filter(Boolean).join(' '),color:x.color,style:[x.style,'ciepłość '+szWarm(x)+'/3'].filter(Boolean).join(', '),season:x.season})));
   const ids=new Set(data.wardrobe.map(x=>x.id));
-  szLast={want,outfits:(v&&Array.isArray(v.outfits)?v.outfits:[]).map(o=>({title:String(o.title||'Strój').slice(0,80),why:String(o.why||'').slice(0,300),items:(Array.isArray(o.items)?o.items:[]).map(String).filter(i=>ids.has(i))})).filter(o=>o.items.length&&(!szCold(want)||o.items.some(i=>{const x=data.wardrobe.find(w=>w.id===i);return x&&szWarm(x)>=2}))).slice(0,3),missing:String((v&&v.missing)||'').slice(0,300)};
-  if(szCold(want))szLast.outfits=szOuterFix(want,szLast.outfits);
+  szLast={want,outfits:(v&&Array.isArray(v.outfits)?v.outfits:[]).map(o=>({title:String(o.title||'Strój').slice(0,80),why:String(o.why||'').slice(0,300),items:(Array.isArray(o.items)?o.items:[]).map(String).filter(i=>ids.has(i))})).map(o=>({...o,items:o.items.filter(i=>inv.some(x=>x.id===i))})).filter(o=>o.items.length).slice(0,3),missing:String((v&&v.missing)||'').slice(0,300)};
+  if(szNeedOuter(want))szLast.outfits=szOuterFix(want,szLast.outfits,inv);
+  szLast.outfits=szFill(want,inv,szLast.outfits).slice(0,3);if(szNeedOuter(want))szLast.outfits=szOuterFix(want,szLast.outfits,inv);
   $('#szSt').textContent=szLast.outfits.length?'':'Nie udało się dobrać stroju z tych ubrań. Dodaj więcej zdjęć albo opisz styl inaczej.';
  }catch(err){$('#szSt').textContent=szErr(err)}
  szBusy=false;$('#szGo').disabled=false;renderSzafa();
@@ -1875,25 +1876,51 @@ var lcSub=null,lcTok='',lcRes=null,lcWatch=null,lcLast=0,lcMap={};
 // Szafa: przy prośbie o ciepło albo lato od razu odrzuć rzeczy, które na pewno nie pasują.
 function szOuter(x){return /kurtk|płaszcz|plaszcz|parka|puchow|kożuch|kozuch|kaptur|(^|\s)bluz(a|y|ę|e)?(\s|$)/.test([x.name,x.desc].join(' ').toLowerCase())}
 // Przy zimnie: każdy strój ma własną bluzę/kurtkę jako wierzchnią warstwę (bez powtórek, dopóki są wolne).
-function szOuterFix(want,outs){const by=id=>data.wardrobe.find(w=>w.id===id);
- const pool=data.wardrobe.filter(x=>x.sale!=='sold'&&szFits(want,x)&&szOuter(x)).sort((a,b)=>szWarm(b)-szWarm(a));
- if(!pool.length)return outs;const used=new Set();
+function szOuterFix(want,outs,inv){const by=id=>data.wardrobe.find(w=>w.id===id);
+ const pool=(inv||data.wardrobe.filter(x=>x.sale!=='sold'&&szFits(want,x))).filter(szOuter).sort((a,b)=>szWarm(b)-szWarm(a));
+ if(!pool.length)return outs;const used=new Set();let rr=0;
  outs=outs.map(o=>{const mine=o.items.filter(i=>{const x=by(i);return x&&szOuter(x)});const ok=mine.find(i=>!used.has(i));
   if(ok){used.add(ok);return{...o,items:o.items.filter(i=>!mine.includes(i)||i===ok)}}
-  const nx=pool.find(x=>!used.has(x.id));if(!nx)return o;used.add(nx.id);
+  const nx=pool.find(x=>!used.has(x.id))||pool[rr++%pool.length];used.add(nx.id);
   return{...o,items:[...o.items.filter(i=>!mine.includes(i)),nx.id],why:(o.why?o.why+' ':'')+'Na zimno: '+nx.name+' jako ciepła warstwa.'}});
- // za mało strojów, a są wolne bluzy: dołóż proste zestawy sweter/bluza
- const tops=data.wardrobe.filter(x=>x.sale!=='sold'&&szFits(want,x)&&!szOuter(x)&&szWarm(x)>=1&&/góra|gora/i.test(x.cat||''));
- while(outs.length<3){const nx=pool.find(x=>!used.has(x.id));if(!nx)break;used.add(nx.id);const t=tops[outs.length%Math.max(1,tops.length)];
-  outs.push({title:'Ciepło z: '+nx.name,why:'Najcieplejsze, co jest w szafie'+(t?': '+t.name+' pod spód i '+nx.name+' na wierzch.':'.'),items:t?[t.id,nx.id]:[nx.id]})}
  return outs}
 function szWx(){try{return wxLast&&typeof wxLast.temp==='number'?wxLast:null}catch(e){return null}}
 function szHotAsk(w){return /upał|upal|lato|letn|gorąc|gorac|plaż|plaz|lekk|przewiewn/.test(String(w).toLowerCase())}
 function szColdAsk(w){return /ciep|zim|mróz|mroz|chłod|chlod|zimn|śnieg|snieg/.test(String(w).toLowerCase())}
 // Ciepło = prośba o lekki strój ALBO lokalna pogoda: dziś co najmniej 22°C (chyba że ktoś wprost prosi o ciepły strój).
-function szHot(w){if(szHotAsk(w))return true;const x=szWx();return !!x&&!szColdAsk(w)&&Math.max(x.temp,typeof x.max==='number'?x.max:x.temp)>=22}
-// Zimno = prośba o ciepło ALBO lokalna pogoda: dziś najwyżej 10°C (chyba że ktoś wprost prosi o letni strój).
-function szCold(w){if(szColdAsk(w))return true;const x=szWx();return !!x&&!szHotAsk(w)&&Math.max(x.temp,typeof x.max==='number'?x.max:x.temp)<=10}
+// Temperatura: liczba wpisana w prośbie (np. „15 stopni”) albo ta z nagłówka. Próg 20°C (Kamil 2026-12-07).
+function szTemp(w){const m=String(w).match(/(-?\d{1,2})\s*(°|stopn|st\.?(\s|$)|c(\s|$))/i);if(m)return +m[1];const x=szWx();return x?Math.round(x.temp):null}
+function szAskNo(w){return /bez\s+(bluz|kurt|okry|płaszcz|plaszcz)/i.test(String(w))}
+function szAskYes(w){const s=String(w).toLowerCase();return !szAskNo(s)&&/bluz(?!k)|kurtk|płaszcz|plaszcz|parka/.test(s)}
+// Życzenie z pola wygrywa z temperaturą.
+function szHot(w){if(szAskYes(w)||szColdAsk(w))return false;if(szHotAsk(w))return true;const t=szTemp(w);return t!=null&&t>=20}
+function szCold(w){if(szHotAsk(w)&&!szColdAsk(w))return false;if(szColdAsk(w)||szAskYes(w))return true;const t=szTemp(w);return t!=null&&t<20}
+function szNeedOuter(w){return szCold(w)&&!szAskNo(w)}
+function szNoOuter(w){return szAskNo(w)||szHot(w)}
+// Kolor z prośby, np. „na biało”, „coś czarnego”.
+var SZ_COLORS=[['biał|biel|white|ecru|kremow','biał|biel|white|ecru|kremow|mleczn'],['czarn|black','czarn|black'],['szar|grafit','szar|grafit|popiel'],['niebiesk|błękit|blekit|granat|blue','niebiesk|błękit|blekit|granat|blue|jeans|denim'],['czerwon|bordo|red','czerwon|bordo|red|wiśni'],['różow|rozow|pink','różow|rozow|pink|pudrow'],['zielon|khaki|oliw|green','zielon|khaki|oliw|green|miętow'],['beż|bez(ow|ow)|brąz|braz|camel','beż|bezow|brąz|braz|camel|karmel'],['żółt|zolt|yellow','żółt|zolt|yellow|musztard'],['fiolet|liliow|lawend','fiolet|liliow|lawend']];
+function szColorRx(w){const s=String(w).toLowerCase();const hit=SZ_COLORS.filter(([a])=>new RegExp(a).test(s));return hit.length?new RegExp(hit.map(h=>h[1]).join('|')):null}
+function szNamed(w,x){const s=String(w).toLowerCase();return String(x.name||'').toLowerCase().split(/[^a-ząćęłńóśźż]+/).some(t=>t.length>=5&&!/^(biał|czarn|szar|niebi|czerw|różow|zielo|jasno|ciemn)/.test(t)&&s.includes(t.slice(0,5)))}
+function szIsCat(x,rx){return rx.test(String(x.cat||''))}
+// Rzeczy, z których wolno dobierać przy tej prośbie.
+function szInv(want){let inv=data.wardrobe.filter(x=>x.sale!=='sold'&&(szNamed(want,x)||szFits(want,x)));
+ if(szNoOuter(want))inv=inv.filter(x=>szNamed(want,x)||!szOuter(x));
+ const cr=szColorRx(want),ok=x=>!!cr&&cr.test([x.color,x.name].join(' ').toLowerCase());
+ // kolor: góry/sukienki tylko w tym kolorze, gdy są choć 2 takie; dół, buty, dodatki i okrycia zostają (kolorowe pierwsze)
+ if(cr&&inv.filter(x=>!szOuter(x)&&szIsCat(x,/góra|gora|sukien/i)&&ok(x)).length>=1)inv=inv.filter(x=>ok(x)||szOuter(x)||!szIsCat(x,/góra|gora|sukien/i));
+ const sc=x=>(szNamed(want,x)?2:0)+(ok(x)?1:0);return inv.map((x,i)=>[x,i]).sort((a,b)=>sc(b[0])-sc(a[0])||a[1]-b[1]).map(a=>a[0])}
+// Zawsze 3 zestawy: brakujące składa sama aplikacja (góra + dół + buty, przy zimnie bluza/kurtka).
+function szFill(want,inv,outs){const need=szNeedOuter(want),seen=new Set(outs.map(o=>o.items.slice().sort().join()));
+ const tops=inv.filter(x=>!szOuter(x)&&szIsCat(x,/góra|gora|sukien/i)),bots=inv.filter(x=>szIsCat(x,/dół|dol/i)),shoes=inv.filter(x=>szIsCat(x,/buty/i)),ol=inv.filter(szOuter).sort((a,b)=>szWarm(b)-szWarm(a));
+ const usedTop=new Set(outs.flatMap(o=>o.items));let k=0;
+ while(outs.length<3&&k<30){k++;const n=outs.length;const t=tops.find(x=>!usedTop.has(x.id))||tops[(n+k)%Math.max(1,tops.length)];
+  const items=[];if(t)items.push(t.id);if(bots.length)items.push(bots[(n+k)%bots.length].id);if(shoes.length)items.push(shoes[(n+k)%shoes.length].id);
+  if(need&&ol.length){const fr=ol.find(x=>!outs.some(o=>o.items.includes(x.id)))||ol[(n+k)%ol.length];items.push(fr.id)}
+  if(!items.length)break;const key=items.slice().sort().join();if(seen.has(key))continue;seen.add(key);if(t)usedTop.add(t.id);
+  const nm=items.map(i=>(inv.find(x=>x.id===i)||{}).name).filter(Boolean);
+  outs.push({title:'Zestaw '+(n+1),why:'Dobrane do prośby: '+nm.join(', ')+'.',items})}
+ return outs}
+
 function szWxTxt(){const x=szWx();if(!x)return'';const d=wxDesc(x.code,x.day!==false).txt,t0=x.days&&x.days[0];
  return 'Pogoda teraz'+(x.city?' ('+x.city+')':'')+': '+Math.round(x.temp)+'°C, '+d+(typeof x.min==='number'?', dziś od '+Math.round(x.min)+' do '+Math.round(x.max)+'°C':'')+(t0&&t0.rain?', szansa opadów '+t0.rain+'%':'')+'.'}
 

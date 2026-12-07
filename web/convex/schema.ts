@@ -42,6 +42,19 @@ export default defineSchema({
   })
     .index("by_from", ["from"])
     .index("by_to", ["to"]),
+  // Wspólne listy zakupów: lista + członkowie (profile, które ją widzą).
+  lists: defineTable({
+    owner: v.string(),
+    name: v.string(),
+    items: v.array(v.object({ id: v.string(), t: v.string(), got: v.boolean(), created: v.number() })),
+    updated: v.number(),
+  }),
+  listMembers: defineTable({
+    lid: v.id("lists"),
+    key: v.string(),
+  })
+    .index("by_key", ["key"])
+    .index("by_lid", ["lid"]),
   // Wysyłanie położenia w tle z aplikacji OwnTracks: tajny klucz w adresie.
   trackers: defineTable({
     key: v.string(),

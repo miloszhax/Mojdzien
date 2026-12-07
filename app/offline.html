@@ -261,7 +261,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .slot{display:flex;flex-direction:column;gap:4px;padding:6px 0}
 .ev{background:var(--card);border-left:4px solid var(--pen);border-radius:8px;padding:6px 10px;display:flex;gap:8px;align-items:center}
 .ev.done{border-color:var(--hl);opacity:.7}.ev.done span{text-decoration:line-through}
-.ev span{flex:1;overflow-wrap:anywhere}.ev time{font-size:13px;color:var(--soft)}.dtC .body{min-width:0}.dtC .when{white-space:normal;overflow-wrap:anywhere}.dtIn{font-size:13px;color:var(--ink);opacity:.85;margin-top:2px}.grBought{margin-top:8px;min-height:38px;padding:6px 12px;border-radius:10px;border:1px solid var(--pen);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.shIco{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:21px;line-height:1;background:color-mix(in srgb,var(--ic) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ic) 35%,transparent);margin:0 2px}li.done .shIco{opacity:.45;filter:grayscale(.6)}.ev .pen{width:34px;min-height:34px}.ev .x{width:34px;min-height:34px;font-size:20px}
+.ev span{flex:1;overflow-wrap:anywhere}.ev time{font-size:13px;color:var(--soft)}.shTabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.shTabs button{flex:0 1 auto}.shShare{display:grid;gap:8px}.shWho small{overflow-wrap:anywhere}.dtC .body{min-width:0}.dtC .when{white-space:normal;overflow-wrap:anywhere}.dtIn{font-size:13px;color:var(--ink);opacity:.85;margin-top:2px}.grBought{margin-top:8px;min-height:38px;padding:6px 12px;border-radius:10px;border:1px solid var(--pen);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.shIco{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:21px;line-height:1;background:color-mix(in srgb,var(--ic) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ic) 35%,transparent);margin:0 2px}li.done .shIco{opacity:.45;filter:grayscale(.6)}.ev .pen{width:34px;min-height:34px}.ev .x{width:34px;min-height:34px;font-size:20px}
 .plus{align-self:flex-start;border:1px dashed var(--line);background:none;color:var(--soft);min-height:36px;font-size:14px;opacity:.0}
 .hr:hover .plus,.plus:focus-visible{opacity:1}
 @media(hover:none){.plus{opacity:.6}}
@@ -542,6 +542,13 @@ nav a{transition:background-color .25s,color .25s}
  </section>
 
  <section id="s-zakupy" hidden>
+  <div class="seg shTabs" id="shTabs" role="group" aria-label="Listy zakupów" hidden></div>
+  <div class="add shShare" id="shShare" hidden>
+   <div class="shWho" id="shWho"></div>
+   <form class="row" id="shInvF" autocomplete="off"><input type="text" id="shInv" class="grow" maxlength="40" placeholder="Nazwa profilu, np. Mama" aria-label="Nazwa profilu"><button type="submit">➕ Udostępnij</button></form>
+   <div class="row"><button type="button" id="shLeave" class="lnk">🚪 Opuść tę listę</button></div>
+   <div class="szSt" id="shSt" aria-live="polite"></div>
+  </div>
   <form class="add" id="shopF" autocomplete="off"><div class="row">
    <input type="text" id="shopT" class="grow" placeholder="Co kupić? np. mleko 2 l" maxlength="120" aria-label="Produkt">
    <button class="primary" type="submit">Dodaj</button>
@@ -1305,9 +1312,17 @@ $('#todayD').addEventListener('click',()=>{planDay=today();renderPlan()});
 /* ---------- ZAKUPY ---------- */
 $('#shopF').addEventListener('submit',e=>{
  e.preventDefault();const v=$('#shopT').value.trim();if(!v)return;
+ if(shList()){$('#shopT').value='';$('#shopT').focus();shDo('add','s'+newId(),v);return}
  const it={id:'s'+newId(),t:v,got:false,created:Date.now()};data.shop.push(it);save('shop',it);
  $('#shopT').value='';$('#shopT').focus();renderAll();
 });
+$('#shTabs').addEventListener('click',e=>{const b=e.target.closest('[data-shl]');if(b){shSetCur(b.dataset.shl);return}
+ if(e.target.closest('[data-shnew]'))edOpen('Nowa wspólna lista',[{k:'n',label:'Nazwa listy, np. Dom, Impreza, Wyjazd',val:'',max:40}],v=>{const n=String(v.n||'').trim();if(!n)return'Wpisz nazwę listy.';
+  cvx.mutation(shApi().create,{token:webUser.token,name:n}).then(r=>{if(r.ok){shSetCur(r.id);$('#shSt').textContent='Lista gotowa. Wpisz nazwę profilu osoby, której chcesz ją udostępnić.';$('#shInv').focus()}else showToastPlain(r.status===429?'Masz już 20 list.':'Nie udało się utworzyć listy.')}).catch(()=>showToastPlain('Brak połączenia. Spróbuj ponownie.'))})});
+$('#shInvF').addEventListener('submit',async e=>{e.preventDefault();const l=shList(),n=$('#shInv').value.trim();if(!l||!n)return;
+ try{const r=await cvx.mutation(shApi().invite,{token:webUser.token,lid:l.id,to:n});$('#shSt').textContent=r.ok?'Teraz „'+n+'” widzi tę listę u siebie w Zakupach.':r.status===404?'Nie ma profilu o nazwie „'+n+'”.':'Nie udało się udostępnić.';if(r.ok)$('#shInv').value=''}catch(err){$('#shSt').textContent='Brak połączenia. Spróbuj ponownie.'}});
+$('#shLeave').addEventListener('click',async()=>{const l=shList();if(!l)return;if(!confirm(l.members.length>1?'Opuścić listę „'+l.name+'”? Pozostali nadal będą ją widzieć.':'Usunąć listę „'+l.name+'”? Nikt inny jej nie widzi, więc zniknie.'))return;
+ try{await cvx.mutation(shApi().leave,{token:webUser.token,lid:l.id});shSetCur('')}catch(e){showToastPlain('Nie udało się.')}});
 // Zakupy: ikonka produktu po nazwie (bez diakrytyków, początek słowa). [wzorzec, emoji, kategoria]
 var SH_CC={pie:'#f0b44c',owo:'#5cbf6a',war:'#3fa65a',mie:'#e8607a',nab:'#f2c94c',nap:'#4aa3f0',sło:'#a77be0',chem:'#36b5b0',dom:'#7fb36a',kos:'#ec8fc6',mro:'#7fd3f0',prz:'#d9894a',zw:'#c9a06a',szk:'#8a9ef0',inne:'#9aa3b5'};
 var SH_IC=[
@@ -1330,16 +1345,35 @@ function shNorm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/
 var SH_RX=null;
 function shIcon(t){if(!SH_RX)SH_RX=SH_IC.map(([p,e,c])=>[new RegExp('(^|[^a-z])('+shNorm(p)+')'),e,c]);const n=shNorm(t);for(const [r,e,c] of SH_RX)if(r.test(n))return{e,c};return{e:'🛒',c:'inne'}}
 function shIcoHtml(s){const i=shIcon(s.t),col=SH_CC[i.c]||SH_CC.inne;return`<span class="shIco" style="--ic:${col}" aria-hidden="true">${i.e}</span>`}
-function renderShop(){
- const S=data.shop;
- if(!S.length){$('#shopL').innerHTML='<div class="empty"><b>Lodówka pełna?</b>Dopisz, czego brakuje, a w sklepie odhaczaj kupione.</div>';return}
+/* Wspólne listy zakupów (Convex, tylko na stronie po zalogowaniu) */
+var shLists=null,shSub=null,shTok='',shCur='';try{shCur=localStorage.getItem(LS+'-shcur')||''}catch(e){}
+function shApi(){return convex.anyApi.lists}
+function shSetCur(id){shCur=id||'';try{localStorage.setItem(LS+'-shcur',shCur)}catch(e){}$('#shSt').textContent='';renderShop()}
+function shList(){return shCur&&shLists?shLists.find(l=>l.id===shCur)||null:null}
+function shWatch(){if(!szWeb()){if(shSub){try{shSub()}catch(e){}shSub=null;shTok='';shLists=null}return}
+ if(shTok!==webUser.token){if(shSub){try{shSub()}catch(e){}}shTok=webUser.token;shSub=cvx.onUpdate(shApi().mine,{token:shTok},r=>{shLists=Array.isArray(r)?r:[];renderShop()})}}
+async function shDo(op,id,t){const l=shList();if(!l)return;try{const r=await cvx.mutation(shApi().change,{token:webUser.token,lid:l.id,op,...(id?{id}:{}),...(t!=null?{t}:{})});if(!r.ok)showToastPlain(r.status===403||r.status===404?'Tej listy już nie ma albo nie masz do niej dostępu.':'Nie udało się zapisać.')}catch(e){showToastPlain('Brak połączenia. Spróbuj ponownie.')}}
+function shTabsDraw(){const on=szWeb();$('#shTabs').hidden=!on;if(!on){$('#shShare').hidden=true;return}
+ const L=shLists||[];if(shCur&&shLists&&!shList())shCur='';
+ $('#shTabs').innerHTML=`<button type="button" data-shl="" aria-pressed="${!shCur}">🏠 Moja lista</button>`+L.map(l=>`<button type="button" data-shl="${esc(l.id)}" aria-pressed="${l.id===shCur}">👥 ${esc(l.name)}</button>`).join('')+'<button type="button" data-shnew>➕ Nowa lista</button>';
+ const l=shList();$('#shShare').hidden=!l;if(l)$('#shWho').innerHTML='<b>'+esc(l.name)+'</b> <small class="muted">· widzą: '+l.members.map(esc).join(', ')+'</small>';
+ $('#shopT').placeholder=l?'Dodaj do listy „'+l.name+'”':'Co kupić? np. mleko 2 l'}
+function renderShop(){try{shWatch()}catch(e){}shTabsDraw();const sl=shList();
+ const S=sl?sl.items:data.shop;
+ if(!S.length){$('#shopL').innerHTML=sl?'<div class="empty"><b>Lista „'+esc(sl.name)+'” jest pusta</b>Dopisz coś powyżej. Każda osoba z tej listy od razu to zobaczy.</div>':'<div class="empty"><b>Lodówka pełna?</b>Dopisz, czego brakuje, a w sklepie odhaczaj kupione.</div>';return}
  const need=S.filter(s=>!s.got).sort((a,b)=>a.created-b.created),got=S.filter(s=>s.got);
  const li=s=>`<li class="${s.got?'done':''}${fx(s.id)}" data-id="${esc(s.id)}"><button class="ck" data-tog aria-label="Kupione"><span>${s.got?'✓':''}</span></button><div class="body"><div class="t">${esc(s.t)}</div></div>${shIcoHtml(s)}<button class="pen" data-pen aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`;
  $('#shopL').innerHTML=`<h2>Do kupienia <small>${need.length}</small></h2>`+(need.length?`<ul>${need.map(li).join('')}</ul>`:'<p class="empty">Wszystko kupione!</p>')
   +(got.length?`<h2>W koszyku <small>${got.length}</small></h2><ul>${got.map(li).join('')}</ul><div class="tools"><button type="button" data-clear>Wyczyść kupione</button></div>`:'');
 }
 $('#shopL').addEventListener('click',e=>{
+ if(e.target.closest('[data-clear]')&&shList()){shDo('clear');return}
  if(e.target.closest('[data-clear]')){data.shop.filter(s=>s.got).forEach(s=>remove('shop',s.id));data.shop=data.shop.filter(s=>!s.got);lsWrite();renderAll();return}
+ const sl=shList();if(sl){const li=e.target.closest('li');const s=li&&sl.items.find(x=>x.id===li.dataset.id);if(!s)return;
+  if(e.target.closest('[data-pen]'))edOpen('Edytuj zakup',[{k:'t',label:'Co kupić',val:s.t,max:120}],v=>{if(!v.t)return'Wpisz nazwę.';shDo('edit',s.id,v.t)});
+  else if(e.target.closest('[data-del]'))shDo('remove',s.id);
+  else if(e.target.closest('[data-tog]')||e.target.closest('.body')){popId=s.id;shDo('toggle',s.id)}
+  return}
  const li=e.target.closest('li');if(!li)return;const s=data.shop.find(x=>x.id===li.dataset.id);if(!s)return;
  if(e.target.closest('[data-pen]'))edOpen('Edytuj zakup',[{k:'t',label:'Co kupić',val:s.t,max:120}],v=>{if(!v.t)return'Wpisz nazwę.';s.t=v.t;save('shop',s);renderAll()});
  else if(e.target.closest('[data-del]'))delItem('shop',s,s.t);

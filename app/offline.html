@@ -1410,6 +1410,13 @@ var dtEdit=null;
 function dtNext(d){const td=today();if(!d.yearly)return d.date;const md=d.date.slice(5);let y=+td.slice(0,4);
  const mk=yy=>{let m=md;if(m==='02-29'&&!(yy%4===0&&(yy%100!==0||yy%400===0)))m='02-28';return yy+'-'+m};
  let n=mk(y);if(n<td)n=mk(y+1);return n}
+// Ile zostało: miesiące (kalendarzowe), potem tygodnie, potem dni.
+function dtPl(n,a,b,c){const x=n%10,y=n%100;return n===1?a:(x>=2&&x<=4&&!(y>=12&&y<=14))?b:c}
+function dtSpan(td,n){const a=parseLocal(td),b=parseLocal(n);let m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();
+ const add=k=>{const d=new Date(a.getFullYear(),a.getMonth()+k,1),last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(a.getDate(),last));return d};
+ if(m>0&&add(m)>b)m--;if(m<0)m=0;const rest=Math.round((b-add(m))/864e5);return{m,w:Math.floor(rest/7),d:rest%7}}
+function dtSpanTxt(o){const p=[];if(o.m)p.push(o.m+' '+dtPl(o.m,'miesiąc','miesiące','miesięcy'));if(o.w)p.push(o.w+' '+dtPl(o.w,'tydzień','tygodnie','tygodni'));if(o.d)p.push(o.d+' '+dtPl(o.d,'dzień','dni','dni'));
+ return p.length>1?p.slice(0,-1).join(', ')+' i '+p[p.length-1]:p[0]||''}
 function dtLat(n){const a=n%10,b=n%100;return n===1?'rok':(a>=2&&a<=4&&!(b>=12&&b<=14))?'lata':'lat'}
 function dtResetForm(){dtEdit=null;['#dtName','#dtDate','#dtDesc'].forEach(q=>$(q).value='');$('#dtYear').checked=false;$('#dtBtn').textContent='Zapisz datę';$('#dtCancel').hidden=true}
 $('#dtF').addEventListener('submit',e=>{
@@ -1439,8 +1446,8 @@ function renderDates(){
  const up=withN.filter(x=>x.n>=td).sort((a,b)=>a.n<b.n?-1:a.n>b.n?1:a.d.name.localeCompare(b.d.name,'pl'));
  const past=withN.filter(x=>x.n<td).sort((a,b)=>a.n>b.n?-1:1);
  const card=({d,n})=>{const left=Math.round((parseLocal(n)-parseLocal(td))/864e5);
-  const big=left<0?'minęło':left===0?'dziś!':left===1?'jutro':left+'';const sm=left>1?'dni':'';
-  let info=nice(n);if(d.yearly){const yrs=+n.slice(0,4)-+d.date.slice(0,4);info+=' · co roku'+(yrs>0?' · '+yrs+' '+dtLat(yrs):'')}
+  const sp=left>1?dtSpan(td,n):null;const big=left<0?'minęło':left===0?'dziś!':left===1?'jutro':String(sp.m||sp.w&&left>=14&&sp.w||left);const sm=!sp?'':sp.m?dtPl(sp.m,'miesiąc','miesiące','miesięcy'):left>=14?dtPl(sp.w,'tydzień','tygodnie','tygodni'):'dni';
+  let info=(sp&&(sp.m||left>=14)?'za '+dtSpanTxt(sp)+' · ':'')+nice(n);if(d.yearly){const yrs=+n.slice(0,4)-+d.date.slice(0,4);info+=' · co roku'+(yrs>0?' · '+yrs+' '+dtLat(yrs):'')}
   return`<li class="dtC${left<0?' done':''}${fx(d.id)}" data-id="${esc(d.id)}">
   <div class="dtLeft">${esc(big)}${sm?`<small>${sm}</small>`:''}</div>
   <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(d.name)}</div><div class="when ${left>=0&&left<=7?'late':''}">${esc(info)}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}${(gs=>gs.length?`<div class="dtG">${gs.map(g=>`<span>🎁 ${esc(g.desc)}${+g.price?` · <b>${zl(+g.price)}</b>`:''}</span>`).join('')}${gs.length>1&&gs.some(g=>+g.price)?`<span class="dtGs">razem ${zl(gs.reduce((a,g)=>a+(+g.price||0),0))}</span>`:''}</div>`:'')(dtGifts(d))}</div>

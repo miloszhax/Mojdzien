@@ -1,0 +1,134 @@
+"use node";
+import { action, internalAction } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { v } from "convex/values";
+import webpush from "web-push";
+
+// Wysyłka powiadomień push (Web Push, klucze VAPID trzymane w tabeli config).
+const TZ = "Europe/Warsaw";
+const SUBJECT = "https://mojdzienn.vercel.app";
+
+async function vapid(ctx: any): Promise<{ pub: string; priv: string }> {
+  let pub = await ctx.runQuery(internal.push.getConfig, { name: "vapidPublic" });
+  let priv = await ctx.runQuery(internal.push.getConfig, { name: "vapidPrivate" });
+  if (!pub || !priv) {
+    const k = webpush.generateVAPIDKeys();
+    await ctx.runMutation(internal.push.setConfigOnce, { name: "vapidPrivate", value: k.privateKey });
+    await ctx.runMutation(internal.push.setConfigOnce, { name: "vapidPublic", value: k.publicKey });
+    pub = await ctx.runQuery(internal.push.getConfig, { name: "vapidPublic" });
+    priv = await ctx.runQuery(internal.push.getConfig, { name: "vapidPrivate" });
+  }
+  return { pub, priv };
+}
+
+// Data i godzina w Warszawie -> znacznik czasu UTC.
+function offsetMin(utcMs: number): number {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      .formatToParts(new Date(utcMs))
+      .map((x) => [x.type, x.value])
+  );
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  return Math.round((asUtc - Math.floor(utcMs / 60000) * 60000) / 60000);
+}
+function warsaw(date: string, time: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date), t = /^(\d{1,2}):(\d{2})$/.exec(time);
+  if (!m || !t) return null;
+  const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +t[1], +t[2]);
+  let ms = guess - offsetMin(guess) * 60000;
+  ms = guess - offsetMin(ms) * 60000;
+  return ms;
+}
+function todayWarsaw(now: number): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: TZ }).format(new Date(now));
+}
+function nextDate(d: { date: string; yearly: boolean }, today: string): string {
+  if (!d.yearly) return d.date;
+  const y = +today.slice(0, 4);
+  const md = d.date.slice(5);
+  const mk = (yy: number) => {
+    let mm = md;
+    if (mm === "02-29" && !(yy % 4 === 0 && (yy % 100 !== 0 || yy % 400 === 0))) mm = "02-28";
+    return yy + "-" + mm;
+  };
+  const n = mk(y);
+  return n < today ? mk(y + 1) : n;
+}
+
+type Msg = { item: string; fire: number; title: string; body: string; tag: string; url: string };
+
+async function send(ctx: any, keys: { pub: string; priv: string }, sub: { endpoint: string; p256dh: string; auth: string }, payload: object) {
+  try {
+    await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), {
+      vapidDetails: { subject: SUBJECT, publicKey: keys.pub, privateKey: keys.priv },
+      TTL: 3600,
+      urgency: "high",
+    });
+    return true;
+  } catch (e: any) {
+    const st = e && e.statusCode;
+    console.log("push blad", st, String(e && e.body).slice(0, 200));
+    if (st === 404 || st === 410) await ctx.runMutation(internal.push.dropSub, { endpoint: sub.endpoint });
+    return false;
+  }
+}
+
+// Klient pobiera klucz publiczny (tworzony przy pierwszym użyciu).
+export const init = action({
+  args: {},
+  handler: async (ctx) => (await vapid(ctx)).pub,
+});
+
+// Powiadomienie próbne zaraz po włączeniu.
+export const test = action({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const key = await ctx.runQuery(internal.push.keyFor, { token });
+    if (!key) return { ok: false, sent: 0 };
+    const keys = await vapid(ctx);
+    const all = await ctx.runQuery(internal.push.plan, {});
+    const me = all.find((x: any) => x.key === key);
+    let sent = 0;
+    for (const s of me?.subs || [])
+      if (await send(ctx, keys, s, { title: "🔔 Powiadomienia włączone", body: "Dam znać godzinę przed każdym zadaniem z godziną, a rano o ważnych datach.", tag: "test", url: "/" })) sent++;
+    return { ok: sent > 0, sent };
+  },
+});
+
+// Co 5 minut: zadania z godziną -> 60 min wcześniej; Daty -> o 8:00 w dniu wydarzenia.
+export const tick = internalAction({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const all = await ctx.runQuery(internal.push.plan, {});
+    if (!all.length) return;
+    const keys = await vapid(ctx);
+    const today = todayWarsaw(now);
+    for (const p of all) {
+      const msgs: Msg[] = [];
+      for (const t of p.tasks) {
+        const at = warsaw(t.date, t.time);
+        if (at === null) continue;
+        const fire = at - 3600e3;
+        msgs.push({ item: "t:" + t.id + ":" + t.date + "T" + t.time, fire, title: "⏰ Za godzinę: " + t.t.slice(0, 80), body: "Dziś o " + t.time + (t.date !== today ? " (" + t.date + ")" : ""), tag: "t-" + t.id, url: "/#zadania" });
+      }
+      for (const d of p.dates) {
+        const n = nextDate(d, today);
+        const fire = warsaw(n, "08:00");
+        if (fire === null) continue;
+        const yrs = d.yearly ? +n.slice(0, 4) - +d.date.slice(0, 4) : 0;
+        msgs.push({ item: "d:" + d.id + ":" + n, fire, title: "📅 Dziś: " + d.name.slice(0, 80), body: yrs > 0 ? "Mija " + yrs + " " + (yrs === 1 ? "rok" : yrs % 10 >= 2 && yrs % 10 <= 4 && !(yrs % 100 >= 12 && yrs % 100 <= 14) ? "lata" : "lat") + ". Nie zapomnij! 🎉" : "Ważna data z kalendarza Mój dzień.", tag: "d-" + d.id, url: "/#daty" });
+      }
+      // wysyłamy, gdy pora minęła, ale nie dawniej niż 20 minut temu
+      const due = msgs.filter((m) => m.fire <= now && m.fire > now - 20 * 60e3);
+      if (!due.length) continue;
+      const done = new Set(await ctx.runQuery(internal.push.sentAlready, { key: p.key, items: due.map((m) => m.item) }));
+      for (const m of due) {
+        if (done.has(m.item)) continue;
+        await ctx.runMutation(internal.push.markSent, { key: p.key, item: m.item });
+        for (const s of p.subs) await send(ctx, keys, s, { title: m.title, body: m.body, tag: m.tag, url: m.url });
+        console.log("push wyslane", p.key, m.item);
+      }
+    }
+  },
+});

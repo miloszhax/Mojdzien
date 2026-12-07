@@ -55,6 +55,25 @@ export default defineSchema({
   })
     .index("by_key", ["key"])
     .index("by_lid", ["lid"]),
+  // Powiadomienia push: subskrypcje telefonów, wysłane przypomnienia, klucze VAPID (tylko serwer).
+  pushSubs: defineTable({
+    key: v.string(),
+    endpoint: v.string(),
+    p256dh: v.string(),
+    auth: v.string(),
+    created: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_endpoint", ["endpoint"]),
+  pushSent: defineTable({
+    key: v.string(),
+    item: v.string(),
+    at: v.number(),
+  }).index("by_key_item", ["key", "item"]),
+  config: defineTable({
+    name: v.string(),
+    value: v.string(),
+  }).index("by_name", ["name"]),
   // Wysyłanie położenia w tle z aplikacji OwnTracks: tajny klucz w adresie.
   trackers: defineTable({
     key: v.string(),

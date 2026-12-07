@@ -8,7 +8,8 @@
     "build": "node scripts/build.mjs"
   },
   "dependencies": {
-    "convex": "^1.51.1"
+    "convex": "^1.51.1",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.7"

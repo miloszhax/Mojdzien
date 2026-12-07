@@ -330,7 +330,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 @keyframes pop{from{transform:translateY(16px);opacity:0}}
 /* kody */
 .vault .note{margin:0 0 10px}
-.lgU{cursor:pointer}
+.lgU{cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lgC .body{min-width:0;flex:1}.lgAct{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.lgAct .codeB{flex:0 1 auto}
 .lgP{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 .lgC .codeB{font-family:inherit;letter-spacing:0}
 .code,.codeB{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em}
@@ -2449,7 +2449,7 @@ function drawLogins(){
  if(!vPlain.length){$('#lgL').innerHTML='<div class="empty"><b>Brak zapisanych loginów</b>Dodaj stronę lub aplikację, login i hasło. Wszystko szyfruje się Twoim hasłem głównym.</div>';return}
  const L=vPlain.filter(x=>!q||(String(x.site)+' '+String(x.user)).toLowerCase().includes(q)).sort((a,b)=>String(a.site).localeCompare(String(b.site),'pl'));
  if(!L.length){$('#lgL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
- $('#lgL').innerHTML='<ul>'+L.map(x=>`<li class="codeC lgC${fx(x.id)}" data-id="${esc(x.id)}"><div class="body"><div class="shopN">${esc(x.site)}</div>${x.user?`<div class="t lgU" data-cu title="Kliknij, aby skopiować login">${esc(x.user)}</div>`:''}<div class="when lgP" data-pw>${x.pass?'••••••••':'bez hasła'}</div></div>${x.pass?`<button type="button" class="chip" data-show>Pokaż</button><button type="button" class="codeB" data-cp>Kopiuj hasło</button>`:''}<button class="pen" data-pen aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń login">×</button></li>`).join('')+'</ul>';
+ $('#lgL').innerHTML='<ul>'+L.map(x=>`<li class="codeC lgC${fx(x.id)}" data-id="${esc(x.id)}"><div class="body"><div class="shopN">${esc(x.site)}</div>${x.user?`<div class="t lgU" data-cu title="Kliknij, aby skopiować login">${esc(x.user)}</div>`:''}<div class="when lgP" data-pw>${x.pass?'••••••••':'bez hasła'}</div>${x.pass?`<div class="lgAct"><button type="button" class="chip" data-show>Pokaż</button><button type="button" class="codeB" data-cp>Kopiuj hasło</button></div>`:''}</div><button class="pen" data-pen aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń login">×</button></li>`).join('')+'</ul>';
 }
 async function copyTxt(t,msg){try{await navigator.clipboard.writeText(t);showToastPlain(msg)}catch(err){showToastPlain('Nie udało się skopiować')}}
 $('#vF').addEventListener('submit',async e=>{

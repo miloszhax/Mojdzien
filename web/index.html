@@ -2436,7 +2436,7 @@ $('#vF').addEventListener('submit',async e=>{
   }
  }catch(err){vReset();showToastPlain('Nie udało się odblokować');return}
  const usedPw=pw;$('#vPw').value='';$('#vPw2').value='';vTouch();renderLogins();bioRefresh();
- if(bioWant&&!bioAll().vault){bioWant=false;try{await bioSeal('vault','Loginy – Mój dzień',{pw:usedPw});const o=bioAll();o.vault.salt=vMeta().salt;bioPut(o);showToastPlain('Gotowe: następnym razem odblokujesz Loginy palcem albo hasłem.')}catch(e){showToastPlain(bioErr(e))}bioRefresh()}
+ if(bioWant&&!bioAll().vault){bioWant=false;try{await bioSeal('vault','Loginy – Mój dzień',{pw:usedPw});const o=bioAll();o.vault.salt=vMeta().salt;o.vault.who=bioWho();bioPut(o);showToastPlain('Gotowe: następnym razem odblokujesz Loginy palcem albo hasłem.')}catch(e){showToastPlain(bioErr(e))}bioRefresh()}
 });
 $('#lgF').addEventListener('submit',async e=>{
  e.preventDefault();if(!vKey){renderLogins();return}
@@ -2486,11 +2486,13 @@ async function bioSeal(slot,label,secret){const {cred,key}=await bioEnroll(label
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(secret)));const o=bioAll();o[slot]={cred,iv:bioB64(iv),ct:bioB64(ct)};bioPut(o)}
 async function bioOpen(slot){const e=bioAll()[slot];if(!e)throw{code:'none'};const key=await bioAssert(e.cred);
  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bioUb(e.iv)},key,bioUb(e.ct))))}
+function bioWho(){try{return webUser&&webUser.name?String(webUser.name).toLowerCase():'local'}catch(e){return'local'}}
 function bioDrop(slot){const o=bioAll();delete o[slot];bioPut(o)}
 function bioErr(e){return e&&e.code==='noprf'?'Ten telefon lub przeglądarka nie obsługuje tu odcisku palca. Najlepiej działa Chrome na Androidzie i Safari na iPhonie (iOS 18 lub nowszy).'
  :e&&e.name==='NotAllowedError'?'Anulowano albo odcisk palca nie został rozpoznany.':'Nie udało się użyć odcisku palca.'}
 async function bioRefresh(){const ok=await bioAvail(),o=bioAll(),vm=vMeta&&vMeta();
- if(o.vault&&(!vm||o.vault.salt!==vm.salt))bioDrop('vault');
+ // Usuwaj tylko, gdy Loginy tego samego profilu mają nowe hasło główne. Brak danych (np. tuż po starcie lub wylogowaniu) NIE kasuje odcisku.
+ if(o.vault&&vm&&o.vault.salt!==vm.salt&&(o.vault.who||'')===bioWho())bioDrop('vault');
  const v=bioAll().vault;$('#vBio').hidden=!(ok&&vm&&!vKey);$('#vBioOn').hidden=!(ok&&vKey);$('#vBioOn').textContent=v?'👆 Wyłącz odcisk palca':'👆 Włącz odcisk palca';
  const lg=bioAll().login;$('#wBio').hidden=!(ok&&lg);if(lg)$('#wBio').textContent='👆 Zaloguj odciskiem palca ('+lg.name+')';
  $('#webBio').hidden=!(ok&&webUser);$('#webBio').textContent=lg&&webUser&&lg.name===webUser.name?'👆 Wyłącz logowanie odciskiem palca':'👆 Logowanie odciskiem palca'}
@@ -2500,7 +2502,7 @@ $('#vBio').addEventListener('click',async()=>{if(!bioAll().vault){bioWant=true;$
 $('#vBioOn').addEventListener('click',async()=>{vTouch();const o=bioAll();if(o.vault){bioDrop('vault');showToastPlain('Odcisk palca wyłączony dla Loginów.');bioRefresh();return}
  openModal({title:'Odcisk palca dla Loginów',text:'Wpisz hasło główne jeszcze raz. Zaszyfruję je odciskiem palca tylko na tym urządzeniu.',name:true,nameLabel:'Hasło główne',nameMax:200,ok:'Dalej'},async pw=>{
   const m=vMeta();if(!m||!pw)return'Wpisz hasło główne.';try{await vDec(m,await vDerive(pw,ub64(m.salt)))}catch(e){return'Złe hasło główne.'}
-  try{await bioSeal('vault','Loginy – Mój dzień',{pw});const o=bioAll();o.vault.salt=m.salt;bioPut(o);showToastPlain('Gotowe: Loginy odblokujesz odciskiem palca.');bioRefresh();return null}catch(e){return bioErr(e)}});
+  try{await bioSeal('vault','Loginy – Mój dzień',{pw});const o=bioAll();o.vault.salt=m.salt;o.vault.who=bioWho();bioPut(o);showToastPlain('Gotowe: Loginy odblokujesz odciskiem palca.');bioRefresh();return null}catch(e){return bioErr(e)}});
  $('#mName').type='password'});
 $('#webBio').addEventListener('click',async()=>{closeMenus();if(!webUser)return;const lg=bioAll().login;
  if(lg&&lg.name===webUser.name){bioDrop('login');showToastPlain('Logowanie odciskiem palca wyłączone.');bioRefresh();return}

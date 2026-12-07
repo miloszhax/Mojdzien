@@ -262,6 +262,15 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .ev{background:var(--card);border-left:4px solid var(--pen);border-radius:8px;padding:6px 10px;display:flex;gap:8px;align-items:center}
 .ev.done{border-color:var(--hl);opacity:.7}.ev.done span{text-decoration:line-through}
 .ev span{flex:1;overflow-wrap:anywhere}.ev time{font-size:13px;color:var(--soft)}.grNowL{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 2px}.grNow h2{color:var(--pen)}.grNowC{border:2px solid var(--pen)}
+.main :is(li,.ev,.szI)[data-id] :is(.pen,.x,[data-now],.szAct){display:none!important}
+.main :is(li,.ev,.szI)[data-id]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .15s}
+.main .lpOn{transform:scale(.97)}
+.lpBg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;display:flex;align-items:flex-end;justify-content:center;animation:lpIn .15s}
+.lpSheet{background:var(--card,#fff);color:var(--ink);width:min(520px,100%);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:8px;box-shadow:0 -6px 24px rgba(0,0,0,.2)}
+.lpN{font-weight:700;text-align:center;color:var(--soft);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px 4px}
+.lpSheet button{font:inherit;font-size:16px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.lpSheet .lpDel{color:var(--late)}.lpSheet .lpNo{border:0;background:none;color:var(--soft)}
+@keyframes lpIn{from{opacity:0}}
 .shCat{font-size:15px;margin:14px 2px 6px;color:var(--soft);font-weight:700}.shCat small{font-weight:500}.shTabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.shTabs button{flex:0 1 auto}.shShare{display:grid;gap:8px}.shWho small{overflow-wrap:anywhere}.dtC .body{min-width:0}.dtC .when{white-space:normal;overflow-wrap:anywhere}.dtIn{font-size:13px;color:var(--ink);opacity:.85;margin-top:2px}.grBought{margin-top:8px;min-height:38px;padding:6px 12px;border-radius:10px;border:1px solid var(--pen);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.shIco{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:21px;line-height:1;background:color-mix(in srgb,var(--ic) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ic) 35%,transparent);margin:0 2px}li.done .shIco{opacity:.45;filter:grayscale(.6)}.ev .pen{width:34px;min-height:34px}.ev .x{width:34px;min-height:34px;font-size:20px}
 .plus{align-self:flex-start;border:1px dashed var(--line);background:none;color:var(--soft);min-height:36px;font-size:14px;opacity:.0}
 .hr:hover .plus,.plus:focus-visible{opacity:1}
@@ -288,7 +297,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .wx{font:500 15px/1.2 Lexend,system-ui,sans-serif;margin-left:12px;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bandInk) 35%,transparent);background:color-mix(in srgb,var(--bandInk) 10%,transparent);color:inherit;vertical-align:.25em;cursor:pointer;white-space:nowrap}
 .wx small{opacity:.8;font-size:12.5px}
 .pen{flex:none;width:40px;border:0;background:none;font-size:17px;padding:0;cursor:pointer;opacity:.75}.pen:hover{opacity:1}
-html[data-wyglad=kafelki] .main li:has(.pen){position:relative;padding-right:46px;min-height:88px}
+html[data-wyglad=kafelki] .main li:has(.pen){position:relative}
 html[data-wyglad=kafelki] .main li:has(.pen)>.x,html[data-wyglad=kafelki] .main li>.pen{position:absolute;right:6px;width:38px;height:38px;margin:0}
 html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki] .main li>.pen{bottom:6px}
 .dtG span{display:inline-block}
@@ -2793,6 +2802,32 @@ function checkReminders(){
 function showAlarm(){const t=queue.shift();if(!t)return;$('#alarmT').textContent=(t.time?t.time+' · ':'')+t.t;$('#alarm').classList.add('on');beep()}
 $('#alarmB').addEventListener('click',()=>{$('#alarm').classList.remove('on');setTimeout(showAlarm,300)});
 const tick=setInterval(checkReminders,15000);
+
+/* Przytrzymaj wpis = menu z opcjami (Kamil 2026-12-07): ✏️, ×, „Teraz w to gram”, przyciski Szafy są schowane. */
+const LP_T=':is(li,.ev,.szI)[data-id]',LP_A=':is(.pen,.x,[data-now],.szAct button)';
+function lpActs(el){return[...el.querySelectorAll(LP_A)].filter(b=>b.closest(LP_T)===el)}
+function lpLabel(b){const a=(b.getAttribute('aria-label')||'').trim(),t=b.textContent.trim();
+ if(b.matches('.x'))return'🗑️ '+(a||'Usuń');if(b.matches('.pen,[data-szed]'))return'✏️ Edytuj';return /\p{L}/u.test(t)?t:(t+' '+a).trim()}
+function lpOpen(el){const acts=lpActs(el);if(!acts.length)return;const box=el.parentElement.closest('[id]'),id=el.dataset.id;
+ const nmEl=['.shopN','.t','.n','[data-ed]'].map(q=>el.querySelector(q)).find(x=>x&&x.textContent.trim())||el;const nm=(nmEl.firstChild&&nmEl.firstChild.nodeType===3?nmEl.firstChild.textContent:nmEl.textContent).trim().slice(0,60);
+ const bg=document.createElement('div');bg.className='lpBg';bg.innerHTML=`<div class="lpSheet" role="dialog" aria-label="Opcje"><div class="lpN">${esc(nm)}</div>${acts.map((b,i)=>`<button type="button" data-i="${i}"${b.matches('.x')?' class="lpDel"':''}>${esc(lpLabel(b))}</button>`).join('')}<button type="button" class="lpNo">Anuluj</button></div>`;
+ const close=()=>bg.remove();bg.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){const i=+b.dataset.i;close();
+   const cur=box&&[...box.querySelectorAll(LP_T)].find(x=>x.dataset.id===id)||el;const a=lpActs(cur)[i];a&&a.click();return}
+  if(e.target===bg||e.target.closest('.lpNo'))close()});
+ document.body.appendChild(bg);bg.querySelector('[data-i]').focus({preventScroll:true});try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}}
+let lpTimer=0,lpX=0,lpY=0,lpFired=0;
+const lpSkip=t=>t.closest('input,textarea,select,a,.ck,button:not(.pen):not(.x)');
+document.addEventListener('pointerdown',()=>{lpFired=0},true);
+document.addEventListener('pointerdown',e=>{const el=e.target.closest('.main '+LP_T);if(!el||e.button>0||lpSkip(e.target)||!lpActs(el).length)return;
+ lpX=e.clientX;lpY=e.clientY;clearTimeout(lpTimer);el.classList.add('lpOn');lpTimer=setTimeout(()=>{el.classList.remove('lpOn');lpFired=1;lpOpen(el)},480)});
+const lpStop=()=>{clearTimeout(lpTimer);document.querySelectorAll('.lpOn').forEach(x=>x.classList.remove('lpOn'))};
+document.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-lpX,e.clientY-lpY)>10)lpStop()});
+['pointerup','pointercancel','scroll'].forEach(t=>document.addEventListener(t,lpStop,true));
+// po przytrzymaniu nie otwieraj edycji ani menu systemowego; prawy przycisk myszy też otwiera menu
+document.addEventListener('click',e=>{if(lpFired){e.preventDefault();e.stopPropagation();lpFired=0}},true);
+document.addEventListener('contextmenu',e=>{const el=e.target.closest('.main '+LP_T);if(!el||e.target.closest('input,textarea')||!lpActs(el).length)return;e.preventDefault();if(!lpFired){lpStop();lpOpen(el)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.lpBg').forEach(x=>x.remove())});
+try{if(!localStorage.getItem('mojdzien-lphint'))setTimeout(()=>{if(document.querySelector('.main '+LP_T)){showToastPlain('Przytrzymaj wpis, aby go edytować lub usunąć');localStorage.setItem('mojdzien-lphint','1')}},2500)}catch(e){}
 
 route();showZapis();setQuick('0');renderAll();connect();setTimeout(checkReminders,3000);
 }

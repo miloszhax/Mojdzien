@@ -1661,7 +1661,7 @@ const grGet=x=>data.games.find(g=>grKey(g.title)===grKey(x.title));
 const grPubTxt=r=>{if(!r)return'';const a=[];if(r.mc)a.push('Metacritic '+r.mc);if(r.oc)a.push('OpenCritic '+r.oc);return a.join(' · ')};
 const grInfoOf=x=>({img:zmSafe(x.img)||'',pub:x.ratings&&typeof x.ratings==='object'?{mc:String(x.ratings.mc||''),oc:String(x.ratings.oc||'')}:{},year:+x.year||null});
 const GR_TO=[['buy','🛒 Kupić'],['todo','🎮 Przejść'],['done','🏆 Ukończone']],GR_LAB={buy:'„Chcę kupić”',todo:'„Chcę przejść”',done:'„Ukończone”'};
-async function grFetch(q){const r=await fetch('/api/mojdzien/grasearch?v=1&q='+encodeURIComponent(q),{cache:'force-cache'});if(!r.ok)throw 0;const j=await r.json();
+async function grFetch(q){const r=await fetch('/api/mojdzien/grasearch?v=2&q='+encodeURIComponent(q),{cache:'force-cache'});if(!r.ok)throw 0;const j=await r.json();
  return(Array.isArray(j.list)?j.list:[]).filter(x=>x&&x.title).map(x=>({title:String(x.title).slice(0,120),year:+x.year||null,platforms:(Array.isArray(x.platforms)?x.platforms:[]).map(String).slice(0,8),img:String(x.img||''),ratings:x.ratings||{},series:String(x.series||'')}))}
 function grPicks(note,sel){$('#grHint').innerHTML=(note?esc(note):'')+(grFound.length?'<div class="flPick">'+grFound.map((x,i)=>{const g=grGet(x),in_=g&&grIn(g),u=zmSafe(x.img),pt=grPubTxt(x.ratings);
  return`<div class="flRow"><div class="flPos">${u?`<img src="${esc(u)}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:'🎮'}</div><div class="flRowB"><button type="button" data-gpick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)} <small>${esc([x.year,x.platforms.join(', ')].filter(Boolean).join(' · '))}</small>${x.series?`<small style="display:block">seria: ${esc(x.series)}</small>`:''}${pt?`<small class="flPub">⭐ ${esc(pt)}</small>`:''}</button>
@@ -1941,7 +1941,7 @@ function zmOpen(x){zmCur=x;$('#zmFix').hidden=!x.photo;$('#zmFix').disabled=fals
  $('#zmS').innerHTML=ph.map(u=>`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`).join('');$('#zmN').textContent=x.name+(ph.length>1?' · '+ph.length+' zdjęcia (przesuń)':'');$('#zmM').hidden=false;$('#zmX').focus()}
 function zmClose(){$('#zmM').hidden=true;$('#zmS').innerHTML=''}
 /* powiększenie dowolnej grafiki (plakaty filmów, Kamil 2026-12-08): ta sama przeglądarka co w Szafie */
-const zmSafe=u=>/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(String(u||''))?String(u).replace(/\?.*$/,''):'';
+const zmSafe=u=>/^https:\/\/((upload|thumb)\.wikimedia\.org|shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d+)\//.test(String(u||''))?String(u).replace(/\?.*$/,''):'';
 function zmShow(u,name){u=zmSafe(u);if(!u)return;zmCur=null;$('#zmFix').hidden=true;$('#zmS').innerHTML=`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`;$('#zmN').textContent=name||'';$('#zmM').hidden=false;$('#zmX').focus()}
 $('#zmS').addEventListener('click',e=>{const im=e.target.closest('img');if(im){im.classList.toggle('big');if(im.classList.contains('big'))im.style.transformOrigin=(e.offsetX/im.clientWidth*100)+'% '+(e.offsetY/im.clientHeight*100)+'%';return}zmClose()});
 $('#zmFix').addEventListener('click',async()=>{const x=zmCur;if(!x||!x.photo)return;const btn=$('#zmFix');btn.disabled=true;btn.textContent='Wycinam tło…';

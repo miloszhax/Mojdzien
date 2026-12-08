@@ -150,6 +150,7 @@ export async function GET(req: Request): Promise<Response> {
       `${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: qids.join("|"), props: "labels|claims|sitelinks", languages: "pl|en" })}`,
     );
     const E: any[] = qids.map((id) => ent?.entities?.[id]).filter((e) => e && label(e) && isGame(e));
+    if (new URL(req.url).searchParams.get("dbg") === "1") return json({ qa, qb, all: qids.map((id) => [id, label(ent?.entities?.[id]), isGame(ent?.entities?.[id])]) }); // DBG
     const nq = norm(q);
     const pop = (e: any) => Object.keys(e?.sitelinks ?? {}).filter((k) => k.endsWith("wiki")).length;
     const hit = (e: any) => (norm(label(e)).includes(nq) || norm(String(e?.labels?.en?.value || "")).includes(nq) ? 0 : 1);

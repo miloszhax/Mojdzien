@@ -242,6 +242,7 @@ li.done .ck span{background:var(--hl);border-color:var(--hl)}
 .t{overflow-wrap:anywhere}
 li.done .t{text-decoration:line-through;color:var(--soft)}
 .when{font-size:13px;color:var(--soft);white-space:nowrap}
+html{overflow-x:clip}.main li .body{min-width:0}.flC .when,.flC .flMy,.flC .shopN{white-space:normal;overflow-wrap:anywhere}
 .when.late{color:var(--late);font-weight:500}
 .when.bell::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--hl);margin-right:6px;vertical-align:1px}
 .x{flex:none;width:44px;border:0;background:none;color:var(--soft);font-size:22px;padding:0}
@@ -265,7 +266,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .main :is(li,.ev,.szI)[data-id] :is(.pen,.x,[data-now],.szAct){display:none!important}
 .main :is(li,.ev,.szI)[data-id]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .15s}
 .main .lpOn{transform:scale(.97)}
-.lpBg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;display:flex;align-items:flex-end;justify-content:center;animation:lpIn .15s}
+.lpBg{position:fixed;inset:0;width:100vw;max-width:100%;box-sizing:border-box;background:rgba(0,0,0,.35);z-index:300;display:flex;align-items:flex-end;justify-content:center;animation:lpIn .15s}
 .lpSheet{background:var(--card,#fff);color:var(--ink);width:min(520px,100%);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:8px;box-shadow:0 -6px 24px rgba(0,0,0,.2)}
 .lpN{font-weight:700;text-align:center;color:var(--soft);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px 4px}
 .lpSheet button{font:inherit;font-size:16px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
@@ -408,7 +409,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .flHint:empty{display:none}
 .flPick{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .flPick button{text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;cursor:pointer}
-.flPick button small{color:var(--soft)}.flRow{display:grid;gap:4px;border:1px solid var(--line);border-radius:12px;padding:6px}.flRow>[data-pick]{border:0}.flTo{display:flex;gap:6px}.flTo button{flex:1;text-align:center;font-size:14px;padding:6px 8px}.flTo button[aria-pressed=true]{border-color:var(--pen);color:var(--pen);font-weight:700}.flPick .flAdded{color:var(--pen);font-weight:700}
+.flPick button small{color:var(--soft)}.flRow{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:6px}.flRowB{flex:1;min-width:0;display:grid;gap:4px}.flRowB>[data-pick]{border:0}.flPos{flex:none;width:58px;height:86px;border-radius:8px;overflow:hidden;background:var(--line);display:grid;place-items:center;font-size:22px}.flPos img{width:100%;height:100%;object-fit:cover;display:block}.flLoad{width:18px;height:18px;border-radius:50%;border:2px solid var(--soft);border-top-color:transparent;animation:flSp 1s linear infinite}@keyframes flSp{to{transform:rotate(1turn)}}.flPub{display:block;color:var(--pen)!important;font-weight:600;margin-top:2px}.flMy{font-size:13px;color:var(--pen);font-weight:600;margin-top:2px}.flTo{display:flex;gap:6px}.flTo button{flex:1;text-align:center;font-size:14px;padding:6px 8px}.flTo button[aria-pressed=true]{border-color:var(--pen);color:var(--pen);font-weight:700}.flPick .flAdded{color:var(--pen);font-weight:700}
 .flChips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 .flChips span{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--pen);color:#fff}
 .flC .body{cursor:pointer}
@@ -801,6 +802,7 @@ nav a{transition:background-color .25s,color .25s}
     <label>Reżyser / twórca <input type="text" id="flDir" maxlength="120"></label>
     <label>Czas (min) <input type="number" id="flRun" min="1" max="2000" inputmode="numeric"></label>
     <label class="flWide">Gdzie obejrzeć <input type="text" id="flPlat" maxlength="200" placeholder="np. Netflix, Disney+"></label>
+    <label class="flWide">Moja ocena <select id="flR"><option value="">bez oceny</option><option value="10">10/10</option><option value="9">9/10</option><option value="8">8/10</option><option value="7">7/10</option><option value="6">6/10</option><option value="5">5/10</option><option value="4">4/10</option><option value="3">3/10</option><option value="2">2/10</option><option value="1">1/10</option></select></label>
    </div>
    <textarea id="flNote" rows="2" maxlength="300" placeholder="Notatka (nie musisz wpisywać), np. polecił Marek" aria-label="Notatka"></textarea>
    <div class="row">
@@ -2380,28 +2382,40 @@ async function flSearch(){
  const my=++flSeq;$('#flHint').textContent='Szukam „'+q+'”…';
  let res;try{res=await flLookup(q)}catch(e){if(my===flSeq)$('#flHint').textContent=e&&e.code==='rate_limited'?'Za dużo wyszukiwań naraz. Spróbuj za chwilę albo wpisz dane ręcznie.':'Nie udało się wyszukać. Możesz wpisać dane ręcznie.';return}
  if(my!==flSeq)return;flFound=res.list;
+ // najpierw pozycje, których polski tytuł zawiera wpisany tekst (Avengers przed „Rewolwer i melonik” = The Avengers 1998)
+ {const nq=flNorm(q).replace(/[^a-z0-9 ]+/g,' ').trim(),hit=x=>flNorm(x.title).replace(/[^a-z0-9 ]+/g,' ').includes(nq)?0:1;flFound=flFound.map((x,i)=>[x,i]).sort((a,b)=>hit(a[0])-hit(b[0])||a[1]-b[1]).map(a=>a[0])}
  if(!flFound.length){$('#flHint').textContent='Nic nie znalazłem. Sprawdź tytuł albo wpisz dane ręcznie.';return}
- flFill(flFound[0]);
- const note=res.src==='claude'?'Dane uzupełnił Claude. Platformy mogą być nieaktualne, sprawdź przed oglądaniem.':(flFound[0].platforms.length?'':'Platformy nie znalazłem, możesz ją dopisać.');
- flPicks(note,0);
+ // wpisanego tekstu nie nadpisujemy (Kamil 2026-12-08); formularz wypełnia się dopiero po wybraniu pozycji
+ const note=(res.src==='claude'?'Dane uzupełnił Claude. Platformy mogą być nieaktualne. ':'')+'Dodaj przyciskiem przy filmie albo kliknij tytuł, żeby go poprawić w formularzu.';
+ flPicks(note,-1);
 }
 /* lista wyników zostaje po dodaniu (Kamil 2026-12-08): dodane części mają znaczek, wybrana jest następna */
 const flHas=x=>data.films.some(f=>f.title.toLowerCase()===String(x.title||'').toLowerCase()&&(!x.year||!f.year||+f.year===+x.year));
+const flInfoOf=x=>x&&x.info?{pub:x.info.ratings||{},img:x.info.img||''}:{};
 const flGet=x=>data.films.find(f=>f.title.toLowerCase()===String(x.title||'').toLowerCase()&&(!x.year||!f.year||+f.year===+x.year));
 function flPicks(note,sel){$('#flHint').innerHTML=(note?esc(note):'')+(flFound.length?'<div class="flPick">'+flFound.map((x,i)=>{const f=flGet(x);
- return`<div class="flRow"><button type="button" data-pick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)}${x.original&&x.original.toLowerCase()!==x.title.toLowerCase()?` <small>(${esc(x.original)})</small>`:''} <small>${esc([x.year,x.type==='serial'?'serial':'film',x.director].filter(Boolean).join(' · '))}</small></button>
- <div class="flTo"><button type="button" data-to="todo" data-i="${i}" aria-pressed="${!!f&&!f.watched}">${f&&!f.watched?'✔ ':''}🍿 Chcę obejrzeć</button><button type="button" data-to="done" data-i="${i}" aria-pressed="${!!f&&!!f.watched}">${f&&f.watched?'✔ ':''}✓ Obejrzane</button></div></div>`}).join('')+'</div>':'')}
+ return`<div class="flRow">${flPosHtml(x)}<div class="flRowB"><button type="button" data-pick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)}${x.original&&x.original.toLowerCase()!==x.title.toLowerCase()?` <small>(${esc(x.original)})</small>`:''} <small>${esc([x.year,x.type==='serial'?'serial':'film',x.director].filter(Boolean).join(' · '))}</small>${x.info&&flPubTxt(x.info.ratings)?`<small class="flPub">⭐ ${esc(flPubTxt(x.info.ratings))}</small>`:''}</button>
+ <div class="flTo"><button type="button" data-to="todo" data-i="${i}" aria-pressed="${!!f&&!f.watched}">${f&&!f.watched?'✔ ':''}🍿 Chcę obejrzeć</button><button type="button" data-to="done" data-i="${i}" aria-pressed="${!!f&&!!f.watched}">${f&&f.watched?'✔ ':''}✓ Obejrzane</button></div></div></div>`}).join('')+'</div>':'');flInfoLoad()}
+/* Plakat i oceny publiczności (Kamil 2026-12-08): /api/mojdzien/filminfo (Wikipedia + Wikidata), tylko na stronie */
+const flPubTxt=r=>{if(!r)return'';const a=[];if(r.imdb)a.push('IMDb '+r.imdb.replace('/10',''));if(r.rt)a.push('🍅 '+r.rt);if(r.mc)a.push('Metacritic '+r.mc.replace('/100',''));return a.join(' · ')};
+function flPosHtml(x){if(!grWeb())return'';const u=x.info&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(x.info.img)?x.info.img:'';
+ return`<div class="flPos">${u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:x.info?'🎬':'<span class="flLoad"></span>'}</div>`}
+function flInfoLoad(){if(!grWeb())return;flFound.forEach((x,i)=>{if(x.info||x.infoP)return;
+ const sp=new URLSearchParams({t:x.title,o:x.original||'',y:x.year||'',s:x.type==='serial'?'1':'0'});
+ x.infoP=fetch('/api/mojdzien/filminfo?'+sp,{cache:'force-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{x.info={img:String(j.img||''),ratings:j.ratings||{}};
+  const row=$('#flHint [data-pick="'+i+'"]');if(!row||flFound[i]!==x)return;const R=row.closest('.flRow');R.querySelector('.flPos').outerHTML=flPosHtml(x);
+  const t=flPubTxt(x.info.ratings);if(t&&!R.querySelector('.flPub'))row.insertAdjacentHTML('beforeend',`<small class="flPub">⭐ ${esc(t)}</small>`)})})}
 // przycisk przy każdym wyniku: dodaje od razu do wybranej kategorii (albo przenosi, jeśli już jest)
 function flAddTo(x,watched){let f=flGet(x);const lab=watched?'„Obejrzane”':'„Chcę obejrzeć”';
  if(f){if(!!f.watched===watched){showToastPlain('„'+f.title+'” już jest w '+lab);return}f.watched=watched;if(watched)f.now=0;save('films',f);renderAll();showToastPlain('Przeniesiono „'+f.title+'” do '+lab);return}
- f={id:'f'+newId(),title:x.title,type:x.type==='serial'?'serial':'film',year:x.year||null,director:x.director||'',runtime:x.runtime||null,platforms:(x.platforms||[]).slice(0,8),note:'',seasons:x.seasons||null,original:x.original||'',watched,created:Date.now()};
+ f={id:'f'+newId(),title:x.title,type:x.type==='serial'?'serial':'film',year:x.year||null,director:x.director||'',runtime:x.runtime||null,platforms:(x.platforms||[]).slice(0,8),note:'',seasons:x.seasons||null,original:x.original||'',watched,created:Date.now(),...flInfoOf(x)};
  data.films.push(f);save('films',f);renderAll();showToastPlain('Dodano „'+f.title+'” do '+lab)}
 $('#flHint').addEventListener('click',e=>{const t=e.target.closest('[data-to]');if(t){const x=flFound[+t.dataset.i];if(!x)return;flAddTo(x,t.dataset.to==='done');const cur=$('#flHint .flPick [aria-pressed="true"][data-pick]');flPicks('',cur?+cur.dataset.pick:-1);return}
  const b=e.target.closest('[data-pick]');if(!b)return;const i=+b.dataset.pick,x=flFound[i];if(!x)return;flFill(x);flPicks('',i)});
 $('#flT').addEventListener('input',()=>{clearTimeout(flTimer);if(flEdit)return;flTimer=setTimeout(flSearch,1200)});
 $('#flT').addEventListener('keydown',e=>{if(e.key==='Enter'&&!flEdit&&!$('#flYear').value&&!$('#flDir').value){e.preventDefault();clearTimeout(flTimer);flSearch()}});
 $('#flFind').addEventListener('click',()=>{clearTimeout(flTimer);flSearch()});
-function flResetForm(){flEdit=null;flSeq++;flFound=[];['#flT','#flYear','#flDir','#flRun','#flPlat','#flNote'].forEach(q=>$(q).value='');$('#flType').value='film';
+function flResetForm(){flEdit=null;flSeq++;flFound=[];['#flT','#flYear','#flDir','#flRun','#flPlat','#flNote','#flR'].forEach(q=>$(q).value='');$('#flType').value='film';
  $('#flF').dataset.seasons='';$('#flF').dataset.original='';$('#flHint').textContent='';$('#flBtn').textContent=flAddLabel();$('#flCancel').hidden=true}
 let flView='todo';try{if(localStorage.getItem('mojdzien-filmy-widok')==='done')flView='done'}catch(e){}
 function flAddLabel(){return flView==='done'?'Dodaj do „Obejrzane”':'Dodaj do „Chcę obejrzeć”'}
@@ -2410,7 +2424,8 @@ $('#flF').addEventListener('submit',e=>{
  e.preventDefault();clearTimeout(flTimer);const title=$('#flT').value.trim();if(!title){$('#flT').focus();return}
  const n=v=>{v=parseInt(v,10);return v>0?v:null};
  const vals={title,type:$('#flType').value==='serial'?'serial':'film',year:n($('#flYear').value),director:$('#flDir').value.trim(),runtime:n($('#flRun').value),
-  platforms:$('#flPlat').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8),note:$('#flNote').value.trim(),seasons:n($('#flF').dataset.seasons),original:$('#flF').dataset.original||''};
+  platforms:$('#flPlat').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8),note:$('#flNote').value.trim(),seasons:n($('#flF').dataset.seasons),original:$('#flF').dataset.original||'',rating10:+$('#flR').value||0};
+ const src=flFound.find(x=>x.title===title);if(src&&src.info)Object.assign(vals,flInfoOf(src));
  let f=flEdit&&data.films.find(x=>x.id===flEdit);
  if(!f&&flHas(vals)){showToastPlain('„'+vals.title+'” już jest na liście');return}
  if(f)Object.assign(f,vals);else{f={id:'f'+newId(),...vals,watched:flView==='done',created:Date.now()};data.films.push(f);if(flView==='done')showToastPlain('Dodano do „Obejrzane”')}
@@ -2444,10 +2459,11 @@ function renderFilms(){
  const vis=F.filter(f=>!q||[f.title,f.original,f.director,(f.platforms||[]).join(' '),f.note].join(' ').toLowerCase().includes(q));
  if(!vis.length){$('#flL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
  const card=f=>{const meta=[f.year,f.type==='serial'?'serial'+(f.seasons?' ('+f.seasons+' sez.)':''):'film',f.director?(f.type==='serial'?'twórca: ':'reż. ')+f.director:'',f.runtime?(f.type==='serial'?'odcinek ':'')+flTime(f.runtime):''].filter(Boolean).join(' · ');
+  const rat=[f.rating10?'⭐ moja ocena '+f.rating10+'/10':'',flPubTxt(f.pub)].filter(Boolean).join(' · ');
   const g='https://www.google.com/search?q='+encodeURIComponent((f.original||f.title)+(f.year?' '+f.year:'')+' gdzie obejrzeć');
   return`<li class="flC${f.watched?' done':''}${fx(f.id)}" data-id="${esc(f.id)}">
   <button class="ck" data-tog aria-label="${f.watched?'Oznacz jako nieobejrzane':'Oznacz jako obejrzane'}"><span>${f.watched?'✓':''}</span></button>
-  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(f.title)}</div><div class="when">${esc(meta)}</div>
+  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(f.title)}</div><div class="when">${esc(meta)}</div>${rat?`<div class="flMy">${esc(rat)}</div>`:''}
   ${(f.platforms||[]).length?`<div class="flChips">${f.platforms.map(p=>`<span>${esc(p)}</span>`).join('')}</div>`:''}
   ${f.note?`<div class="dtD">${esc(f.note)}</div>`:''}<a href="${esc(g)}" target="_blank" rel="noopener">Sprawdź, gdzie obejrzeć</a></div>
   ${f.watched?'':`<button type="button" class="grBought" data-now>${f.now?'⏸ Już nie oglądam':'▶️ Teraz oglądam'}</button>`}<button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`};
@@ -2465,7 +2481,7 @@ $('#flL').addEventListener('click',e=>{
  if(e.target.closest('[data-now]')){f.now=f.now?0:Date.now();save('films',f);renderAll();showToastPlain(f.now?'▶️ Na samej górze: teraz to oglądasz':'Przeniesiono z powrotem do listy');return}
  if(e.target.closest('[data-tog]')){f.watched=!f.watched;if(f.watched)f.now=0;save('films',f);renderAll();showToastPlain(f.watched?'Przeniesiono do „Obejrzane”':'Przeniesiono do „Chcę obejrzeć”');return}
  if(e.target.closest('[data-edit]')){flResetForm();flEdit=f.id;$('#flT').value=f.title;$('#flType').value=f.type;$('#flYear').value=f.year||'';$('#flDir').value=f.director||'';$('#flRun').value=f.runtime||'';
-  $('#flPlat').value=(f.platforms||[]).join(', ');$('#flNote').value=f.note||'';$('#flF').dataset.seasons=f.seasons||'';$('#flF').dataset.original=f.original||'';
+  $('#flPlat').value=(f.platforms||[]).join(', ');$('#flNote').value=f.note||'';$('#flR').value=f.rating10||'';$('#flF').dataset.seasons=f.seasons||'';$('#flF').dataset.original=f.original||'';
   $('#flBtn').textContent='Zapisz zmiany';$('#flCancel').hidden=false;$('#flF').scrollIntoView({behavior:'smooth',block:'center'});$('#flT').focus()}
 });
 

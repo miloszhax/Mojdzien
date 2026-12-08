@@ -409,7 +409,8 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .flHint:empty{display:none}
 .flPick{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .flPick button{text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;cursor:pointer}
-.flPick button small{color:var(--soft)}.flRow{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:6px}.flRowB{flex:1;min-width:0;display:grid;gap:4px}.flRowB>[data-pick]{border:0}.flPos{flex:none;width:58px;height:86px;border-radius:8px;overflow:hidden;background:var(--line);display:grid;place-items:center;font-size:22px}.flPos img{width:100%;height:100%;object-fit:cover;display:block}.flLoad{width:18px;height:18px;border-radius:50%;border:2px solid var(--soft);border-top-color:transparent;animation:flSp 1s linear infinite}@keyframes flSp{to{transform:rotate(1turn)}}.flPub{display:block;color:var(--pen)!important;font-weight:600;margin-top:2px}.flMy{font-size:13px;color:var(--pen);font-weight:600;margin-top:2px}.flTo{display:flex;gap:6px}.flTo button{flex:1;text-align:center;font-size:14px;padding:6px 8px}.flTo button[aria-pressed=true]{border-color:var(--pen);color:var(--pen);font-weight:700}.flPick .flAdded{color:var(--pen);font-weight:700}
+.flPick button small{color:var(--soft)}.flRow{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:6px}.flRowB{flex:1;min-width:0;display:grid;gap:4px}.flRowB>[data-pick]{border:0}.flPos{flex:none;width:58px;height:86px;border-radius:8px;overflow:hidden;background:var(--line);display:grid;place-items:center;font-size:22px}.flPos img{width:100%;height:100%;object-fit:cover;display:block}.flLoad{width:18px;height:18px;border-radius:50%;border:2px solid var(--soft);border-top-color:transparent;animation:flSp 1s linear infinite}@keyframes flSp{to{transform:rotate(1turn)}}.flPub{display:block;color:var(--pen)!important;font-weight:600;margin-top:2px}.flCP{flex:none;width:44px;height:64px;object-fit:cover;border-radius:6px;cursor:zoom-in;align-self:flex-start}.flPos img{cursor:zoom-in}
+.flMy{font-size:13px;color:var(--pen);font-weight:600;margin-top:2px}.flTo{display:flex;gap:6px}.flTo button{flex:1;text-align:center;font-size:14px;padding:6px 8px}.flTo button[aria-pressed=true]{border-color:var(--pen);color:var(--pen);font-weight:700}.flPick .flAdded{color:var(--pen);font-weight:700}
 .flChips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 .flChips span{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--pen);color:#fff}
 .flC .body{cursor:pointer}
@@ -1895,6 +1896,9 @@ var zmCur=null;
 function zmOpen(x){zmCur=x;$('#zmFix').hidden=!x.photo;$('#zmFix').disabled=false;$('#zmFix').textContent='✂️ Popraw zdjęcie';const ph=[...new Set([x.shop&&/^https:\/\//.test(x.shop.image||'')?x.shop.image:'',szUrl(x),...(x.more||[]).map(m=>/^https:\/\/|^\/_blob\//.test(String(m.url||''))?m.url:(m.id?'/_blob/'+encodeURIComponent(m.id):''))].filter(Boolean))];if(!ph.length)return;
  $('#zmS').innerHTML=ph.map(u=>`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`).join('');$('#zmN').textContent=x.name+(ph.length>1?' · '+ph.length+' zdjęcia (przesuń)':'');$('#zmM').hidden=false;$('#zmX').focus()}
 function zmClose(){$('#zmM').hidden=true;$('#zmS').innerHTML=''}
+/* powiększenie dowolnej grafiki (plakaty filmów, Kamil 2026-12-08): ta sama przeglądarka co w Szafie */
+const zmSafe=u=>/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(String(u||''))?String(u).replace(/\?.*$/,''):'';
+function zmShow(u,name){u=zmSafe(u);if(!u)return;zmCur=null;$('#zmFix').hidden=true;$('#zmS').innerHTML=`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`;$('#zmN').textContent=name||'';$('#zmM').hidden=false;$('#zmX').focus()}
 $('#zmS').addEventListener('click',e=>{const im=e.target.closest('img');if(im){im.classList.toggle('big');if(im.classList.contains('big'))im.style.transformOrigin=(e.offsetX/im.clientWidth*100)+'% '+(e.offsetY/im.clientHeight*100)+'%';return}zmClose()});
 $('#zmFix').addEventListener('click',async()=>{const x=zmCur;if(!x||!x.photo)return;const btn=$('#zmFix');btn.disabled=true;btn.textContent='Wycinam tło…';
  try{const be=await szBackend();if(!be)throw 0;const b0=await(await fetch(szUrl(x))).blob();const b=await szCutBg(await szShrink(new File([b0],'x.jpg',{type:b0.type||'image/jpeg'})));
@@ -2399,7 +2403,7 @@ function flPicks(note,sel){$('#flHint').innerHTML=(note?esc(note):'')+(flFound.l
 /* Plakat i oceny publiczności (Kamil 2026-12-08): /api/mojdzien/filminfo (Wikipedia + Wikidata), tylko na stronie */
 const flPubTxt=r=>{if(!r)return'';const a=[];if(r.imdb)a.push('IMDb '+r.imdb.replace('/10',''));if(r.rt)a.push('🍅 '+r.rt);if(r.mc)a.push('Metacritic '+r.mc.replace('/100',''));return a.join(' · ')};
 function flPosHtml(x){if(!grWeb())return'';const u=x.info&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(x.info.img)?x.info.img:'';
- return`<div class="flPos">${u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:x.info?'🎬':'<span class="flLoad"></span>'}</div>`}
+ return`<div class="flPos">${u?`<img src="${esc(u)}" alt="Powiększ plakat" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:x.info?'🎬':'<span class="flLoad"></span>'}</div>`}
 function flInfoLoad(){if(!grWeb())return;flFound.forEach((x,i)=>{if(x.info||x.infoP)return;
  const sp=new URLSearchParams({t:x.title,o:x.original||'',y:x.year||'',s:x.type==='serial'?'1':'0'});
  x.infoP=fetch('/api/mojdzien/filminfo?'+sp,{cache:'force-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{x.info={img:String(j.img||''),ratings:j.ratings||{}};
@@ -2410,7 +2414,8 @@ function flAddTo(x,watched){let f=flGet(x);const lab=watched?'„Obejrzane”':'
  if(f){if(!!f.watched===watched){showToastPlain('„'+f.title+'” już jest w '+lab);return}f.watched=watched;if(watched)f.now=0;save('films',f);renderAll();showToastPlain('Przeniesiono „'+f.title+'” do '+lab);return}
  f={id:'f'+newId(),title:x.title,type:x.type==='serial'?'serial':'film',year:x.year||null,director:x.director||'',runtime:x.runtime||null,platforms:(x.platforms||[]).slice(0,8),note:'',seasons:x.seasons||null,original:x.original||'',watched,created:Date.now(),...flInfoOf(x)};
  data.films.push(f);save('films',f);renderAll();showToastPlain('Dodano „'+f.title+'” do '+lab)}
-$('#flHint').addEventListener('click',e=>{const t=e.target.closest('[data-to]');if(t){const x=flFound[+t.dataset.i];if(!x)return;flAddTo(x,t.dataset.to==='done');const cur=$('#flHint .flPick [aria-pressed="true"][data-pick]');flPicks('',cur?+cur.dataset.pick:-1);return}
+$('#flHint').addEventListener('click',e=>{const z=e.target.closest('[data-zoom]');if(z){const r=z.closest('.flRow'),b=r&&r.querySelector('[data-pick]'),x=b&&flFound[+b.dataset.pick];if(x&&x.info)zmShow(x.info.img,x.title);return}
+ const t=e.target.closest('[data-to]');if(t){const x=flFound[+t.dataset.i];if(!x)return;flAddTo(x,t.dataset.to==='done');const cur=$('#flHint .flPick [aria-pressed="true"][data-pick]');flPicks('',cur?+cur.dataset.pick:-1);return}
  const b=e.target.closest('[data-pick]');if(!b)return;const i=+b.dataset.pick,x=flFound[i];if(!x)return;flFill(x);flPicks('',i)});
 $('#flT').addEventListener('input',()=>{clearTimeout(flTimer);if(flEdit)return;flTimer=setTimeout(flSearch,1200)});
 $('#flT').addEventListener('keydown',e=>{if(e.key==='Enter'&&!flEdit&&!$('#flYear').value&&!$('#flDir').value){e.preventDefault();clearTimeout(flTimer);flSearch()}});
@@ -2450,9 +2455,15 @@ function flSeries(L,card){if(!L.length)return'';const two=b=>b.split(' ').slice(
  ser.forEach(a=>a.sort((x,y)=>yr(x)-yr(y)||(x.created||0)-(y.created||0)));ser.sort((a,b)=>name(a).localeCompare(name(b),'pl'));
  return ser.map(a=>`<h3 class="shCat">🎬 ${esc(name(a))} <small>${a.length}</small></h3><ul>${a.map(card).join('')}</ul>`).join('')
   +(solo.length?(ser.length?'<h3 class="shCat">🎞️ Pozostałe <small>'+solo.length+'</small></h3>':'')+`<ul>${solo.map(card).join('')}</ul>`:'')}
+/* starsze filmy bez plakatu: doczytaj raz plakat i oceny (po kilka naraz, zapisuje się w filmie) */
+let flBfBusy=false;
+async function flBackfill(){if(flBfBusy||!grWeb())return;const L=data.films.filter(f=>f.pub===undefined&&f.title).slice(0,6);if(!L.length)return;flBfBusy=true;
+ await Promise.all(L.map(async f=>{try{const sp=new URLSearchParams({t:f.title,o:f.original||'',y:f.year||'',s:f.type==='serial'?'1':'0'});
+  const r=await fetch('/api/mojdzien/filminfo?'+sp,{cache:'force-cache'});const j=r.ok?await r.json():{};f.pub=j.ratings||{};if(j.img)f.img=String(j.img)}catch(e){f.pub={}}save('films',f)}));
+ flBfBusy=false;renderFilms();setTimeout(flBackfill,500)}
 function renderFilms(){
  if(!$('#flL'))return;const F=data.films,q=$('#flq').value.trim().toLowerCase();
- if(!flEdit)$('#flBtn').textContent=flAddLabel();
+ if(!flEdit)$('#flBtn').textContent=flAddLabel();setTimeout(flBackfill,800);
  const nT=F.filter(f=>!f.watched).length,nD=F.length-nT;
  $('#flSeg').querySelectorAll('[data-fv]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.fv===flView));b.textContent=(b.dataset.fv==='todo'?'🍿 Chcę obejrzeć':'✓ Obejrzane')+' ('+(b.dataset.fv==='todo'?nT:nD)+')'});
  if(!F.length){$('#flL').innerHTML='<div class="empty"><b>'+(flView==='done'?'Obejrzane':'Chcę obejrzeć')+'</b>Wpisz tytuł filmu lub serialu, a rok, reżyser, czas trwania i platforma uzupełnią się same.</div>';return}
@@ -2463,7 +2474,7 @@ function renderFilms(){
   const g='https://www.google.com/search?q='+encodeURIComponent((f.original||f.title)+(f.year?' '+f.year:'')+' gdzie obejrzeć');
   return`<li class="flC${f.watched?' done':''}${fx(f.id)}" data-id="${esc(f.id)}">
   <button class="ck" data-tog aria-label="${f.watched?'Oznacz jako nieobejrzane':'Oznacz jako obejrzane'}"><span>${f.watched?'✓':''}</span></button>
-  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(f.title)}</div><div class="when">${esc(meta)}</div>${rat?`<div class="flMy">${esc(rat)}</div>`:''}
+  ${zmSafe(f.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(f.img))}" alt="Powiększ plakat" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(f.title)}</div><div class="when">${esc(meta)}</div>${rat?`<div class="flMy">${esc(rat)}</div>`:''}
   ${(f.platforms||[]).length?`<div class="flChips">${f.platforms.map(p=>`<span>${esc(p)}</span>`).join('')}</div>`:''}
   ${f.note?`<div class="dtD">${esc(f.note)}</div>`:''}<a href="${esc(g)}" target="_blank" rel="noopener">Sprawdź, gdzie obejrzeć</a></div>
   ${f.watched?'':`<button type="button" class="grBought" data-now>${f.now?'⏸ Już nie oglądam':'▶️ Teraz oglądam'}</button>`}<button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`};
@@ -2477,6 +2488,7 @@ function renderFilms(){
 $('#flL').addEventListener('click',e=>{
  if(e.target.closest('a'))return;
  const li=e.target.closest('li');if(!li)return;const f=data.films.find(x=>x.id===li.dataset.id);if(!f)return;
+ if(e.target.closest('[data-zoom]')){zmShow(f.img,f.title);return}
  if(e.target.closest('[data-del]')){if(flEdit===f.id)flResetForm();delItem('films',f,f.title);return}
  if(e.target.closest('[data-now]')){f.now=f.now?0:Date.now();save('films',f);renderAll();showToastPlain(f.now?'▶️ Na samej górze: teraz to oglądasz':'Przeniesiono z powrotem do listy');return}
  if(e.target.closest('[data-tog]')){f.watched=!f.watched;if(f.watched)f.now=0;save('films',f);renderAll();showToastPlain(f.watched?'Przeniesiono do „Obejrzane”':'Przeniesiono do „Chcę obejrzeć”');return}

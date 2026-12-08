@@ -2381,10 +2381,12 @@ async function flSearch(){
  const my=++flSeq;$('#flHint').textContent='Szukam „'+q+'”…';
  let res;try{res=await flLookup(q)}catch(e){if(my===flSeq)$('#flHint').textContent=e&&e.code==='rate_limited'?'Za dużo wyszukiwań naraz. Spróbuj za chwilę albo wpisz dane ręcznie.':'Nie udało się wyszukać. Możesz wpisać dane ręcznie.';return}
  if(my!==flSeq)return;flFound=res.list;
+ // najpierw pozycje, których polski tytuł zawiera wpisany tekst (Avengers przed „Rewolwer i melonik” = The Avengers 1998)
+ {const nq=flNorm(q).replace(/[^a-z0-9 ]+/g,' ').trim(),hit=x=>flNorm(x.title).replace(/[^a-z0-9 ]+/g,' ').includes(nq)?0:1;flFound=flFound.map((x,i)=>[x,i]).sort((a,b)=>hit(a[0])-hit(b[0])||a[1]-b[1]).map(a=>a[0])}
  if(!flFound.length){$('#flHint').textContent='Nic nie znalazłem. Sprawdź tytuł albo wpisz dane ręcznie.';return}
- flFill(flFound[0]);
- const note=res.src==='claude'?'Dane uzupełnił Claude. Platformy mogą być nieaktualne, sprawdź przed oglądaniem.':(flFound[0].platforms.length?'':'Platformy nie znalazłem, możesz ją dopisać.');
- flPicks(note,0);
+ // wpisanego tekstu nie nadpisujemy (Kamil 2026-12-08); formularz wypełnia się dopiero po wybraniu pozycji
+ const note=(res.src==='claude'?'Dane uzupełnił Claude. Platformy mogą być nieaktualne. ':'')+'Dodaj przyciskiem przy filmie albo kliknij tytuł, żeby go poprawić w formularzu.';
+ flPicks(note,-1);
 }
 /* lista wyników zostaje po dodaniu (Kamil 2026-12-08): dodane części mają znaczek, wybrana jest następna */
 const flHas=x=>data.films.some(f=>f.title.toLowerCase()===String(x.title||'').toLowerCase()&&(!x.year||!f.year||+f.year===+x.year));

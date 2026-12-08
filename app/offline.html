@@ -263,7 +263,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .ev{background:var(--card);border-left:4px solid var(--pen);border-radius:8px;padding:6px 10px;display:flex;gap:8px;align-items:center}
 .ev.done{border-color:var(--hl);opacity:.7}.ev.done span{text-decoration:line-through}
 .ev span{flex:1;overflow-wrap:anywhere}.ev time{font-size:13px;color:var(--soft)}.grNowL{display:flex;gap:8px;align-items:center;font-size:14px;margin:8px 2px}.grNow h2{color:var(--pen)}.grNowC{border:2px solid var(--pen)}
-.main :is(li,.ev,.szI)[data-id] :is(.pen,.x,[data-now],.szAct){display:none!important}
+.main :is(li,.ev,.szI)[data-id] :is(.pen,.x,[data-now],[data-add],.szAct){display:none!important}
 .main :is(li,.ev,.szI)[data-id]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .15s}
 .main .lpOn{transform:scale(.97)}
 .lpBg{position:fixed;inset:0;width:100vw;max-width:100%;box-sizing:border-box;background:rgba(0,0,0,.35);z-index:300;display:flex;align-items:flex-end;justify-content:center;animation:lpIn .15s}
@@ -400,6 +400,9 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .dbPlus{color:#1f9d55}.dbMinus{color:#d64545}
 .dbA{flex:none;font-weight:700;white-space:nowrap;align-self:center}
 .dbC .body{cursor:pointer}
+.main li.dbG{align-items:center;border-bottom:0}.dbG .body{flex:1;min-width:0}.dbG .when{white-space:normal}
+.dbAdd{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:inherit}
+.main li.dbSub{margin-left:22px}.dbSub .shopN{font-weight:500}
 #flNote{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:8px 0}
 .flGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
 .flGrid label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--soft)}
@@ -822,7 +825,7 @@ nav a{transition:background-color .25s,color .25s}
     <button type="button" data-dir="i" aria-pressed="false">Ja wiszę komuś</button>
    </div>
    <div class="row">
-    <input type="text" id="dbWho" class="grow" placeholder="Kto, np. Marek" maxlength="60" aria-label="Kto">
+    <input type="text" id="dbWho" class="grow" list="dbWhoL" placeholder="Kto, np. Marek" maxlength="60" aria-label="Kto"><datalist id="dbWhoL"></datalist>
     <label class="lbl2">Kwota <input type="number" id="dbAmt" min="0" step="0.01" inputmode="decimal" placeholder="0,00" aria-label="Kwota w złotych"> zł</label>
    </div>
    <textarea id="dbDesc" rows="2" maxlength="300" placeholder="Za co (nie musisz wpisywać), np. pizza w piątek" aria-label="Opis"></textarea>
@@ -2508,37 +2511,47 @@ function dbResetForm(){dbEdit=null;['#dbWho','#dbAmt','#dbDesc'].forEach(q=>$(q)
 $('#dbF').addEventListener('submit',e=>{
  e.preventDefault();const who=$('#dbWho').value.trim(),amt=parseFloat(String($('#dbAmt').value).replace(',','.'));
  if(!who){$('#dbWho').focus();return}if(!(amt>0)){$('#dbAmt').focus();return}
- const vals={dir:dbDir,who,amount:Math.round(amt*100)/100,desc:$('#dbDesc').value.trim()};
+ const ex=!dbEdit&&data.debts.find(x=>!x.paid&&dbKey(x)===dbKey({dir:dbDir,who}));
+ const vals={dir:dbDir,who:ex?ex.who:who,amount:Math.round(amt*100)/100,desc:$('#dbDesc').value.trim()};
  let d=dbEdit&&data.debts.find(x=>x.id===dbEdit);
  if(d)Object.assign(d,vals);else{d={id:'w'+newId(),...vals,paid:false,created:Date.now()};data.debts.push(d)}
  save('debts',d);dbResetForm();$('#dbWho').focus();renderAll();
+ if(ex){const g=data.debts.filter(x=>!x.paid&&dbKey(x)===dbKey(d));showToastPlain('Dopisano. '+d.who+' razem: '+zl(g.reduce((a,x)=>a+(+x.amount||0),0))+' ('+g.length+')')}
 });
 $('#dbCancel').addEventListener('click',dbResetForm);
+function dbAddFor(dir,who){dbResetForm();dbSetDir(dir);$('#dbWho').value=who;$('#dbF').scrollIntoView({behavior:'smooth',block:'center'});$('#dbAmt').focus();showToastPlain('Wpisz kwotę i powód dla: '+who)}
+const dbKey=d=>d.dir+'|'+String(d.who||'').trim().toLowerCase();
 $('#dbq').addEventListener('input',()=>renderDebts());
 function renderDebts(){
  if(!$('#dbL'))return;const D=data.debts,q=$('#dbq').value.trim().toLowerCase();
+ $('#dbWhoL').innerHTML=[...new Set(D.map(d=>String(d.who||'').trim()).filter(Boolean))].map(n=>`<option value="${esc(n)}">`).join('');
  const open=D.filter(d=>!d.paid),sum=dir=>open.filter(d=>d.dir===dir).reduce((a,d)=>a+(+d.amount||0),0);
  const mi=sum('me'),ja=sum('i'),bal=mi-ja;
  $('#dbSum').innerHTML=`<div><small>Wiszą mi</small><b class="dbPlus">${zl(mi)}</b></div><div><small>Ja wiszę</small><b class="dbMinus">${zl(ja)}</b></div><div><small>Bilans</small><b class="${bal>0?'dbPlus':bal<0?'dbMinus':''}">${bal>0?'+':''}${zl(bal)}</b></div>`;
  if(!D.length){$('#dbL').innerHTML='<div class="empty"><b>Długi</b>Zapisz, kto ma Ci oddać pieniądze i komu Ty masz oddać. Gdy ktoś odda, kliknij kółko, a wpis trafi do rozliczonych.</div>';return}
  const vis=D.filter(d=>!q||(d.who+' '+(d.desc||'')).toLowerCase().includes(q));
  if(!vis.length){$('#dbL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
- const card=d=>`<li class="dbC${d.paid?' done':''}${fx(d.id)}" data-id="${esc(d.id)}">
+ const card=(d,sub)=>`<li class="dbC${sub?' dbSub':''}${d.paid?' done':''}${fx(d.id)}" data-id="${esc(d.id)}">
   <button class="ck" data-tog aria-label="${d.paid?'Oznacz jako nierozliczone':'Oznacz jako rozliczone'}"><span>${d.paid?'✓':''}</span></button>
-  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(d.who)}</div><div class="when">${d.dir==='me'?'wisi mi':'ja wiszę'}${d.paid?' · rozliczone':''}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}</div>
+  <div class="body" data-edit title="Kliknij, aby edytować">${sub?`<div class="shopN">${esc(d.desc||'bez opisu')}</div><div class="when">${new Date(d.created||Date.now()).toLocaleDateString('pl-PL',{day:'numeric',month:'short'})}</div>`:`<div class="shopN">${esc(d.who)}</div><div class="when">${d.dir==='me'?'wisi mi':'ja wiszę'}${d.paid?' · rozliczone':''}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}`}</div>
   <div class="dbA ${d.dir==='me'?'dbPlus':'dbMinus'}">${d.dir==='me'?'+':'−'}${zl(+d.amount||0)}</div>
-  <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń wpis">×</button></li>`;
+  ${d.paid?'':`<button data-add aria-label="Dopisz kolejny dług">➕ Dopisz kolejny dług tej osobie</button>`}<button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń wpis">×</button></li>`;
+ const groups=L=>{const m=new Map();L.forEach(d=>{const k=dbKey(d);m.has(k)?m.get(k).push(d):m.set(k,[d])});return[...m.values()]};
+ const grp=L=>groups(L).map(g=>{if(g.length<2)return card(g[0]);const t=g.reduce((a,d)=>a+(+d.amount||0),0),d0=g[0];
+  return`<li class="dbG"><div class="body"><div class="shopN">${esc(d0.who)}</div><div class="when">${g.length} ${g.length%10>=2&&g.length%10<=4&&(g.length%100<12||g.length%100>14)?'pozycje':'pozycji'} · ${d0.dir==='me'?'razem wisi mi':'razem wiszę'}</div></div><div class="dbA ${d0.dir==='me'?'dbPlus':'dbMinus'}">${d0.dir==='me'?'+':'−'}${zl(t)}</div><button type="button" class="dbAdd" data-gdir="${d0.dir}" data-gwho="${esc(d0.who)}" aria-label="Dopisz dług: ${esc(d0.who)}">➕</button></li>`+g.map(d=>card(d,1)).join('')}).join('');
  const byNew=(a,b)=>(b.created||0)-(a.created||0);
  const me=vis.filter(d=>!d.paid&&d.dir==='me').sort(byNew),ii=vis.filter(d=>!d.paid&&d.dir==='i').sort(byNew),done=vis.filter(d=>d.paid).sort(byNew);
- $('#dbL').innerHTML=(me.length?`<h2>Wiszą mi <small>${me.length}</small></h2><ul>${me.map(card).join('')}</ul>`:'')
-  +(ii.length?`<h2>Ja wiszę <small>${ii.length}</small></h2><ul>${ii.map(card).join('')}</ul>`:'')
+ $('#dbL').innerHTML=(me.length?`<h2>Wiszą mi <small>${groups(me).length}</small></h2><ul>${grp(me)}</ul>`:'')
+  +(ii.length?`<h2>Ja wiszę <small>${groups(ii).length}</small></h2><ul>${grp(ii)}</ul>`:'')
   +(!me.length&&!ii.length?'<p class="empty">Wszystko rozliczone. 🎉</p>':'')
   +(done.length?`<details><summary>Rozliczone (${done.length})</summary><ul>${done.map(card).join('')}</ul></details>`:'');
 }
 $('#dbL').addEventListener('click',e=>{
+ const ga=e.target.closest('.dbAdd');if(ga){dbAddFor(ga.dataset.gdir,ga.dataset.gwho);return}
  const li=e.target.closest('li');if(!li)return;const d=data.debts.find(x=>x.id===li.dataset.id);if(!d)return;
  if(e.target.closest('[data-del]')){if(dbEdit===d.id)dbResetForm();delItem('debts',d,d.who+' '+zl(+d.amount||0));return}
  if(e.target.closest('[data-tog]')){d.paid=!d.paid;save('debts',d);renderAll();return}
+ if(e.target.closest('[data-add]')){dbAddFor(d.dir,d.who);return}
  if(e.target.closest('[data-edit]')){dbEdit=d.id;dbSetDir(d.dir);$('#dbWho').value=d.who;$('#dbAmt').value=d.amount;$('#dbDesc').value=d.desc||'';
   $('#dbBtn').textContent='Zapisz zmiany';$('#dbCancel').hidden=false;$('#dbF').scrollIntoView({behavior:'smooth',block:'center'});$('#dbWho').focus()}
 });
@@ -2866,7 +2879,7 @@ $('#alarmB').addEventListener('click',()=>{$('#alarm').classList.remove('on');se
 const tick=setInterval(checkReminders,15000);
 
 /* Przytrzymaj wpis = menu z opcjami (Kamil 2026-12-07): ✏️, ×, „Teraz w to gram”, przyciski Szafy są schowane. */
-const LP_T=':is(li,.ev,.szI)[data-id]',LP_A=':is(.pen,.x,[data-now],.szAct button)';
+const LP_T=':is(li,.ev,.szI)[data-id]',LP_A=':is(.pen,.x,[data-now],[data-add],.szAct button)';
 function lpActs(el){return[...el.querySelectorAll(LP_A)].filter(b=>b.closest(LP_T)===el)}
 function lpLabel(b){const a=(b.getAttribute('aria-label')||'').trim(),t=b.textContent.trim();
  if(b.matches('.x'))return'🗑️ '+(a||'Usuń');if(b.matches('.pen,[data-szed]'))return'✏️ Edytuj';return /\p{L}/u.test(t)?t:(t+' '+a).trim()}

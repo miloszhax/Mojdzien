@@ -7,7 +7,7 @@
  * seria P179, oceny P444 z P447: Metacritic, OpenCritic), okładka z angielskiej
  * (potem polskiej) Wikipedii przez pageimages (okładki gier mają licencje niewolne).
  * Wyniki: najpierw pasujące tytułem, najpopularniejsze (liczba wersji językowych Wikipedii),
- * do 12, potem po kolei wg serii i roku wydania. Cache na CDN 7 dni.
+ * do 16, potem po kolei wg serii i roku wydania. Cache na CDN 7 dni.
  */
 
 const UA = "mojdzien/1.0 (https://mojdzienn.vercel.app)";
@@ -15,7 +15,7 @@ const WD = "https://www.wikidata.org/w/api.php";
 const BY: Record<string, "mc" | "oc"> = { Q150248: "mc", Q21039459: "oc" };
 // krótkie nazwy platform z etykiet Wikidata
 const SHORT: [RegExp, string][] = [
-  [/windows|^pc$|personal computer/i, "PC"], [/macos|mac os|macintosh/i, "Mac"], [/playstation\s*(\d)/i, "PS$1"],
+  [/windows|^pc$|personal computer/i, "PC"], [/macos|mac os|macintosh/i, "Mac"], [/java.*micro|j2me/i, "Telefon (Java)"], [/playstation\s*(\d)/i, "PS$1"],
   [/^playstation$/i, "PS1"], [/xbox series/i, "Xbox Series"], [/nintendo switch\s*2/i, "Switch 2"], [/nintendo switch/i, "Switch"],
 ];
 const short = (n: string) => {
@@ -115,7 +115,7 @@ export async function GET(req: Request): Promise<Response> {
     // bez dodatków i mało znanych pozycji, gdy są popularniejsze
     const top = E.filter((e) => pop(e) >= 3 || E.length < 6)
       .sort((a, b) => hit(a) - hit(b) || pop(b) - pop(a))
-      .slice(0, 12);
+      .slice(0, 16);
     // 2) nazwy platform i serii
     const more = [...new Set(top.flatMap((e) => [...ids(e, "P400"), ...ids(e, "P179").slice(0, 1)]))].slice(0, 50);
     const names: Record<string, string> = {};

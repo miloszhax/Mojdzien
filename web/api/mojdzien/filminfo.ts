@@ -58,9 +58,20 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
   pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
   const want = norm(name);
   const first = want.split(" ").slice(0, 2).join(" ");
-  const ok = pages.find((p) => norm(String(p.title || "")).startsWith(first));
+  // tylko strony o tym tytule, bez stron pojedynczych sezonów; najpierw te z obrazkiem
+  const SEASON = /\b(season|sezon)\b/;
+  const fit = pages.filter((p) => norm(String(p.title || "")).startsWith(first) && !SEASON.test(norm(String(p.title || ""))));
+  const ok = fit.find((p) => p.thumbnail?.source) || fit[0];
   if (!ok) return null;
-  return { img: String(ok.thumbnail?.source || ""), qid: String(ok.pageprops?.wikibase_item || "") };
+  // serial bez obrazka na stronie głównej (np. Suits): plakat pierwszego sezonu
+  const seasonImg = ok.thumbnail?.source
+    ? ""
+    : String(
+        pages
+          .filter((p) => p.thumbnail?.source && norm(String(p.title || "")).startsWith(first) && SEASON.test(norm(String(p.title || ""))))
+          .sort((a, b) => Number((norm(a.title).match(/\d+/) || [99])[0]) - Number((norm(b.title).match(/\d+/) || [99])[0]))[0]?.thumbnail?.source || "",
+      );
+  return { img: String(ok.thumbnail?.source || seasonImg), qid: String(ok.pageprops?.wikibase_item || "") };
 }
 
 async function ratings(qid: string): Promise<Record<string, string>> {
@@ -88,17 +99,21 @@ export async function GET(req: Request): Promise<Response> {
   const y = (u.get("y") || "").replace(/\D/g, "").slice(0, 4);
   const serial = u.get("s") === "1";
   if (!t && !o) return json({ img: "", ratings: {} }, 400);
-  let page: { img: string; qid: string } | null = null;
+  // angielska Wikipedia, a gdy tam brak plakatu albo strony: polska (plakat z jednej, oceny z drugiej)
+  const page = { img: "", qid: "" };
   for (const [lang, name] of [["en", o || t], ["pl", t]] as const) {
-    if (!name) continue;
+    if (!name || (page.img && page.qid)) continue;
     try {
-      page = await wikiPage(lang, name, y, serial);
+      const p = await wikiPage(lang, name, y, serial);
+      if (p) {
+        page.img ||= p.img;
+        page.qid ||= p.qid;
+      }
     } catch {
-      page = null;
+      /* następne źródło */
     }
-    if (page && (page.img || page.qid)) break;
   }
-  if (!page) return json({ img: "", ratings: {} });
+  if (!page.img && !page.qid) return json({ img: "", ratings: {} });
   let r: Record<string, string> = {};
   try {
     r = await ratings(page.qid);

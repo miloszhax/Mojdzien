@@ -299,6 +299,10 @@ function addNewer(ai: Film[], wd: Film[]): Film[] {
   return add.length ? [...ai, ...add].sort((a, b) => (a.type === b.type ? 0 : a.type === "film" ? -1 : 1) || (a.year || 9999) - (b.year || 9999)) : ai;
 }
 
+/** Pojedyncze sezony seriali (Wikidata ma je jako osobne pozycje, np. „Suits, season 2”) nie są wynikami. */
+const SEASON_RX = /(^|[\s,:(-])(season|sezon)\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b|\b(season|sezon)\s*\d+/i;
+const noSeasons = (l: Film[]) => l.filter((f) => !SEASON_RX.test(f.title) && !SEASON_RX.test(f.original || ""));
+
 export async function GET(req: Request): Promise<Response> {
   const q = (new URL(req.url).searchParams.get("q") || "").trim().slice(0, 100);
   if (q.length < 2) return json({ results: [] }, 400, false);
@@ -306,7 +310,7 @@ export async function GET(req: Request): Promise<Response> {
   if (key) {
     try {
       const results = await tmdb(q, key);
-      if (results.length) return json({ source: "tmdb", results });
+      if (results.length) return json({ source: "tmdb", results: noSeasons(results) });
     } catch {
       /* spróbuj Wikidata */
     }
@@ -316,13 +320,13 @@ export async function GET(req: Request): Promise<Response> {
     const wdP = Promise.race([wikidata(q), new Promise<Film[]>((ok) => setTimeout(() => ok([]), 9000))]).catch(() => [] as Film[]);
     try {
       const results = await gemini(q);
-      if (results.length) return json({ source: "ai", results: addNewer(results, await wdP) });
+      if (results.length) return json({ source: "ai", results: noSeasons(addNewer(results, await wdP)) });
     } catch {
       /* spróbuj Wikidata */
     }
   }
   try {
-    return json({ source: "wikidata", results: await wikidata(q) });
+    return json({ source: "wikidata", results: noSeasons(await wikidata(q)) });
   } catch {
     return json({ results: [], error: "Nie udało się wyszukać" }, 502, false);
   }

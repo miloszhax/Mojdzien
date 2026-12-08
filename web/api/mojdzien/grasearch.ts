@@ -53,6 +53,7 @@ async function getJson(url: string): Promise<any> {
 const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, " ").trim();
 const ids = (e: any, p: string): string[] => ((e?.claims?.[p] ?? []) as any[]).map((c) => c?.mainsnak?.datavalue?.value?.id).filter(Boolean);
+const isGame = (e: any) => ids(e, "P31").includes("Q7889") || ids(e, "P400").length > 0;
 const label = (e: any) => String(e?.labels?.pl?.value || e?.labels?.en?.value || "");
 
 function year(e: any): number | null {
@@ -110,7 +111,10 @@ async function steamCover(title: string): Promise<string> {
     return "";
   }
 }
-const steamBase = (n: string) => norm(n.split(/\s+[-–—]\s+/)[0]);
+// tytuł ze Steama bez dopisków: „ - Tower Defense”, ™/®, wydania (GOTY, Deluxe…)
+const steamTitle = (n: string) =>
+  n.split(/\s+[-–—]\s+/)[0].replace(/[™®©]/g, "").replace(/:?\s+(goty|game of the year|deluxe|standard|complete|definitive|gold|ultimate)( edition)?$/i, "").trim();
+const steamBase = (n: string) => norm(steamTitle(n));
 async function steamImg(id: number): Promise<string> {
   try {
     const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/`;
@@ -134,15 +138,18 @@ export async function GET(req: Request): Promise<Response> {
   if (q.length < 2) return json({ list: [] });
   try {
     // 1) gry wideo pasujące do tekstu (nazwy i aliasy, każdy język)
-    const s = await getJson(
-      `${WD}?${new URLSearchParams({ action: "query", format: "json", list: "search", srlimit: "40", srsearch: `${q} haswbstatement:P31=Q7889` })}`,
-    );
-    const qids: string[] = ((s?.query?.search ?? []) as any[]).map((x) => String(x.title)).filter((t) => /^Q\d+$/.test(t));
+    // dwa wyszukiwania: gry wideo (P31=Q7889) i wszystko, co ma platformę (P400), bo część gier ma inny P31 (np. Plants vs. Zombies 2)
+    const srch = (filter: string) =>
+      getJson(`${WD}?${new URLSearchParams({ action: "query", format: "json", list: "search", srlimit: "25", srsearch: `${q} ${filter}` })}`)
+        .then((d) => ((d?.query?.search ?? []) as any[]).map((x) => String(x.title)).filter((t) => /^Q\d+$/.test(t)))
+        .catch(() => [] as string[]);
+    const [qa, qb] = await Promise.all([srch("haswbstatement:P31=Q7889"), srch("haswbstatement:P400")]);
+    const qids = [...new Set([...qa, ...qb])].slice(0, 50);
     if (!qids.length) return json({ list: [] });
     const ent = await getJson(
       `${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: qids.join("|"), props: "labels|claims|sitelinks", languages: "pl|en" })}`,
     );
-    const E: any[] = qids.map((id) => ent?.entities?.[id]).filter((e) => e && label(e));
+    const E: any[] = qids.map((id) => ent?.entities?.[id]).filter((e) => e && label(e) && isGame(e));
     const nq = norm(q);
     const pop = (e: any) => Object.keys(e?.sitelinks ?? {}).filter((k) => k.endsWith("wiki")).length;
     const hit = (e: any) => (norm(label(e)).includes(nq) || norm(String(e?.labels?.en?.value || "")).includes(nq) ? 0 : 1);
@@ -158,7 +165,7 @@ export async function GET(req: Request): Promise<Response> {
       sers.map(async (ser) => {
         try {
           const ss = await getJson(
-            `${WD}?${new URLSearchParams({ action: "query", format: "json", list: "search", srlimit: "30", srsearch: `haswbstatement:P179=${ser} haswbstatement:P31=Q7889` })}`,
+            `${WD}?${new URLSearchParams({ action: "query", format: "json", list: "search", srlimit: "30", srsearch: `haswbstatement:P179=${ser}` })}`,
           );
           const have = new Set(top.map((e) => e.id));
           const extra = ((ss?.query?.search ?? []) as any[]).map((x) => String(x.title)).filter((t) => /^Q\d+$/.test(t) && !have.has(t)).slice(0, 20);
@@ -168,7 +175,7 @@ export async function GET(req: Request): Promise<Response> {
           );
           extra.forEach((id) => {
             const e = ex?.entities?.[id];
-            if (e && label(e) && ids(e, "P179").includes(ser) && !top.some((t) => t.id === id)) top.push(e);
+            if (e && label(e) && ids(e, "P179").includes(ser) && isGame(e) && !top.some((t) => t.id === id)) top.push(e);
           });
         } catch {
           /* bez rozszerzenia tej serii */
@@ -214,8 +221,8 @@ export async function GET(req: Request): Promise<Response> {
       const st = await getJson(`https://store.steampowered.com/api/storesearch/?${new URLSearchParams({ term: q, cc: "pl", l: "english" })}`);
       const have = new Set(list.map((x) => norm(x.title)));
       const add = ((st?.items ?? []) as any[])
-        .filter((x) => Number.isInteger(x?.id) && (!x.type || x.type === "app") && !/soundtrack|\bost\b|demo|artbook/i.test(String(x?.name || "")))
-        .map((x) => ({ id: x.id as number, title: String(x.name).split(/\s+[-–—]\s+/)[0].trim(), k: steamBase(String(x.name)) }))
+        .filter((x) => Number.isInteger(x?.id) && (!x.type || x.type === "app") && !/soundtrack|\bost\b|demo|artbook|upgrade|\bdlc\b|\bpack\b|bundle|season pass|expansion/i.test(String(x?.name || "")))
+        .map((x) => ({ id: x.id as number, title: steamTitle(String(x.name)), k: steamBase(String(x.name)) }))
         .filter((x) => x.k.includes(nq) && !have.has(x.k))
         .slice(0, 6);
       const imgs = await Promise.all(add.map((x) => steamImg(x.id)));

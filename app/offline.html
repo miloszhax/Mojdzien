@@ -2437,6 +2437,7 @@ function flSeries(L,card){if(!L.length)return'';const two=b=>b.split(' ').slice(
   +(solo.length?(ser.length?'<h3 class="shCat">🎞️ Pozostałe <small>'+solo.length+'</small></h3>':'')+`<ul>${solo.map(card).join('')}</ul>`:'')}
 function renderFilms(){
  if(!$('#flL'))return;const F=data.films,q=$('#flq').value.trim().toLowerCase();
+ if(!flEdit)$('#flBtn').textContent=flAddLabel();
  const nT=F.filter(f=>!f.watched).length,nD=F.length-nT;
  $('#flSeg').querySelectorAll('[data-fv]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.fv===flView));b.textContent=(b.dataset.fv==='todo'?'🍿 Chcę obejrzeć':'✓ Obejrzane')+' ('+(b.dataset.fv==='todo'?nT:nD)+')'});
  if(!F.length){$('#flL').innerHTML='<div class="empty"><b>'+(flView==='done'?'Obejrzane':'Chcę obejrzeć')+'</b>Wpisz tytuł filmu lub serialu, a rok, reżyser, czas trwania i platforma uzupełnią się same.</div>';return}

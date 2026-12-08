@@ -6,6 +6,7 @@
  * Bez kluczy: Wikidata (gry wideo P31=Q7889 pasujące do tekstu; rok P577, platformy P400,
  * seria P179, oceny P444 z P447: Metacritic, OpenCritic), okładka z angielskiej
  * (potem polskiej) Wikipedii przez pageimages (okładki gier mają licencje niewolne).
+ * Gdy wyniki mają serię, dokładane są jej pozostałe gry (P179). Brak okładki w Wikipedii: okładka ze Steam.
  * Wyniki: najpierw pasujące tytułem, najpopularniejsze (liczba wersji językowych Wikipedii),
  * do 16, potem po kolei wg serii i roku wydania. Cache na CDN 7 dni.
  */
@@ -15,7 +16,7 @@ const WD = "https://www.wikidata.org/w/api.php";
 const BY: Record<string, "mc" | "oc"> = { Q150248: "mc", Q21039459: "oc" };
 // krótkie nazwy platform z etykiet Wikidata
 const SHORT: [RegExp, string][] = [
-  [/windows|^pc$|personal computer/i, "PC"], [/macos|mac os|macintosh/i, "Mac"], [/java.*micro|j2me/i, "Telefon (Java)"], [/playstation\s*(\d)/i, "PS$1"],
+  [/windows|^pc$|personal computer/i, "PC"], [/macos|mac os|macintosh/i, "Mac"], [/java.*micro|j2me/i, "Telefon (Java)"], [/przeglądarka|web browser/i, "Przeglądarka"], [/playstation\s*(\d)/i, "PS$1"],
   [/^playstation$/i, "PS1"], [/xbox series/i, "Xbox Series"], [/nintendo switch\s*2/i, "Switch 2"], [/nintendo switch/i, "Switch"],
 ];
 const short = (n: string) => {
@@ -95,6 +96,29 @@ async function images(titles: string[], lang: "en" | "pl"): Promise<Record<strin
   return out;
 }
 
+/** Okładka ze Steam dla gry o dokładnie tym tytule: pionowa (library_600x900), a gdy jej brak, pozioma (header). */
+async function steamCover(title: string): Promise<string> {
+  if (!title) return "";
+  try {
+    const s = await getJson(`https://store.steampowered.com/api/storesearch/?${new URLSearchParams({ term: title, cc: "pl", l: "english" })}`);
+    const it = ((s?.items ?? []) as any[]).find((x) => norm(String(x?.name || "")) === norm(title) && Number.isInteger(x?.id));
+    if (!it) return "";
+    const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${it.id}/`;
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 4000);
+    try {
+      const h = await fetch(base + "library_600x900.jpg", { method: "HEAD", signal: ctl.signal });
+      return h.ok ? base + "library_600x900.jpg" : base + "header.jpg";
+    } catch {
+      return base + "header.jpg";
+    } finally {
+      clearTimeout(t);
+    }
+  } catch {
+    return "";
+  }
+}
+
 export async function GET(req: Request): Promise<Response> {
   const q = (new URL(req.url).searchParams.get("q") || "").trim().slice(0, 100);
   if (q.length < 2) return json({ list: [] });
@@ -108,14 +132,39 @@ export async function GET(req: Request): Promise<Response> {
     const ent = await getJson(
       `${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: qids.join("|"), props: "labels|claims|sitelinks", languages: "pl|en" })}`,
     );
-    const E = qids.map((id) => ent?.entities?.[id]).filter((e) => e && label(e));
+    const E: any[] = qids.map((id) => ent?.entities?.[id]).filter((e) => e && label(e));
     const nq = norm(q);
     const pop = (e: any) => Object.keys(e?.sitelinks ?? {}).filter((k) => k.endsWith("wiki")).length;
     const hit = (e: any) => (norm(label(e)).includes(nq) || norm(String(e?.labels?.en?.value || "")).includes(nq) ? 0 : 1);
-    // bez dodatków i mało znanych pozycji, gdy są popularniejsze
-    const top = E.filter((e) => pop(e) >= 3 || E.length < 6)
+    // bez mało znanych pozycji, chyba że tytuł zawiera wpisany tekst (Kamil: Kingdom Rush ma pokazać wszystkie 6 części)
+    const top = E.filter((e) => pop(e) >= 3 || hit(e) === 0 || E.length < 6)
       .sort((a, b) => hit(a) - hit(b) || pop(b) - pop(a))
       .slice(0, 16);
+    // 1b) cała seria: pozostałe gry z tą samą serią (P179) dwóch najczęstszych serii wyników (każda seria, nie tylko Kingdom Rush), też te bez wpisanego tekstu w tytule
+    const serCount: Record<string, number> = {};
+    top.forEach((e) => ids(e, "P179").slice(0, 1).forEach((x) => (serCount[x] = (serCount[x] ?? 0) + 1)));
+    const sers = Object.entries(serCount).sort((a, b) => b[1] - a[1]).slice(0, 2).map((x) => x[0]);
+    await Promise.all(
+      sers.map(async (ser) => {
+        try {
+          const ss = await getJson(
+            `${WD}?${new URLSearchParams({ action: "query", format: "json", list: "search", srlimit: "30", srsearch: `haswbstatement:P179=${ser} haswbstatement:P31=Q7889` })}`,
+          );
+          const have = new Set(top.map((e) => e.id));
+          const extra = ((ss?.query?.search ?? []) as any[]).map((x) => String(x.title)).filter((t) => /^Q\d+$/.test(t) && !have.has(t)).slice(0, 20);
+          if (!extra.length) return;
+          const ex = await getJson(
+            `${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: extra.join("|"), props: "labels|claims|sitelinks", languages: "pl|en" })}`,
+          );
+          extra.forEach((id) => {
+            const e = ex?.entities?.[id];
+            if (e && label(e) && ids(e, "P179").includes(ser) && !top.some((t) => t.id === id)) top.push(e);
+          });
+        } catch {
+          /* bez rozszerzenia tej serii */
+        }
+      }),
+    );
     // 2) nazwy platform i serii
     const more = [...new Set(top.flatMap((e) => [...ids(e, "P400"), ...ids(e, "P179").slice(0, 1)]))].slice(0, 50);
     const names: Record<string, string> = {};
@@ -133,7 +182,11 @@ export async function GET(req: Request): Promise<Response> {
       images(Object.values(en), "en").catch(() => ({}) as Record<string, string>),
       images(Object.values(pl), "pl").catch(() => ({}) as Record<string, string>),
     ]);
-    const list = top.map((e) => {
+    // 3b) brak okładki w Wikipedii (np. Kingdom Rush Frontiers): okładka ze Steam
+    const steam = await Promise.all(
+      top.map((e) => ((en[e.id] && ie[en[e.id]]) || (pl[e.id] && ip[pl[e.id]]) ? "" : steamCover(String(e?.labels?.en?.value || label(e))))),
+    );
+    const list = top.map((e, i) => {
       const plats = [...new Set(ids(e, "P400").map((p) => short(names[p] || "")).filter(Boolean))].slice(0, 8);
       const ser = ids(e, "P179")[0];
       return {
@@ -141,7 +194,7 @@ export async function GET(req: Request): Promise<Response> {
         title: label(e).slice(0, 120),
         year: year(e),
         platforms: plats,
-        img: (en[e.id] && ie[en[e.id]]) || (pl[e.id] && ip[pl[e.id]]) || "",
+        img: (en[e.id] && ie[en[e.id]]) || (pl[e.id] && ip[pl[e.id]]) || steam[i] || "",
         ratings: ratings(e),
         series: ser ? names[ser] || "" : "",
       };

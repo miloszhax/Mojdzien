@@ -105,7 +105,7 @@ async function steamCover(title: string): Promise<string> {
     const s = await getJson(`https://store.steampowered.com/api/storesearch/?${new URLSearchParams({ term: title, cc: "pl", l: "english" })}`);
     // dokładny tytuł albo tytuł z dopiskiem Steama („Kingdom Rush Frontiers - Tower Defense”)
     const L = ((s?.items ?? []) as any[]).filter((x) => Number.isInteger(x?.id));
-    const it = L.find((x) => norm(String(x?.name || "")) === norm(title)) || L.find((x) => steamBase(String(x?.name || "")) === norm(title));
+    const it = L.find((x) => norm(String(x?.name || "")) === norm(title)) || L.find((x) => steamBase(String(x?.name || "")) === dupKey(title));
     if (!it) return "";
     return steamImg(it.id);
   } catch {
@@ -115,7 +115,9 @@ async function steamCover(title: string): Promise<string> {
 // tytuł ze Steama bez dopisków: „ - Tower Defense”, ™/®, wydania (GOTY, Deluxe…)
 const steamTitle = (n: string) =>
   n.split(/\s+[-–—]\s+/)[0].replace(/[™®©]/g, "").replace(/:?\s+(goty|game of the year|deluxe|standard|complete|definitive|gold|ultimate)( edition)?$/i, "").trim();
-const steamBase = (n: string) => norm(steamTitle(n));
+const steamBase = (n: string) => dupKey(steamTitle(n));
+// klucz do porównań: bez dopisków typu „TD”, „HD” na końcu (Kingdom Rush 5: Alliance = Alliance TD)
+const dupKey = (t: string) => norm(t).replace(/(\s(td|hd))+$/, "");
 async function steamImg(id: number): Promise<string> {
   try {
     const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/`;
@@ -228,7 +230,7 @@ export async function GET(req: Request): Promise<Response> {
     // 3c) części, których nie ma w Wikidata (np. Kingdom Rush 5: Alliance): gry ze Steama z wpisanym tekstem w tytule
     try {
       const st = await getJson(`https://store.steampowered.com/api/storesearch/?${new URLSearchParams({ term: q, cc: "pl", l: "english" })}`);
-      const have = new Set(list.map((x) => norm(x.title)));
+      const have = new Set(list.map((x) => dupKey(x.title)));
       const add = ((st?.items ?? []) as any[])
         .filter((x) => Number.isInteger(x?.id) && (!x.type || x.type === "app") && !/soundtrack|\bost\b|demo|artbook|upgrade|\bdlc\b|\bpack\b|bundle|season pass|expansion/i.test(String(x?.name || "")))
         .map((x) => ({ id: x.id as number, title: steamTitle(String(x.name)), k: steamBase(String(x.name)) }))

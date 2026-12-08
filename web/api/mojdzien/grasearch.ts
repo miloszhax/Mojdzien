@@ -101,9 +101,19 @@ async function steamCover(title: string): Promise<string> {
   if (!title) return "";
   try {
     const s = await getJson(`https://store.steampowered.com/api/storesearch/?${new URLSearchParams({ term: title, cc: "pl", l: "english" })}`);
-    const it = ((s?.items ?? []) as any[]).find((x) => norm(String(x?.name || "")) === norm(title) && Number.isInteger(x?.id));
+    // dokładny tytuł albo tytuł z dopiskiem Steama („Kingdom Rush Frontiers - Tower Defense”)
+    const L = ((s?.items ?? []) as any[]).filter((x) => Number.isInteger(x?.id));
+    const it = L.find((x) => norm(String(x?.name || "")) === norm(title)) || L.find((x) => steamBase(String(x?.name || "")) === norm(title));
     if (!it) return "";
-    const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${it.id}/`;
+    return steamImg(it.id);
+  } catch {
+    return "";
+  }
+}
+const steamBase = (n: string) => norm(n.split(/\s+[-–—]\s+/)[0]);
+async function steamImg(id: number): Promise<string> {
+  try {
+    const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/`;
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 4000);
     try {
@@ -198,6 +208,30 @@ export async function GET(req: Request): Promise<Response> {
         ratings: ratings(e),
         series: ser ? names[ser] || "" : "",
       };
+    });
+    // 3c) części, których nie ma w Wikidata (np. Kingdom Rush 5: Alliance): gry ze Steama z wpisanym tekstem w tytule
+    try {
+      const st = await getJson(`https://store.steampowered.com/api/storesearch/?${new URLSearchParams({ term: q, cc: "pl", l: "english" })}`);
+      const have = new Set(list.map((x) => norm(x.title)));
+      const add = ((st?.items ?? []) as any[])
+        .filter((x) => Number.isInteger(x?.id) && (!x.type || x.type === "app") && !/soundtrack|\bost\b|demo|artbook/i.test(String(x?.name || "")))
+        .map((x) => ({ id: x.id as number, title: String(x.name).split(/\s+[-–—]\s+/)[0].trim(), k: steamBase(String(x.name)) }))
+        .filter((x) => x.k.includes(nq) && !have.has(x.k))
+        .slice(0, 6);
+      const imgs = await Promise.all(add.map((x) => steamImg(x.id)));
+      add.forEach((x, i) => {
+        if (have.has(x.k)) return;
+        have.add(x.k);
+        const ser = list.find((y) => y.series && x.k.includes(norm(y.series)))?.series || "";
+        list.push({ qid: "steam" + x.id, title: x.title.slice(0, 120), year: null, platforms: ["PC"], img: imgs[i], ratings: {}, series: ser });
+      });
+    } catch {
+      /* bez Steama */
+    }
+    // gra bez serii w Wikidata, a z nazwą serii w tytule (Kingdom Rush 6) trafia do tej serii
+    const serNames = [...new Set(list.map((x) => x.series).filter(Boolean))].sort((a, b) => b.length - a.length);
+    list.forEach((x) => {
+      if (!x.series) x.series = serNames.find((n) => norm(x.title).includes(norm(n))) || "";
     });
     // 4) serie razem i chronologicznie (seria w kolejności jej najpopularniejszej gry)
     const first: Record<string, number> = {};

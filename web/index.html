@@ -2422,8 +2422,22 @@ $('#flF').addEventListener('submit',e=>{
 });
 $('#flCancel').addEventListener('click',flResetForm);
 $('#flq').addEventListener('input',()=>renderFilms());
+/* Serie (Kamil 2026-12-08): filmy o wspólnym początku tytułu (Iron Man, Iron Man 2...) razem, w serii wg roku premiery.
+   Klucz: tytuł do „:” lub „ - ”, bez numeru części; serie łączą się po dwóch pierwszych słowach. */
+const flNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l').replace(/&/g,' i ');
+function flBase(f){let t=flNorm(f.title).split(/\s*[:–—]\s*|\s+-\s+/)[0];t=t.replace(/[^a-z0-9 ]+/g,' ').replace(/\s+(\d{1,2}|i{1,3}|iv|v|vi{0,3}|ix|x|czesc \S+)\s*$/,'').replace(/\s+/g,' ').trim();return t}
+function flSeries(L,card){if(!L.length)return'';const two=b=>b.split(' ').slice(0,2).join(' '),cnt={};
+ L.forEach(f=>{const k=two(flBase(f));cnt[k]=(cnt[k]||0)+1});
+ const G=new Map(),solo=[];for(const f of L){const b=flBase(f),k2=two(b),k=cnt[k2]>1?k2:b;if(!G.has(k))G.set(k,[]);G.get(k).push(f)}
+ const ser=[];for(const [k,a] of G){if(a.length>1)ser.push(a);else solo.push(a[0])}
+ const yr=f=>+f.year||9999,name=a=>{const W=a.map(f=>f.title.split(/\s*[:–—]\s*|\s+-\s+/)[0].replace(/\s+(\d{1,2}|[IVX]{1,4})\s*$/,'').split(/\s+/));let n=0;while(W.every(w=>w[n]&&flNorm(w[n])===flNorm(W[0][n])))n++;
+  const w=W[0].slice(0,n);while(w.length>1&&/^(i|a|oraz|the|and|of|w|z)$/i.test(w[w.length-1]))w.pop();return w.join(' ')||W[0].join(' ')};
+ ser.forEach(a=>a.sort((x,y)=>yr(x)-yr(y)||(x.created||0)-(y.created||0)));ser.sort((a,b)=>name(a).localeCompare(name(b),'pl'));
+ return ser.map(a=>`<h3 class="shCat">🎬 ${esc(name(a))} <small>${a.length}</small></h3><ul>${a.map(card).join('')}</ul>`).join('')
+  +(solo.length?(ser.length?'<h3 class="shCat">🎞️ Pozostałe <small>'+solo.length+'</small></h3>':'')+`<ul>${solo.map(card).join('')}</ul>`:'')}
 function renderFilms(){
  if(!$('#flL'))return;const F=data.films,q=$('#flq').value.trim().toLowerCase();
+ if(!flEdit)$('#flBtn').textContent=flAddLabel();
  const nT=F.filter(f=>!f.watched).length,nD=F.length-nT;
  $('#flSeg').querySelectorAll('[data-fv]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.fv===flView));b.textContent=(b.dataset.fv==='todo'?'🍿 Chcę obejrzeć':'✓ Obejrzane')+' ('+(b.dataset.fv==='todo'?nT:nD)+')'});
  if(!F.length){$('#flL').innerHTML='<div class="empty"><b>'+(flView==='done'?'Obejrzane':'Chcę obejrzeć')+'</b>Wpisz tytuł filmu lub serialu, a rok, reżyser, czas trwania i platforma uzupełnią się same.</div>';return}
@@ -2442,7 +2456,7 @@ function renderFilms(){
  const list=flView==='done'?done:todo;
  // „Teraz oglądam” (jak „Teraz w to gram” w Grach): na samej górze listy „Chcę obejrzeć”
  const NOW=flView==='todo'?list.filter(f=>f.now).sort((a,b)=>b.now-a.now):[],rest=list.filter(f=>!NOW.includes(f));
- $('#flL').innerHTML=list.length?(NOW.length?`<div class="grNow"><h2>▶️ Teraz oglądam <small>${NOW.length}</small></h2><ul>${NOW.map(f=>card(f).replace('class="flC','class="flC grNowC')).join('')}</ul></div>`+(rest.length?'<h2>🍿 Do obejrzenia <small>'+rest.length+'</small></h2>':''):'')+`<ul>${rest.map(card).join('')}</ul>`:'<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':flView==='done'?'Nic jeszcze nie jest obejrzane. Odhacz kółkiem film z listy „Chcę obejrzeć”.':'Lista „Chcę obejrzeć” jest pusta. Dopisz film lub serial powyżej. 🍿')+'</p>';
+ $('#flL').innerHTML=list.length?(NOW.length?`<div class="grNow"><h2>▶️ Teraz oglądam <small>${NOW.length}</small></h2><ul>${NOW.map(f=>card(f).replace('class="flC','class="flC grNowC')).join('')}</ul></div>`+(rest.length?'<h2>🍿 Do obejrzenia <small>'+rest.length+'</small></h2>':''):'')+flSeries(rest,card):'<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':flView==='done'?'Nic jeszcze nie jest obejrzane. Odhacz kółkiem film z listy „Chcę obejrzeć”.':'Lista „Chcę obejrzeć” jest pusta. Dopisz film lub serial powyżej. 🍿')+'</p>';
 }
 $('#flL').addEventListener('click',e=>{
  if(e.target.closest('a'))return;

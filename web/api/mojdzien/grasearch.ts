@@ -54,7 +54,8 @@ const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, " ").trim();
 const ids = (e: any, p: string): string[] => ((e?.claims?.[p] ?? []) as any[]).map((c) => c?.mainsnak?.datavalue?.value?.id).filter(Boolean);
 const isGame = (e: any) => ids(e, "P31").includes("Q7889") || ids(e, "P400").length > 0;
-const label = (e: any) => String(e?.labels?.pl?.value || e?.labels?.en?.value || "");
+// Wikidata trzyma część nazw tylko jako etykietę „mul” (wspólną dla języków), np. Plants vs. Zombies 2
+const label = (e: any) => String(e?.labels?.pl?.value || e?.labels?.en?.value || e?.labels?.mul?.value || "");
 
 function year(e: any): number | null {
   let y: number | null = null;
@@ -147,13 +148,12 @@ export async function GET(req: Request): Promise<Response> {
     const qids = [...new Set([...qa, ...qb])].slice(0, 50);
     if (!qids.length) return json({ list: [] });
     const ent = await getJson(
-      `${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: qids.join("|"), props: "labels|claims|sitelinks", languages: "pl|en" })}`,
+      `${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: qids.join("|"), props: "labels|claims|sitelinks", languages: "pl|en|mul" })}`,
     );
     const E: any[] = qids.map((id) => ent?.entities?.[id]).filter((e) => e && label(e) && isGame(e));
-    if (new URL(req.url).searchParams.get("dbg") === "1") return json({ qa, qb, all: qids.map((id) => [id, label(ent?.entities?.[id]), isGame(ent?.entities?.[id])]) }); // DBG
     const nq = norm(q);
     const pop = (e: any) => Object.keys(e?.sitelinks ?? {}).filter((k) => k.endsWith("wiki")).length;
-    const hit = (e: any) => (norm(label(e)).includes(nq) || norm(String(e?.labels?.en?.value || "")).includes(nq) ? 0 : 1);
+    const hit = (e: any) => (norm(label(e)).includes(nq) || norm(String(e?.labels?.en?.value || e?.labels?.mul?.value || "")).includes(nq) ? 0 : 1);
     // bez mało znanych pozycji, chyba że tytuł zawiera wpisany tekst (Kamil: Kingdom Rush ma pokazać wszystkie 6 części)
     const top = E.filter((e) => pop(e) >= 3 || hit(e) === 0 || E.length < 6)
       .sort((a, b) => hit(a) - hit(b) || pop(b) - pop(a))
@@ -172,7 +172,7 @@ export async function GET(req: Request): Promise<Response> {
           const extra = ((ss?.query?.search ?? []) as any[]).map((x) => String(x.title)).filter((t) => /^Q\d+$/.test(t) && !have.has(t)).slice(0, 20);
           if (!extra.length) return;
           const ex = await getJson(
-            `${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: extra.join("|"), props: "labels|claims|sitelinks", languages: "pl|en" })}`,
+            `${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: extra.join("|"), props: "labels|claims|sitelinks", languages: "pl|en|mul" })}`,
           );
           extra.forEach((id) => {
             const e = ex?.entities?.[id];
@@ -187,7 +187,7 @@ export async function GET(req: Request): Promise<Response> {
     const more = [...new Set(top.flatMap((e) => [...ids(e, "P400"), ...ids(e, "P179").slice(0, 1)]))].slice(0, 50);
     const names: Record<string, string> = {};
     if (more.length) {
-      const m = await getJson(`${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: more.join("|"), props: "labels", languages: "pl|en" })}`);
+      const m = await getJson(`${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: more.join("|"), props: "labels", languages: "pl|en|mul" })}`);
       for (const id of more) names[id] = label(m?.entities?.[id]);
     }
     // 3) okładki: angielska Wikipedia, potem polska
@@ -202,7 +202,7 @@ export async function GET(req: Request): Promise<Response> {
     ]);
     // 3b) brak okładki w Wikipedii (np. Kingdom Rush Frontiers): okładka ze Steam
     const steam = await Promise.all(
-      top.map((e) => ((en[e.id] && ie[en[e.id]]) || (pl[e.id] && ip[pl[e.id]]) ? "" : steamCover(String(e?.labels?.en?.value || label(e))))),
+      top.map((e) => ((en[e.id] && ie[en[e.id]]) || (pl[e.id] && ip[pl[e.id]]) ? "" : steamCover(String(e?.labels?.en?.value || e?.labels?.mul?.value || label(e))))),
     );
     const list = top.map((e, i) => {
       const plats = [...new Set(ids(e, "P400").map((p) => short(names[p] || "")).filter(Boolean))].slice(0, 8);
@@ -217,6 +217,14 @@ export async function GET(req: Request): Promise<Response> {
         series: ser ? names[ser] || "" : "",
       };
     });
+    // ten sam tytuł dwa razy w Wikidata (np. Garden Warfare): zostaje pozycja z okładką i ocenami
+    for (let i = list.length - 1; i >= 0; i--) {
+      const j = list.findIndex((y) => norm(y.title) === norm(list[i].title));
+      if (j === i) continue;
+      const score = (x: (typeof list)[number]) => (x.img ? 2 : 0) + Object.keys(x.ratings).length + x.platforms.length / 100;
+      if (score(list[i]) > score(list[j])) list[j] = list[i];
+      list.splice(i, 1);
+    }
     // 3c) części, których nie ma w Wikidata (np. Kingdom Rush 5: Alliance): gry ze Steama z wpisanym tekstem w tytule
     try {
       const st = await getJson(`https://store.steampowered.com/api/storesearch/?${new URLSearchParams({ term: q, cc: "pl", l: "english" })}`);

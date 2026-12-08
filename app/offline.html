@@ -408,7 +408,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .flHint:empty{display:none}
 .flPick{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .flPick button{text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 10px;font:inherit;cursor:pointer}
-.flPick button small{color:var(--soft)}
+.flPick button small{color:var(--soft)}.flPick .flAdded{color:var(--pen);font-weight:700}
 .flChips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 .flChips span{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--pen);color:#fff}
 .flC .body{cursor:pointer}
@@ -2383,10 +2383,12 @@ async function flSearch(){
  if(!flFound.length){$('#flHint').textContent='Nic nie znalazłem. Sprawdź tytuł albo wpisz dane ręcznie.';return}
  flFill(flFound[0]);
  const note=res.src==='claude'?'Dane uzupełnił Claude. Platformy mogą być nieaktualne, sprawdź przed oglądaniem.':(flFound[0].platforms.length?'':'Platformy nie znalazłem, możesz ją dopisać.');
- $('#flHint').innerHTML=(note?esc(note):'')+(flFound.length>1?'<div class="flPick">'+flFound.map((x,i)=>`<button type="button" data-pick="${i}" aria-pressed="${i===0}">${i===0?'✓ ':''}${esc(x.title)}${x.original&&x.original.toLowerCase()!==x.title.toLowerCase()?` <small>(${esc(x.original)})</small>`:''} <small>${esc([x.year,x.type==='serial'?'serial':'film',x.director].filter(Boolean).join(' · '))}</small></button>`).join('')+'</div>':'');
+ flPicks(note,0);
 }
-$('#flHint').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const x=flFound[+b.dataset.pick];if(!x)return;flFill(x);
- $('#flHint').querySelectorAll('[data-pick]').forEach((c,i)=>{c.setAttribute('aria-pressed',c===b);c.firstChild.textContent=(c===b?'✓ ':'')+flFound[i].title+' '})});
+/* lista wyników zostaje po dodaniu (Kamil 2026-12-08): dodane części mają znaczek, wybrana jest następna */
+const flHas=x=>data.films.some(f=>f.title.toLowerCase()===String(x.title||'').toLowerCase()&&(!x.year||!f.year||+f.year===+x.year));
+function flPicks(note,sel){$('#flHint').innerHTML=(note?esc(note):'')+(flFound.length>1?'<div class="flPick">'+flFound.map((x,i)=>`<button type="button" data-pick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)}${x.original&&x.original.toLowerCase()!==x.title.toLowerCase()?` <small>(${esc(x.original)})</small>`:''} <small>${esc([x.year,x.type==='serial'?'serial':'film',x.director].filter(Boolean).join(' · '))}</small>${flHas(x)?' <small class="flAdded">✔ na liście</small>':''}</button>`).join('')+'</div>':'')}
+$('#flHint').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;const i=+b.dataset.pick,x=flFound[i];if(!x)return;flFill(x);flPicks('',i)});
 $('#flT').addEventListener('input',()=>{clearTimeout(flTimer);if(flEdit)return;flTimer=setTimeout(flSearch,1200)});
 $('#flT').addEventListener('keydown',e=>{if(e.key==='Enter'&&!flEdit&&!$('#flYear').value&&!$('#flDir').value){e.preventDefault();clearTimeout(flTimer);flSearch()}});
 $('#flFind').addEventListener('click',()=>{clearTimeout(flTimer);flSearch()});
@@ -2401,8 +2403,13 @@ $('#flF').addEventListener('submit',e=>{
  const vals={title,type:$('#flType').value==='serial'?'serial':'film',year:n($('#flYear').value),director:$('#flDir').value.trim(),runtime:n($('#flRun').value),
   platforms:$('#flPlat').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,8),note:$('#flNote').value.trim(),seasons:n($('#flF').dataset.seasons),original:$('#flF').dataset.original||''};
  let f=flEdit&&data.films.find(x=>x.id===flEdit);
+ if(!f&&flHas(vals)){showToastPlain('„'+vals.title+'” już jest na liście');return}
  if(f)Object.assign(f,vals);else{f={id:'f'+newId(),...vals,watched:flView==='done',created:Date.now()};data.films.push(f);if(flView==='done')showToastPlain('Dodano do „Obejrzane”')}
- save('films',f);flResetForm();$('#flT').focus();renderAll();
+ save('films',f);
+ if(flEdit){flResetForm();$('#flT').focus();renderAll();return}
+ renderAll();if(flView!=='done')showToastPlain('Dodano „'+f.title+'”');
+ // nowy wpis: nie czyścimy formularza; przy serii od razu wybieramy następną część, której jeszcze nie ma
+ if(flFound.length>1){const nx=flFound.findIndex(x=>!flHas(x));if(nx>=0){flFill(flFound[nx]);flPicks('Dodano. Zaznaczona jest kolejna część: wystarczy znowu kliknąć przycisk dodawania.',nx)}else flPicks('Wszystkie części są już na liście.',-1)}
 });
 $('#flCancel').addEventListener('click',flResetForm);
 $('#flq').addEventListener('input',()=>renderFilms());

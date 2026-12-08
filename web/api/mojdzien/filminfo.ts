@@ -11,7 +11,6 @@
  */
 
 const UA = "mojdzien/1.0 (https://mojdzienn.vercel.app)";
-let dbg: string[] = [];
 const BY: Record<string, "imdb" | "rt" | "mc"> = { Q37312: "imdb", Q105584: "rt", Q150248: "mc" };
 
 function json(body: unknown, status = 200): Response {
@@ -56,7 +55,6 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
   });
   const d = await getJson(`https://${lang}.wikipedia.org/w/api.php?${sp}`);
   const pages = Object.values(d?.query?.pages ?? {}) as any[];
-  dbg.push(`${lang}: ${pages.map((p) => `${p.index}|${p.title}|${p.thumbnail?.source ? "img" : "-"}`).join(" ; ")}`);
   pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
   const want = norm(name);
   const first = want.split(" ").slice(0, 2).join(" ");
@@ -65,7 +63,15 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
   const fit = pages.filter((p) => norm(String(p.title || "")).startsWith(first) && !SEASON.test(norm(String(p.title || ""))));
   const ok = fit.find((p) => p.thumbnail?.source) || fit[0];
   if (!ok) return null;
-  return { img: String(ok.thumbnail?.source || ""), qid: String(ok.pageprops?.wikibase_item || "") };
+  // serial bez obrazka na stronie głównej (np. Suits): plakat pierwszego sezonu
+  const seasonImg = ok.thumbnail?.source
+    ? ""
+    : String(
+        pages
+          .filter((p) => p.thumbnail?.source && norm(String(p.title || "")).startsWith(first) && SEASON.test(norm(String(p.title || ""))))
+          .sort((a, b) => Number((norm(a.title).match(/\d+/) || [99])[0]) - Number((norm(b.title).match(/\d+/) || [99])[0]))[0]?.thumbnail?.source || "",
+      );
+  return { img: String(ok.thumbnail?.source || seasonImg), qid: String(ok.pageprops?.wikibase_item || "") };
 }
 
 async function ratings(qid: string): Promise<Record<string, string>> {
@@ -92,7 +98,6 @@ export async function GET(req: Request): Promise<Response> {
   const o = (u.get("o") || "").trim().slice(0, 120);
   const y = (u.get("y") || "").replace(/\D/g, "").slice(0, 4);
   const serial = u.get("s") === "1";
-  dbg = [];
   if (!t && !o) return json({ img: "", ratings: {} }, 400);
   // angielska Wikipedia, a gdy tam brak plakatu albo strony: polska (plakat z jednej, oceny z drugiej)
   const page = { img: "", qid: "" };
@@ -108,7 +113,6 @@ export async function GET(req: Request): Promise<Response> {
       /* następne źródło */
     }
   }
-  if (u.get("dbg") === "1") return json({ dbg, page }, 299);
   if (!page.img && !page.qid) return json({ img: "", ratings: {} });
   let r: Record<string, string> = {};
   try {

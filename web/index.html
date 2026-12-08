@@ -242,6 +242,7 @@ li.done .ck span{background:var(--hl);border-color:var(--hl)}
 .t{overflow-wrap:anywhere}
 li.done .t{text-decoration:line-through;color:var(--soft)}
 .when{font-size:13px;color:var(--soft);white-space:nowrap}
+html{overflow-x:clip}.main li .body{min-width:0}.flC .when,.flC .flMy,.flC .shopN{white-space:normal;overflow-wrap:anywhere}
 .when.late{color:var(--late);font-weight:500}
 .when.bell::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--hl);margin-right:6px;vertical-align:1px}
 .x{flex:none;width:44px;border:0;background:none;color:var(--soft);font-size:22px;padding:0}
@@ -265,7 +266,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .main :is(li,.ev,.szI)[data-id] :is(.pen,.x,[data-now],.szAct){display:none!important}
 .main :is(li,.ev,.szI)[data-id]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;transition:transform .15s}
 .main .lpOn{transform:scale(.97)}
-.lpBg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:300;display:flex;align-items:flex-end;justify-content:center;animation:lpIn .15s}
+.lpBg{position:fixed;inset:0;width:100vw;max-width:100%;box-sizing:border-box;background:rgba(0,0,0,.35);z-index:300;display:flex;align-items:flex-end;justify-content:center;animation:lpIn .15s}
 .lpSheet{background:var(--card,#fff);color:var(--ink);width:min(520px,100%);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));display:grid;gap:8px;box-shadow:0 -6px 24px rgba(0,0,0,.2)}
 .lpN{font-weight:700;text-align:center;color:var(--soft);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 6px 4px}
 .lpSheet button{font:inherit;font-size:16px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
@@ -2397,7 +2398,7 @@ function flPicks(note,sel){$('#flHint').innerHTML=(note?esc(note):'')+(flFound.l
  <div class="flTo"><button type="button" data-to="todo" data-i="${i}" aria-pressed="${!!f&&!f.watched}">${f&&!f.watched?'✔ ':''}🍿 Chcę obejrzeć</button><button type="button" data-to="done" data-i="${i}" aria-pressed="${!!f&&!!f.watched}">${f&&f.watched?'✔ ':''}✓ Obejrzane</button></div></div></div>`}).join('')+'</div>':'');flInfoLoad()}
 /* Plakat i oceny publiczności (Kamil 2026-12-08): /api/mojdzien/filminfo (Wikipedia + Wikidata), tylko na stronie */
 const flPubTxt=r=>{if(!r)return'';const a=[];if(r.imdb)a.push('IMDb '+r.imdb.replace('/10',''));if(r.rt)a.push('🍅 '+r.rt);if(r.mc)a.push('Metacritic '+r.mc.replace('/100',''));return a.join(' · ')};
-function flPosHtml(x){if(!grWeb())return'';const u=x.info&&/^https:\/\/upload\.wikimedia\.org\//.test(x.info.img)?x.info.img:'';
+function flPosHtml(x){if(!grWeb())return'';const u=x.info&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(x.info.img)?x.info.img:'';
  return`<div class="flPos">${u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:x.info?'🎬':'<span class="flLoad"></span>'}</div>`}
 function flInfoLoad(){if(!grWeb())return;flFound.forEach((x,i)=>{if(x.info||x.infoP)return;
  const sp=new URLSearchParams({t:x.title,o:x.original||'',y:x.year||'',s:x.type==='serial'?'1':'0'});

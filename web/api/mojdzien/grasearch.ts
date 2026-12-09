@@ -143,6 +143,16 @@ async function steamImg(id: number): Promise<string> {
   return (await ok(base + "header.jpg")) ? base + "header.jpg" : "";
 }
 
+/** Pierwszy twórca gry ze Steama (appdetails.developers). */
+async function steamDev(id: number): Promise<string> {
+  try {
+    const d = await getJson(`https://store.steampowered.com/api/appdetails?appids=${id}&l=english`);
+    return String(d?.[id]?.data?.developers?.[0] || "").slice(0, 80);
+  } catch {
+    return "";
+  }
+}
+
 export async function GET(req: Request): Promise<Response> {
   const q = (new URL(req.url).searchParams.get("q") || "").trim().slice(0, 100);
   if (q.length < 2) return json({ list: [] });
@@ -236,8 +246,10 @@ export async function GET(req: Request): Promise<Response> {
       list.splice(i, 1);
     }
     // 3c) części, których nie ma w Wikidata (np. Kingdom Rush 5: Alliance): gry ze Steama z wpisanym tekstem w tytule
+    let stItems: any[] = [];
     try {
       const st = await getJson(`https://store.steampowered.com/api/storesearch/?${new URLSearchParams({ term: q, cc: "pl", l: "english" })}`);
+      stItems = ((st?.items ?? []) as any[]).filter((x) => Number.isInteger(x?.id));
       const have = new Set(list.map((x) => dupKey(x.title)));
       const add = ((st?.items ?? []) as any[])
         .filter((x) => Number.isInteger(x?.id) && (!x.type || x.type === "app") && !/soundtrack|\bost\b|demo|artbook|upgrade|\bdlc\b|\bpack\b|bundle|season pass|expansion/i.test(String(x?.name || "")))
@@ -254,6 +266,17 @@ export async function GET(req: Request): Promise<Response> {
     } catch {
       /* bez Steama */
     }
+    // 3d) twórcy ze Steama, gdy Wikidata ich nie zna (Kamil 2026-12-09: Diner Bros bez twórców)
+    await Promise.all(
+      list
+        .filter((x) => !x.dev)
+        .sort((a, b) => Number(dupKey(b.title) === dupKey(q)) - Number(dupKey(a.title) === dupKey(q)))
+        .slice(0, 6)
+        .map(async (x) => {
+          const id = x.qid.startsWith("steam") ? Number(x.qid.slice(5)) : stItems.find((s) => steamBase(String(s?.name || "")) === dupKey(x.title))?.id;
+          if (id) x.dev = await steamDev(id);
+        }),
+    );
     // gra bez serii w Wikidata, a z nazwą serii w tytule (Kingdom Rush 6) trafia do tej serii
     const serNames = [...new Set(list.map((x) => x.series).filter(Boolean))].sort((a, b) => b.length - a.length);
     list.forEach((x) => {

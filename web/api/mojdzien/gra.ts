@@ -145,6 +145,8 @@ async function difmark(title: string, platform: string, launcher = "") {
     if (rest && !pw.test(rest) && !pw.test(rest.replace(/-(account|key|global|europe|eu|row)$/, ""))) continue;
     // z launcherem: oferta musi się na nim aktywować, a po tytule same słowa platformy/regionu
     if (lw && (!lw.test(rest) || !rest.split("-").every((w) => DM_OK.has(w)))) continue;
+    // na launcherach PC tylko klucze na własne konto (współdzielone „konta” Difmarka odpadają)
+    if (lw && m[2] !== "buy-cheap" && !/xbox|ps|playstation|nintendo/.test(launcher.toLowerCase())) continue;
     if (cands.some((c) => c.path === m[1])) continue;
     cands.push({ path: m[1], keys: m[2] === "buy-cheap" });
   }

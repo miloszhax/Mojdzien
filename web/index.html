@@ -2817,7 +2817,7 @@ function renderWatch(){
  if(!watch){el.innerHTML='';return}
  const ck=(promo&&promo.checked&&typeof promo.checked==='object')?promo.checked:{};
  const ckN={};for(const k in ck)ckN[normShop(k)]=String(ck[k]);
- el.innerHTML=watch.map((w,i)=>{const d=ckN[normShop(w)];return`<span class="pwC">${esc(w)} <small>${d?'sprawdzono '+esc(nice(d)):'czeka na sprawdzenie'}</small><button type="button" data-pwdel="${i}" aria-label="Usuń ${esc(w)}">×</button></span>`}).join('');
+ el.innerHTML=watch.map((w,i)=>{const d=ckN[normShop(w)];return`<span class="pwC">${esc(w)} ${d?'':'<small>czeka na sprawdzenie</small>'}<button type="button" data-pwdel="${i}" aria-label="Usuń ${esc(w)}">×</button></span>`}).join('');
 }
 async function setWatch(list){
  const prev=watch;watch=list;renderWatch();renderPromo();
@@ -2840,7 +2840,8 @@ function renderPromo(){
  if(watch&&!watch.length){box.innerHTML='<p class="empty">Wpisz sklep powyżej, a Claude poszuka dla niego promocji.</p>';return}
  const ws=new Set((watch||[]).map(normShop));
  const items=(promo&&Array.isArray(promo.items)?promo.items:[]).filter(x=>x&&typeof x==='object'&&(!watch||ws.has(normShop(x.shop)))&&(!x.exp||String(x.exp)>=td)&&(!q||(String(x.shop)+' '+String(x.code||'')+' '+String(x.what)).toLowerCase().includes(q)));
- $('#promoUpd').textContent=promo&&promo.updated?'· zaktualizowano '+nice(String(promo.updated)):'';
+ // jedna data dla wszystkich sklepów (Kamil 2026-12-09: sprawdzane są w tej samej chwili)
+ $('#promoUpd').textContent=promo&&promo.updated?'· wszystkie sklepy sprawdzono '+nice(String(promo.updated)):'';
  if(!items.length){box.innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':'Na razie brak potwierdzonych promocji dla Twoich sklepów. Lista odświeża się codziennie około 10:00.')+'</p>';return}
  box.innerHTML='<ul>'+items.map((x,i)=>{const u=safeUrl(x.url),left=x.exp?Math.round((parseLocal(String(x.exp))-parseLocal(td))/864e5):null;
   const w=x.exp?(left===0?'tylko dziś!':left===1?'do jutra':'do '+nice(String(x.exp))):'bez daty końca';

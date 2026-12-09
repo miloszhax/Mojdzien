@@ -255,7 +255,7 @@ li.done .t{text-decoration:line-through;color:var(--soft)}
 /* Kamil 2026-12-09: znaczki gry na całą szerokość karty, pod tytułem i okładką */
 .main li.grC{flex-wrap:wrap}.grFoot{flex:1 1 100%;min-width:0;display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.grFoot:empty{display:none}.grFoot>*{margin:0!important}.grFoot>.grPr{display:contents}.grDlcN .grPr{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 0}.grFoot .grMore,.grFoot .dtD,.grFoot .grDlc{flex-basis:100%}
 .grRt{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.grRt span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--soft)}
-.grStu{font-size:14px;margin:10px 0 4px;color:var(--soft);font-weight:600}.grStu small{font-weight:400}
+.grDevT{font-size:11.5px;color:var(--soft);font-weight:600;margin-bottom:1px}.grStu{font-size:14px;margin:10px 0 4px;color:var(--soft);font-weight:600}.grStu small{font-weight:400}
 html{overflow-x:clip}.main li .body{min-width:0}.flC .when,.flC .flMy,.flC .shopN{white-space:normal;overflow-wrap:anywhere}
 .when.late{color:var(--late);font-weight:500}
 .when.bell::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--hl);margin-right:6px;vertical-align:1px}
@@ -1702,7 +1702,7 @@ function grDlcSheet(g){document.querySelectorAll('.grDlcBg').forEach(x=>x.remove
 function grDev(g){if(g.dev)return g.dev;const o=g.series&&data.games.find(y=>y.dev&&y.series===g.series);return o?o.dev:''}
 function grStudios(items,li){const by=new Map();items.forEach(g=>{const d=grDev(g),k=d.toLowerCase();if(!d)return;if(!by.has(k))by.set(k,{name:d,items:[]});by.get(k).items.push(g)});
  const big=[...by.values()].filter(x=>x.items.length>=2),inBig=new Set(big.flatMap(x=>x.items.map(g=>g.id))),rest=items.filter(g=>!inBig.has(g.id));
- return big.map(x=>`<h3 class="grStu">🏢 ${esc(x.name)} <small>${x.items.length}</small></h3><ul>${x.items.map(li).join('')}</ul>`).join('')+(rest.length?(big.length?'<h3 class="grStu">Inne</h3>':'')+`<ul>${rest.map(li).join('')}</ul>`:'')}
+ return big.map(x=>`<h3 class="grStu">🏢 ${esc(x.name)} <small>${x.items.length}</small></h3><ul>${x.items.map(g=>li(g)).join('')}</ul>`).join('')+(rest.length?(big.length?'<h3 class="grStu">Inne</h3>':'')+`<ul>${rest.map(g=>li(g,true)).join('')}</ul>`:'')}
 function renderGry(){
  if(!$('#grL'))return;
  // Kamil 2026-12-09: gry z platformą „Steam” (wpisane przed wyszukiwarką) mają platformę PC i launcher Steam
@@ -1721,12 +1721,12 @@ function renderGry(){
   else L.sort((a,b)=>(!pr(a))-(!pr(b))||(so==='cheap'?pr(a)-pr(b):pr(b)-pr(a)));}
  if(grView==='buy')setTimeout(grStale,0);
  if(!L.length){$('#grL').innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':grView==='done'?'Nic jeszcze nie jest ukończone. Odhacz kółkiem grę z listy „Chcę przejść”.':grView==='buy'?'Lista „Chcę kupić” jest pusta. Dopisz grę powyżej, a sprawdzę, gdzie jest najtaniej. 🛒':'Lista „Chcę przejść” jest pusta. Dopisz grę powyżej. 🎮')+'</p>';return}
- const li=g=>{const meta=[grView==='todo'&&g.now&&grLaunch(g)!=='Brak'?'🚀 '+grLaunch(g):'',g.platform&&!/^(pc|komputer|windows)$/i.test(String(g.platform).trim())?'🎮 '+g.platform:'',g.done&&g.doneAt?'ukończona '+nice(g.doneAt)+(String(g.doneAt).slice(0,4)!==today().slice(0,4)?' '+String(g.doneAt).slice(0,4):''):'',].filter(Boolean).join(' · ');const crit=grCrit(g.pub),mine=grR10(g),canR=grView!=='buy',ro=canR&&grRateOpen.has(g.id);
+ const li=(g,sd)=>{const meta=[grView==='todo'&&g.now&&grLaunch(g)!=='Brak'?'🚀 '+grLaunch(g):'',g.platform&&!/^(pc|komputer|windows)$/i.test(String(g.platform).trim())?'🎮 '+g.platform:'',g.done&&g.doneAt?'ukończona '+nice(g.doneAt)+(String(g.doneAt).slice(0,4)!==today().slice(0,4)?' '+String(g.doneAt).slice(0,4):''):'',].filter(Boolean).join(' · ');const crit=grCrit(g.pub),mine=grR10(g),canR=grView!=='buy',ro=canR&&grRateOpen.has(g.id);
   // Kamil 2026-12-09: ocena na karcie, stuknięcie rozwija wybór 1-10 (bez edycji i bez przytrzymania)
   const myB=canR?`<button type="button" class="grRateB" data-rate aria-expanded="${ro}">⭐ ${mine?'Moja ocena '+mine+'/10':'Oceń'} ${ro?'▲':'▼'}</button>`:(mine?`<span>⭐ Moja ocena ${mine}/10</span>`:'');
   const rt=myB||crit?`<div class="grRt">${myB}${crit?`<span>📰 Ocena krytyków ${crit}</span>`:''}</div>${ro?`<div class="grRateG">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" data-r="${n}" aria-pressed="${n===mine}">${n}</button>`).join('')}${mine?'<button type="button" data-r="0" class="grRate0">Usuń ocenę</button>':''}</div>`:''}`:'';
   return`<li class="flC grC${g.done?' done':''}${fx(g.id)}" data-id="${esc(g.id)}"><button class="ck" data-tog aria-label="${g.done?'Przenieś do „Chcę przejść”':g.buy?'Kupione, przenieś do „Chcę przejść”':'Oznacz jako ukończoną'}"><span>${g.done?'✓':''}</span></button>
-  ${zmSafe(g.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(g.img))}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.title)}</div>${meta?`<div class="when">${esc(meta)}</div>`:''}</div>
+  ${zmSafe(g.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(g.img))}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body" data-edit title="Kliknij, aby edytować">${sd===true&&grDev(g)?`<div class="grDevT">🏢 ${esc(grDev(g))}</div>`:''}<div class="shopN">${esc(g.title)}</div>${meta?`<div class="when">${esc(meta)}</div>`:''}</div>
   ${Array.isArray(g.dlc)&&g.dlc.length?`<button class="grDlcLp" data-dlcm type="button">🧩 DLC (${g.dlc.filter(d=>d.own).length}/${g.dlc.length} kupione)</button>`:''}<button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button>
   <div class="grFoot">${rt}${g.note?grMoreHtml(`<div class="dtD">${esc(g.note)}</div>`,g.note.length>70||/\n/.test(g.note)):''}${grView==='buy'?grPriceHtml(g)+'<button type="button" class="grBought" data-tog>✅ Kupione → Chcę przejść</button>':''}${grView==='todo'?`<button type="button" class="grBought" data-now>${g.now?'⏸ Już nie gram':'▶️ Teraz w to gram'}</button>`:''}${grDlcHtml(g)}</div></li>`};
  // Każda zakładka: osobna tabelka dla każdego launchera (Kamil 2026-12-09: Steam zamiast „PC”); przy „Brak” platforma
@@ -1734,7 +1734,7 @@ function renderGry(){
  const gs=[...grp.entries()].sort((a,b)=>(a[0]==='')-(b[0]==='')||b[1].items.length-a[1].items.length||a[1].name.localeCompare(b[1].name,'pl'));
  const NOW=grView==='todo'?L.filter(g=>g.now).sort((a,b)=>b.now-a.now):[];
  setTimeout(grBackfill,400);setTimeout(grDlcFill,1500);
- $('#grL').innerHTML=(NOW.length?`<div class="grNow"><h2>▶️ Teraz przechodzę <small>${NOW.length}</small></h2><ul>${NOW.map(g=>li(g).replace('class="flC','class="flC grNowC')).join('')}</ul></div>`:'')+gs.map(([k,v])=>`<h2>${k?'🎮 ':''}${esc(v.name)} <small>${v.items.length}</small></h2>${grStudios(v.items,li)}`).join('');
+ $('#grL').innerHTML=(NOW.length?`<div class="grNow"><h2>▶️ Teraz przechodzę <small>${NOW.length}</small></h2><ul>${NOW.map(g=>li(g,true).replace('class="flC','class="flC grNowC')).join('')}</ul></div>`:'')+gs.map(([k,v])=>`<h2>${k?'🎮 ':''}${esc(v.name)} <small>${v.items.length}</small></h2>${grStudios(v.items,li)}`).join('');
 }
 $('#grL').addEventListener('click',e=>{
  const mo=e.target.closest('[data-more]');if(mo){grMoreToggle(mo);return}

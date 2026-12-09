@@ -205,7 +205,7 @@ async function dlcList(title: string, sid: number) {
   }
   if (!list.length) {
     try {
-      const a = (await get(`https://store.steampowered.com/api/appdetails?appids=${id}&filters=basic&l=polish`)) as Record<string, { data?: { dlc?: number[] } }>;
+      const a = (await get(`https://store.steampowered.com/api/appdetails?appids=${id}&cc=pl&l=polish`)) as Record<string, { data?: { dlc?: number[] } }>;
       const ids = (a?.[id]?.data?.dlc || []).slice(0, 40);
       const names = await Promise.all(
         ids.map((x) =>

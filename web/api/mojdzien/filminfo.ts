@@ -39,7 +39,27 @@ const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Strona Wikipedii, której tytuł zaczyna się jak szukany film (żeby nie wziąć przypadkowego artykułu). */
-async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: boolean): Promise<{ img: string; qid: string } | null> {
+const LOGO = /logo|title[_ ]?card|intertitle|wordmark|\.svg$/i;
+
+/** Obrazek strony o dokładnym tytule (np. „The Rookie season 1”). */
+async function pageImg(lang: "en" | "pl", titles: string[]): Promise<string> {
+  const sp = new URLSearchParams({ action: "query", format: "json", titles: titles.join("|"), prop: "pageimages", piprop: "thumbnail", pithumbsize: "342", pilicense: "any", redirects: "1" });
+  const d = await getJson(`https://${lang}.wikipedia.org/w/api.php?${sp}`);
+  const pages = Object.values(d?.query?.pages ?? {}) as any[];
+  return String(pages.find((p) => p?.thumbnail?.source && !LOGO.test(p.thumbnail.source))?.thumbnail?.source || "");
+}
+
+/** Liczba sezonów z infoboksu artykułu (num_seasons / liczba sezonów), aktualniejsza niż Wikidata i AI. */
+async function infoboxSeasons(lang: "en" | "pl", title: string): Promise<number | null> {
+  const sp = new URLSearchParams({ action: "query", format: "json", prop: "revisions", rvprop: "content", rvslots: "main", rvsection: "0", titles: title, redirects: "1" });
+  const d = await getJson(`https://${lang}.wikipedia.org/w/api.php?${sp}`);
+  const page = (Object.values(d?.query?.pages ?? {}) as any[])[0];
+  const txt = String(page?.revisions?.[0]?.slots?.main?.["*"] ?? page?.revisions?.[0]?.["*"] ?? "");
+  const m = /\|\s*(?:num_seasons|liczba sezonów|sezony)\s*=\s*(?:\{\{[^|}]*\|)?\s*(\d{1,3})/i.exec(txt);
+  return m ? Number(m[1]) : null;
+}
+
+async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: boolean): Promise<{ img: string; qid: string; title: string } | null> {
   const kind = lang === "en" ? (serial ? "TV series" : "film") : serial ? "serial" : "film";
   const sp = new URLSearchParams({
     action: "query",
@@ -71,7 +91,14 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
           .filter((p) => p.thumbnail?.source && norm(String(p.title || "")).startsWith(first) && SEASON.test(norm(String(p.title || ""))))
           .sort((a, b) => Number((norm(a.title).match(/\d+/) || [99])[0]) - Number((norm(b.title).match(/\d+/) || [99])[0]))[0]?.thumbnail?.source || "",
       );
-  return { img: String(ok.thumbnail?.source || seasonImg), qid: String(ok.pageprops?.wikibase_item || "") };
+  let img = String(ok.thumbnail?.source || seasonImg);
+  // serial z logo zamiast plakatu (np. The Rookie): plakat pierwszego sezonu
+  if (serial && (!img || LOGO.test(img))) {
+    const t = String(ok.title || "").replace(/\s*\((?:TV series|serial telewizyjny)\)$/i, "");
+    const alt = await pageImg(lang, lang === "en" ? [`${t} season 1`, `${t} (season 1)`, `${ok.title} season 1`] : [`${t} (sezon 1)`]).catch(() => "");
+    if (alt) img = alt;
+  }
+  return { img, qid: String(ok.pageprops?.wikibase_item || ""), title: String(ok.title || "") };
 }
 
 async function ratings(qid: string): Promise<Record<string, string>> {
@@ -100,7 +127,7 @@ export async function GET(req: Request): Promise<Response> {
   const serial = u.get("s") === "1";
   if (!t && !o) return json({ img: "", ratings: {} }, 400);
   // angielska Wikipedia, a gdy tam brak plakatu albo strony: polska (plakat z jednej, oceny z drugiej)
-  const page = { img: "", qid: "" };
+  const page = { img: "", qid: "", title: "", lang: "" as "" | "en" | "pl" };
   for (const [lang, name] of [["en", o || t], ["pl", t]] as const) {
     if (!name || (page.img && page.qid)) continue;
     try {
@@ -108,12 +135,25 @@ export async function GET(req: Request): Promise<Response> {
       if (p) {
         page.img ||= p.img;
         page.qid ||= p.qid;
+        if (!page.title) {
+          page.title = p.title;
+          page.lang = lang;
+        }
       }
     } catch {
       /* następne źródło */
     }
   }
   if (!page.img && !page.qid) return json({ img: "", ratings: {} });
+  // aktualna liczba sezonów (Kamil 2026-12-09: The Rookie ma 8, a pokazywało 6)
+  let seasons: number | null = null;
+  if (serial && page.title && page.lang) {
+    try {
+      seasons = await infoboxSeasons(page.lang, page.title);
+    } catch {
+      /* bez sezonów */
+    }
+  }
   let r: Record<string, string> = {};
   try {
     r = await ratings(page.qid);
@@ -121,5 +161,5 @@ export async function GET(req: Request): Promise<Response> {
     /* bez ocen */
   }
   console.log("filminfo", t || o, y, page.img ? "img" : "-", Object.keys(r).join(",") || "-");
-  return json({ img: page.img, ratings: r });
+  return json({ img: page.img, ratings: r, ...(seasons ? { seasons } : {}) });
 }

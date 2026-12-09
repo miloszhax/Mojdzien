@@ -428,6 +428,8 @@ li.done .codeB{opacity:.5}
 .promo summary small{font-weight:400;color:var(--soft);margin-left:6px;font-size:13px}
 .promo .note{font-size:13px;color:var(--soft);margin:0 0 8px}
 .promo ul{border-top-color:var(--line)}
+/* karty promocji: sklep, krótkie warunki (2 linijki), kod pod spodem (Kamil 2026-12-09) */
+.main li.pC{display:block}.pC .body{min-width:0;width:100%}.pC .pW{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;overflow-wrap:break-word;word-break:normal}.pC .pAct{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.pC .pAct:empty{display:none}.pC .codeB{max-width:100%;padding:4px 10px;font-size:14px}.pC .chip{padding:4px 10px;font-size:13px}
 #pwF{margin:4px 0 10px}
 .pwChips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .pwC{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:20px;border:1px solid var(--line);background:var(--paper);font-size:14px}
@@ -2831,8 +2833,8 @@ function renderPromo(){
  if(!items.length){box.innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':'Na razie brak potwierdzonych promocji dla Twoich sklepów. Lista odświeża się codziennie około 10:00.')+'</p>';return}
  box.innerHTML='<ul>'+items.map((x,i)=>{const u=safeUrl(x.url),left=x.exp?Math.round((parseLocal(String(x.exp))-parseLocal(td))/864e5):null;
   const w=x.exp?(left===0?'tylko dziś!':left===1?'do jutra':'do '+nice(String(x.exp))):'bez daty końca';
-  return`<li class="codeC" data-pi="${i}"><div class="body"><div class="shopN">${esc(x.shop)}</div><div class="t">${esc(x.what)}</div><div class="when ${left!==null&&left<=2?'late':''}">${esc(w)}</div></div>
-  ${x.code?`<button type="button" class="codeB" data-pcopy>${esc(x.code)}</button><button type="button" class="chip" data-psave title="Zapisz w moich kodach">Zapisz</button>`:u?`<a class="chip link" href="${esc(u)}" target="_blank" rel="noopener">Zobacz</a>`:''}</li>`}).join('')+'</ul>';
+  return`<li class="codeC pC" data-pi="${i}"><div class="body"><div class="shopN">${esc(x.shop)}</div><div class="t pW" title="${esc(x.what)}">${esc(x.what)}</div><div class="when ${left!==null&&left<=2?'late':''}">${esc(w)}</div>
+  <div class="pAct">${x.code?`<button type="button" class="codeB" data-pcopy>${esc(x.code)}</button><button type="button" class="chip" data-psave title="Zapisz w moich kodach">Zapisz</button>`:u?`<a class="chip link" href="${esc(u)}" target="_blank" rel="noopener">Zobacz</a>`:''}</div></div></li>`}).join('')+'</ul>';
  promoItems=items;
 }
 let promoItems=[];

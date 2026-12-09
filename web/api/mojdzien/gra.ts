@@ -135,7 +135,7 @@ async function difmark(title: string, platform: string, launcher = "") {
   const re = /href="(\/pl\/(buy-cheap|buy-console-account)-([a-z0-9-]+)-(\d+))"/g;
   const lw = launcherWord(launcher);
   const pw = lw ? /^[a-z0-9-]+$/ : platWords(platform);
-  type Cand = { path: string; keys: boolean };
+  type Cand = { path: string; keys: boolean; check: boolean };
   const cands: Cand[] = [];
   for (const m of list.matchAll(re)) {
     const slug = m[3];
@@ -144,11 +144,12 @@ async function difmark(title: string, platform: string, launcher = "") {
     // tylko ta gra (bez innych części i dodatków): po tytule zostaje sama platforma
     if (rest && !pw.test(rest) && !pw.test(rest.replace(/-(account|key|global|europe|eu|row)$/, ""))) continue;
     // z launcherem: oferta musi się na nim aktywować, a po tytule same słowa platformy/regionu
-    if (lw && (!lw.test(rest) || !rest.split("-").every((w) => DM_OK.has(w)))) continue;
+    // a launcher sprawdzamy w adresie albo (gdy jest samo „pc”) w kategorii produktu na jego stronie
+    if (lw && !rest.split("-").every((w) => DM_OK.has(w))) continue;
     // na launcherach PC tylko klucze na własne konto (współdzielone „konta” Difmarka odpadają)
     if (lw && m[2] !== "buy-cheap" && !/xbox|ps|playstation|nintendo/.test(launcher.toLowerCase())) continue;
     if (cands.some((c) => c.path === m[1])) continue;
-    cands.push({ path: m[1], keys: m[2] === "buy-cheap" });
+    cands.push({ path: m[1], keys: m[2] === "buy-cheap", check: !!lw && !lw.test(rest) });
   }
   // najpierw klucze (buy-cheap), potem konta
   cands.sort((a, b) => Number(b.keys) - Number(a.keys));
@@ -158,6 +159,13 @@ async function difmark(title: string, platform: string, launcher = "") {
       const low = /"lowPrice"\s*:\s*"?([\d.]+)/.exec(page);
       const cur = /"priceCurrency"\s*:\s*"([A-Z]{3})"/.exec(page);
       if (!low) continue;
+      if (c.check) {
+        // okruszki strony: „Klucze do Gier › Steam” = .../buy-game-keys/steam-games
+        const bi = page.indexOf("breadcrumbs");
+        const crumbs = bi < 0 ? "" : page.slice(bi, bi + 800);
+        const cats = [...crumbs.matchAll(/buy-game-keys\\?\/([a-z0-9-]+)/g)].map((m) => m[1]).join(" ");
+        if (!lw || !lw.test(cats.replace(/ /g, "-"))) continue;
+      }
       const price = Number(low[1]);
       const currency = cur ? cur[1] : "USD";
       const rate = currency === "USD" ? await rateUsdPln() : 0;
@@ -178,13 +186,6 @@ async function difmark(title: string, platform: string, launcher = "") {
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
   const dm = (sp.get("dm") || "").trim().slice(0, 100);
-  if (dm && sp.get("dbg") === "1") {
-    const list = await html(`https://difmark.com/pl/products?name=${encodeURIComponent(dm)}`);
-    const hrefs = [...list.matchAll(/href="(\/pl\/(buy-cheap|buy-console-account)-[a-z0-9-]+-\d+)"/g)].map((m) => m[1]).slice(0, 15);
-    const pg = hrefs[0] ? await html("https://difmark.com" + hrefs[0]) : "";
-    const snip = [...pg.matchAll(/.{0,120}(steam|platform|aktywac)[^<]{0,120}/gi)].map((m) => m[0].replace(/\s+/g, " ")).slice(0, 15);
-    return json({ hrefs, snip });
-  }
   if (dm) {
     try {
       const r = await difmark(dm, (sp.get("p") || "").slice(0, 40), (sp.get("l") || "").slice(0, 40));

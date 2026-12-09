@@ -1767,7 +1767,7 @@ const grCrit=r=>{if(!r)return 0;const v=[+r.mc,+r.oc].filter(x=>x>0&&x<=100);ret
 const grPubTxt=r=>{const n=grCrit(r);return n?'Ocena krytyków '+n:''};
 const grInfoOf=x=>({img:zmSafe(x.img)||'',pub:x.ratings&&typeof x.ratings==='object'?{mc:String(x.ratings.mc||''),oc:String(x.ratings.oc||'')}:{},year:+x.year||null,dev:String(x.dev||'').slice(0,60),series:String(x.series||'').slice(0,80)});
 const GR_TO=[['buy','🛒 Kupić'],['todo','🎮 Przejść'],['done','🏆 Ukończone']],GR_LAB={buy:'„Chcę kupić”',todo:'„Chcę przejść”',done:'„Ukończone”'};
-async function grFetch(q){const r=await fetch('/api/mojdzien/grasearch?v=3&q='+encodeURIComponent(q),{cache:'force-cache'});if(!r.ok)throw 0;const j=await r.json();
+async function grFetch(q){const r=await fetch('/api/mojdzien/grasearch?v=4&q='+encodeURIComponent(q),{cache:'force-cache'});if(!r.ok)throw 0;const j=await r.json();
  return(Array.isArray(j.list)?j.list:[]).filter(x=>x&&x.title).map(x=>({title:String(x.title).slice(0,120),year:+x.year||null,platforms:(Array.isArray(x.platforms)?x.platforms:[]).map(String).slice(0,8),img:String(x.img||''),ratings:x.ratings||{},series:String(x.series||''),dev:String(x.dev||'')}))}
 function grPicks(note,sel){$('#grHint').innerHTML=(note?esc(note):'')+(grFound.length?'<div class="flPick">'+grFound.map((x,i)=>{const g=grGet(x),in_=g&&grIn(g),u=zmSafe(x.img),pt=grPubTxt(x.ratings);
  return`<div class="flRow"><div class="flPos">${u?`<img src="${esc(u)}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:'🎮'}</div><div class="flRowB"><button type="button" data-gpick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)} <small>${esc([x.year,x.platforms.slice(0,2).join(', ')].filter(Boolean).join(' · '))}</small>${pt?`<small class="flPub">⭐ ${esc(pt)}</small>`:''}</button>${x.platforms.length>2||x.series?grMoreHtml(`<small class="grX">${x.platforms.length>2?'Platformy: '+esc(x.platforms.join(', ')):''}${x.series?`<br>Seria: ${esc(x.series)}`:''}</small>`,true):''}
@@ -1797,9 +1797,9 @@ function grMatch(L,title){const k=grKey(title),b=t=>grKey(t).replace(/(\s(td|hd)
  return L.find(y=>grKey(y.title)===k)||L.find(y=>b(y.title)===b(title))
   ||L.filter(y=>{const yk=grKey(y.title);return yk.startsWith(k+' ')||k.startsWith(yk+' ')}).sort((a,c)=>Math.abs(grKey(a.title).length-k.length)-Math.abs(grKey(c.title).length-k.length))[0]||null}
 // okładki i oceny dla gier wpisanych ręcznie lub wcześniej (Kamil 2026-12-09: mają wyglądać jak z wyszukiwarki); gi=2 = już sprawdzone
-async function grBackfill(){if(grBfBusy||!grWeb())return;const L=data.games.filter(g=>g.title&&(g.gi||0)<3).slice(0,4);if(!L.length)return;grBfBusy=true;let ch=0;
+async function grBackfill(){if(grBfBusy||!grWeb())return;const L=data.games.filter(g=>g.title&&((g.gi||0)<3||!g.dev&&(g.gi||0)<4)).slice(0,4);if(!L.length)return;grBfBusy=true;let ch=0;
  for(const g of L){let x=null;try{x=grMatch(await grFetch(g.title),g.title)}catch(e){break}
-  const inf=x?grInfoOf(x):null;if(x&&grKey(x.title)===grKey(g.title))g.title=x.title;g.gi=3;
+  const inf=x?grInfoOf(x):null;if(x&&grKey(x.title)===grKey(g.title))g.title=x.title;g.gi=4;
   if(inf){if(!zmSafe(g.img))g.img=inf.img;if(!g.pub||!Object.values(g.pub).some(Boolean))g.pub=inf.pub;g.year=g.year||inf.year||null;g.dev=g.dev||inf.dev;g.series=g.series||inf.series}
   if(g.pub===undefined)g.pub={};save('games',g);ch=1}
  grBfBusy=false;if(ch){renderGry();setTimeout(grBackfill,300)}}

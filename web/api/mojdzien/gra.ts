@@ -50,8 +50,104 @@ async function deals(steamId: number) {
   }
 }
 
+/* ---------- Difmark (Kamil 2026-12-09): najtańsza oferta klucza i link ---------- */
+const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131 Safari/537.36";
+let usdPln: { v: number; at: number } | null = null;
+
+async function html(url: string): Promise<string> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 9000);
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": BROWSER_UA, Accept: "text/html", "Accept-Language": "pl,en;q=0.8" }, signal: ctl.signal });
+    if (!r.ok) throw new Error(`${url} ${r.status}`);
+    return await r.text();
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Kurs USD→PLN z NBP (tabela A), w pamięci 6 h. */
+async function rateUsdPln(): Promise<number> {
+  if (usdPln && Date.now() - usdPln.at < 6 * 3600e3) return usdPln.v;
+  try {
+    const j = (await get("https://api.nbp.pl/api/exchangerates/rates/a/usd/?format=json")) as { rates?: { mid?: number }[] };
+    const v = Number(j?.rates?.[0]?.mid);
+    if (v > 1 && v < 10) usdPln = { v, at: Date.now() };
+  } catch {
+    /* zostaje stary kurs albo brak */
+  }
+  return usdPln?.v ?? 0;
+}
+
+const slugify = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/** Słowa platformy w adresie Difmarka (koniec sluga przed id). */
+function platWords(p: string): RegExp {
+  const x = p.toLowerCase();
+  if (/xbox/.test(x)) return /^(xbox[-a-z0-9]*|xb1|xbox-one[-a-z]*)$/;
+  if (/ps ?5|playstation ?5/.test(x)) return /^(ps5|psn[-a-z0-9]*|playstation[-a-z0-9]*)$/;
+  if (/ps ?4|playstation/.test(x)) return /^(ps4|psn[-a-z0-9]*|playstation[-a-z0-9]*)$/;
+  if (/switch|nintendo/.test(x)) return /^(nintendo[-a-z0-9]*|switch[-a-z0-9]*)$/;
+  return /^(pc|steam|pc-steam|steam-key|pc-steam-key|epic[-a-z]*|gog|pc-gog)$/;
+}
+
+async function difmark(title: string, platform: string) {
+  const want = slugify(title);
+  if (!want) return null;
+  const list = await html(`https://difmark.com/pl/products?name=${encodeURIComponent(title)}`);
+  const re = /href="(\/pl\/(buy-cheap|buy-console-account)-([a-z0-9-]+)-(\d+))"/g;
+  const pw = platWords(platform);
+  type Cand = { path: string; keys: boolean };
+  const cands: Cand[] = [];
+  for (const m of list.matchAll(re)) {
+    const slug = m[3];
+    if (!slug.startsWith(want + "-") && slug !== want) continue;
+    const rest = slug.slice(want.length + 1);
+    // tylko ta gra (bez innych części i dodatków): po tytule zostaje sama platforma
+    if (rest && !pw.test(rest) && !pw.test(rest.replace(/-(account|key|global|europe|eu|row)$/, ""))) continue;
+    if (cands.some((c) => c.path === m[1])) continue;
+    cands.push({ path: m[1], keys: m[2] === "buy-cheap" });
+  }
+  // najpierw klucze (buy-cheap), potem konta
+  cands.sort((a, b) => Number(b.keys) - Number(a.keys));
+  for (const c of cands.slice(0, 3)) {
+    try {
+      const page = await html("https://difmark.com" + c.path);
+      const low = /"lowPrice"\s*:\s*"?([\d.]+)/.exec(page);
+      const cur = /"priceCurrency"\s*:\s*"([A-Z]{3})"/.exec(page);
+      if (!low) continue;
+      const price = Number(low[1]);
+      const currency = cur ? cur[1] : "USD";
+      const rate = currency === "USD" ? await rateUsdPln() : 0;
+      return {
+        url: "https://difmark.com" + c.path,
+        price,
+        currency,
+        pln: currency === "PLN" ? price : rate ? Math.round(price * rate * 100) / 100 : 0,
+        kind: c.keys ? "klucz" : "konto",
+      };
+    } catch {
+      /* następny kandydat */
+    }
+  }
+  return { url: `https://difmark.com/pl/products?name=${encodeURIComponent(title)}`, none: true };
+}
+
 export async function GET(request: Request): Promise<Response> {
-  const q = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 100);
+  const sp = new URL(request.url).searchParams;
+  const dm = (sp.get("dm") || "").trim().slice(0, 100);
+  if (dm) {
+    try {
+      const r = await difmark(dm, (sp.get("p") || "").slice(0, 40));
+      console.log("difmark", dm, r && "price" in r ? r.price : "-");
+      return json({ difmark: r });
+    } catch (e) {
+      console.log("difmark blad", dm, String(e));
+      return json({ difmark: null, error: "blad" }, 502);
+    }
+  }
+  const q = (sp.get("q") || "").trim().slice(0, 100);
   if (q.length < 2) return json({ results: [] });
   try {
     const s = (await get(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&cc=pl&l=polish`)) as { items?: SteamItem[] };

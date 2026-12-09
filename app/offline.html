@@ -1588,16 +1588,20 @@ function grLabel(){return grEdit?'Zapisz zmiany':grView==='done'?'Dodaj do „Uk
 const grWeb=()=>WEB&&!!API&&location.protocol!=='file:';
 const grMoney=(v,c)=>c==='USD'?'$'+v.toFixed(2):v.toFixed(2).replace('.',',')+' zł';
 async function grCheck(g){
- const r=await fetch('/api/mojdzien/gra?q='+encodeURIComponent(g.title),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();
+ // Difmark równolegle (Kamil 2026-12-09): najtańszy klucz i link; błąd Difmarka nie psuje reszty cen
+ const dmP=fetch('/api/mojdzien/gra?dm='+encodeURIComponent(g.title)+'&p='+encodeURIComponent(g.platform||''),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>j&&j.difmark||null).catch(()=>null);
+ const r=await fetch('/api/mojdzien/gra?q='+encodeURIComponent(g.title),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();const dm=await dmP;
  const t=g.title.toLowerCase(),L=Array.isArray(j.results)?j.results:[];const x=L.find(y=>String(y.title).toLowerCase()===t)||L[0];
- g.price=x?{title:String(x.title).slice(0,120),steam:x.steam||null,deals:Array.isArray(x.deals)?x.deals.slice(0,3):[],at:today()}:{none:true,at:today()};save('games',g);
+ g.price=x?{title:String(x.title).slice(0,120),steam:x.steam||null,deals:Array.isArray(x.deals)?x.deals.slice(0,3):[],at:today()}:{none:true,at:today()};
+ if(dm&&/^https:\/\/difmark\.com\//.test(String(dm.url||'')))g.price.dm={url:String(dm.url),price:+dm.price||0,currency:String(dm.currency||'USD').slice(0,3),pln:+dm.pln||0,kind:String(dm.kind||''),none:!!dm.none};
+ save('games',g);
 }
 async function grCheckAll(list,quiet){
  if(!grWeb()||grBusy)return;grBusy=true;if(!quiet)showToastPlain('Sprawdzam ceny…');
  for(const g of list){try{await grCheck(g)}catch(e){}}
  grBusy=false;renderGry();if(!quiet)showToastPlain('Ceny zaktualizowane');
 }
-function grStale(){if(grView!=='buy'||!grWeb())return;const st=data.games.filter(g=>grIn(g)==='buy'&&(!g.price||g.price.at!==today()));if(st.length)grCheckAll(st,true)}
+function grStale(){if(grView!=='buy'||!grWeb())return;const st=data.games.filter(g=>grIn(g)==='buy'&&(!g.price||g.price.at!==today()||!g.price.dm));if(st.length)grCheckAll(st,true)}
 $('#grPrices').addEventListener('click',()=>grCheckAll(data.games.filter(g=>grIn(g)==='buy')));
 // Ocena 1-10 (rating10); stare gwiazdki 1-5 liczone ×2.
 function grR10(g){return g.rating10||(g.rating?Math.min(10,g.rating*2):0)}
@@ -1616,6 +1620,7 @@ function grPriceHtml(g){
  const u=s=>/^https:\/\//.test(String(s||''))?String(s):'';
  const cmp='https://gg.deals/pl/search/?title='+encodeURIComponent(g.title);
  let h='<div class="grPr">';const p=g.price;
+ if(p&&p.dm&&u(p.dm.url))h+=p.dm.none?`<a href="${esc(p.dm.url)}" target="_blank" rel="noopener">Difmark: szukaj</a>`:`<a href="${esc(p.dm.url)}" target="_blank" rel="noopener" class="sale">Difmark: od ${esc(p.dm.pln?grMoney(p.dm.pln,'PLN'):grMoney(+p.dm.price||0,p.dm.currency==='USD'?'USD':'PLN'))}${p.dm.pln&&p.dm.currency==='USD'?' ('+esc(grMoney(+p.dm.price||0,'USD'))+')':''}${p.dm.kind==='konto'?' · konto':''}</a>`;
  if(p&&p.steam&&!p.steam.none&&u(p.steam.url))h+=`<a href="${esc(u(p.steam.url))}" target="_blank" rel="noopener" class="${p.steam.discount?'sale':''}">Steam: ${esc(grMoney(+p.steam.final||0,'PLN'))}${p.steam.discount?' (−'+(+p.steam.discount)+'%)':''}</a>`;
  else if(p&&p.steam&&p.steam.none)h+='<span>Steam: bez ceny (darmowa albo niedostępna)</span>';
  if(p&&Array.isArray(p.deals))p.deals.forEach(d=>{if(u(d.url))h+=`<a href="${esc(u(d.url))}" target="_blank" rel="noopener" class="${d.savings>=10?'sale':''}">${esc(String(d.store))}: ${esc(grMoney(+d.price||0,'USD'))}${d.savings>=10?' (−'+(+d.savings)+'%)':''}</a>`});
@@ -1696,10 +1701,16 @@ $('#grT').addEventListener('input',()=>{clearTimeout(grTimer);if(grEdit||!grWeb(
 $('#grFind').addEventListener('click',()=>{clearTimeout(grTimer);grSearch()});
 $('#grFind').hidden=!grWeb();
 // okładki i oceny dla gier dodanych wcześniej (tylko dokładne trafienie tytułu)
-async function grBackfill(){if(grBfBusy||!grWeb())return;const L=data.games.filter(g=>g.pub===undefined&&g.title).slice(0,4);if(!L.length)return;grBfBusy=true;let ch=0;
- for(const g of L){let x=null;try{x=(await grFetch(g.title)).find(y=>grKey(y.title)===grKey(g.title))}catch(e){break}
-  if(g.pub!==undefined)continue;Object.assign(g,x?{img:grInfoOf(x).img,pub:grInfoOf(x).pub}:{pub:{}});save('games',g);ch=1}
- grBfBusy=false;if(ch)renderGry()}
+// dopasowanie tytułu wpisanego ręcznie do wyniku wyszukiwarki: dokładny, bez dopisku TD/HD, potem początek tytułu
+function grMatch(L,title){const k=grKey(title),b=t=>grKey(t).replace(/(\s(td|hd))+$/,'');if(!k)return null;
+ return L.find(y=>grKey(y.title)===k)||L.find(y=>b(y.title)===b(title))
+  ||L.filter(y=>{const yk=grKey(y.title);return yk.startsWith(k+' ')||k.startsWith(yk+' ')}).sort((a,c)=>Math.abs(grKey(a.title).length-k.length)-Math.abs(grKey(c.title).length-k.length))[0]||null}
+// okładki i oceny dla gier wpisanych ręcznie lub wcześniej (Kamil 2026-12-09: mają wyglądać jak z wyszukiwarki); gi=2 = już sprawdzone
+async function grBackfill(){if(grBfBusy||!grWeb())return;const L=data.games.filter(g=>g.title&&!zmSafe(g.img)&&(g.gi||0)<2).slice(0,4);if(!L.length)return;grBfBusy=true;let ch=0;
+ for(const g of L){let x=null;try{x=grMatch(await grFetch(g.title),g.title)}catch(e){break}
+  if(zmSafe(g.img))continue;const inf=x?grInfoOf(x):null;if(x&&grKey(x.title)===grKey(g.title))g.title=x.title;
+  Object.assign(g,{gi:2},inf?{img:inf.img,pub:Object.values(inf.pub).some(Boolean)?inf.pub:(g.pub||{}),year:inf.year||g.year||null}:{});if(g.pub===undefined)g.pub={};save('games',g);ch=1}
+ grBfBusy=false;if(ch){renderGry();setTimeout(grBackfill,300)}}
 
 /* ---------- JEDZENIE: wartości odżywcze i bilans dnia ---------- */
 const JD_K=[['kcal','Kalorie','kcal'],['protein','Białko','g'],['fat','Tłuszcz','g'],['carbs','Węglowodany','g'],['fiber','Błonnik','g'],['sugar','Cukry','g']];

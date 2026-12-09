@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- luźne odpowiedzi Wikipedii i Wikidata, czytane defensywnie */
 /**
  * Wyszukiwarka w zakładce „Gry” (jak w Filmach): GET ?q=tytuł
- * → { list: [{ title, year, platforms[], img, ratings: { mc?: "86", oc?: "88" }, series, qid }] }
+ * → { list: [{ title, year, platforms[], img, ratings: { mc?: "86", oc?: "88" }, series, dev, qid }] }
  *
  * Bez kluczy: Wikidata (gry wideo P31=Q7889 pasujące do tekstu; rok P577, platformy P400,
  * seria P179, oceny P444 z P447: Metacritic, OpenCritic), okładka z angielskiej
@@ -119,21 +119,28 @@ const steamBase = (n: string) => dupKey(steamTitle(n));
 // klucz do porównań: bez dopisków typu „TD”, „HD” na końcu (Kingdom Rush 5: Alliance = Alliance TD)
 const dupKey = (t: string) => norm(t).replace(/(\s(td|hd))+$/, "");
 async function steamImg(id: number): Promise<string> {
-  try {
-    const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/`;
+  const base = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/`;
+  const ok = async (u: string) => {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 4000);
     try {
-      const h = await fetch(base + "library_600x900.jpg", { method: "HEAD", signal: ctl.signal });
-      return h.ok ? base + "library_600x900.jpg" : base + "header.jpg";
+      return (await fetch(u, { method: "HEAD", signal: ctl.signal })).ok;
     } catch {
-      return base + "header.jpg";
+      return false;
     } finally {
       clearTimeout(t);
     }
+  };
+  if (await ok(base + "library_600x900.jpg")) return base + "library_600x900.jpg";
+  // nowsze gry (np. Kingdom Rush 6) mają grafiki pod adresem z hashem: bierzemy header_image ze Steama
+  try {
+    const d = await getJson(`https://store.steampowered.com/api/appdetails?appids=${id}&filters=basic`);
+    const h = String(d?.[id]?.data?.header_image || "").replace(/^https:\/\/[a-z.]*steamstatic\.com\//, "https://shared.akamai.steamstatic.com/").replace(/\?.*$/, "");
+    if (h.startsWith(base) && (await ok(h))) return h;
   } catch {
-    return "";
+    /* zostaje zwykły header */
   }
+  return (await ok(base + "header.jpg")) ? base + "header.jpg" : "";
 }
 
 export async function GET(req: Request): Promise<Response> {
@@ -186,7 +193,7 @@ export async function GET(req: Request): Promise<Response> {
       }),
     );
     // 2) nazwy platform i serii
-    const more = [...new Set(top.flatMap((e) => [...ids(e, "P400"), ...ids(e, "P179").slice(0, 1)]))].slice(0, 50);
+    const more = [...new Set(top.flatMap((e) => [...ids(e, "P400"), ...ids(e, "P179").slice(0, 1), ...ids(e, "P178").slice(0, 1)]))].slice(0, 50);
     const names: Record<string, string> = {};
     if (more.length) {
       const m = await getJson(`${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: more.join("|"), props: "labels", languages: "pl|en|mul" })}`);
@@ -217,6 +224,7 @@ export async function GET(req: Request): Promise<Response> {
         img: (en[e.id] && ie[en[e.id]]) || (pl[e.id] && ip[pl[e.id]]) || steam[i] || "",
         ratings: ratings(e),
         series: ser ? names[ser] || "" : "",
+        dev: names[ids(e, "P178")[0]] || "",
       };
     });
     // ten sam tytuł dwa razy w Wikidata (np. Garden Warfare): zostaje pozycja z okładką i ocenami
@@ -241,7 +249,7 @@ export async function GET(req: Request): Promise<Response> {
         if (have.has(x.k)) return;
         have.add(x.k);
         const ser = list.find((y) => y.series && x.k.includes(norm(y.series)))?.series || "";
-        list.push({ qid: "steam" + x.id, title: x.title.slice(0, 120), year: null, platforms: ["PC"], img: imgs[i], ratings: {}, series: ser });
+        list.push({ qid: "steam" + x.id, title: x.title.slice(0, 120), year: null, platforms: ["PC"], img: imgs[i], ratings: {}, series: ser, dev: list.find((y) => y.series && y.series === ser && y.dev)?.dev || "" });
       });
     } catch {
       /* bez Steama */

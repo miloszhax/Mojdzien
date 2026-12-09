@@ -178,6 +178,13 @@ async function difmark(title: string, platform: string, launcher = "") {
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
   const dm = (sp.get("dm") || "").trim().slice(0, 100);
+  if (dm && sp.get("dbg") === "1") {
+    const list = await html(`https://difmark.com/pl/products?name=${encodeURIComponent(dm)}`);
+    const hrefs = [...list.matchAll(/href="(\/pl\/(buy-cheap|buy-console-account)-[a-z0-9-]+-\d+)"/g)].map((m) => m[1]).slice(0, 15);
+    const pg = hrefs[0] ? await html("https://difmark.com" + hrefs[0]) : "";
+    const snip = [...pg.matchAll(/.{0,120}(steam|platform|aktywac)[^<]{0,120}/gi)].map((m) => m[0].replace(/\s+/g, " ")).slice(0, 15);
+    return json({ hrefs, snip });
+  }
   if (dm) {
     try {
       const r = await difmark(dm, (sp.get("p") || "").slice(0, 40), (sp.get("l") || "").slice(0, 40));

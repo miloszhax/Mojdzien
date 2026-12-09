@@ -652,7 +652,7 @@ nav a{transition:background-color .25s,color .25s}
    <div class="row"><button class="primary" type="submit" id="grBtn">Dodaj do „Chcę przejść”</button><button type="button" id="grCancel" hidden>Anuluj</button></div>
   </form>
   <div class="tools"><input type="search" id="grq" placeholder="Szukaj na liście" aria-label="Szukaj gier"><button type="button" id="grPrices" hidden>🔄 Sprawdź ceny</button></div>
-  <p class="lbl" id="grPInfo" hidden>Ceny ze Steam (w zł) i najtańsze oferty innych sklepów na PC (w dolarach, przez CheapShark). Gry na konsole sprawdzisz przyciskiem „Porównaj ceny”.</p>
+  <p class="lbl" id="grPInfo" hidden>Cena na Steam, a pod nią najtańszy inny sklep (w zł, ceny odświeżają się same).</p>
   <div id="grL"></div>
  </section>
  <section id="s-jedzenie" hidden>
@@ -1592,7 +1592,7 @@ async function grCheck(g){
  const dmP=fetch('/api/mojdzien/gra?dm='+encodeURIComponent(g.title)+'&p='+encodeURIComponent(g.platform||''),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>j&&j.difmark||null).catch(()=>null);
  const r=await fetch('/api/mojdzien/gra?q='+encodeURIComponent(g.title),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();const dm=await dmP;
  const t=g.title.toLowerCase(),L=Array.isArray(j.results)?j.results:[];const x=L.find(y=>String(y.title).toLowerCase()===t)||L[0];
- g.price=x?{title:String(x.title).slice(0,120),steam:x.steam||null,deals:Array.isArray(x.deals)?x.deals.slice(0,3):[],at:today()}:{none:true,at:today()};
+ g.price=x?{title:String(x.title).slice(0,120),steam:x.steam||null,deals:Array.isArray(x.deals)?x.deals.slice(0,5):[],at:today(),ts:Date.now()}:{none:true,at:today(),ts:Date.now()};
  if(dm&&/^https:\/\/difmark\.com\//.test(String(dm.url||'')))g.price.dm={url:String(dm.url),price:+dm.price||0,currency:String(dm.currency||'USD').slice(0,3),pln:+dm.pln||0,kind:String(dm.kind||''),none:!!dm.none};
  save('games',g);
 }
@@ -1601,7 +1601,7 @@ async function grCheckAll(list,quiet){
  for(const g of list){try{await grCheck(g)}catch(e){}}
  grBusy=false;renderGry();if(!quiet)showToastPlain('Ceny zaktualizowane');
 }
-function grStale(){if(grView!=='buy'||!grWeb())return;const st=data.games.filter(g=>grIn(g)==='buy'&&(!g.price||g.price.at!==today()||!g.price.dm));if(st.length)grCheckAll(st,true)}
+function grStale(){if(grView!=='buy'||!grWeb())return;const st=data.games.filter(g=>grIn(g)==='buy'&&(!g.price||!g.price.ts||Date.now()-g.price.ts>3600e3||!g.price.dm));if(st.length)grCheckAll(st,true)}
 $('#grPrices').addEventListener('click',()=>grCheckAll(data.games.filter(g=>grIn(g)==='buy')));
 // Ocena 1-10 (rating10); stare gwiazdki 1-5 liczone ×2.
 function grR10(g){return g.rating10||(g.rating?Math.min(10,g.rating*2):0)}
@@ -1617,18 +1617,19 @@ $('#grF').addEventListener('submit',e=>{
 $('#grCancel').addEventListener('click',grReset);
 $('#grq').addEventListener('input',()=>renderGry());
 function grPriceHtml(g){
+ // Kamil 2026-12-09: tylko Steam i pod nim najtańszy inny sklep, ceny w zł, bez daty (zawsze najnowsze)
  const u=s=>/^https:\/\//.test(String(s||''))?String(s):'';
- const cmp='https://gg.deals/pl/search/?title='+encodeURIComponent(g.title);
  let h='<div class="grPr">';const p=g.price;
- if(p&&p.dm&&u(p.dm.url))h+=p.dm.none?`<a href="${esc(p.dm.url)}" target="_blank" rel="noopener">Difmark: szukaj</a>`:`<a href="${esc(p.dm.url)}" target="_blank" rel="noopener" class="sale">Difmark: od ${esc(p.dm.pln?grMoney(p.dm.pln,'PLN'):grMoney(+p.dm.price||0,p.dm.currency==='USD'?'USD':'PLN'))}${p.dm.pln&&p.dm.currency==='USD'?' ('+esc(grMoney(+p.dm.price||0,'USD'))+')':''}${p.dm.kind==='konto'?' · konto':''}</a>`;
  if(p&&p.steam&&!p.steam.none&&u(p.steam.url))h+=`<a href="${esc(u(p.steam.url))}" target="_blank" rel="noopener" class="${p.steam.discount?'sale':''}">Steam: ${esc(grMoney(+p.steam.final||0,'PLN'))}${p.steam.discount?' (−'+(+p.steam.discount)+'%)':''}</a>`;
- else if(p&&p.steam&&p.steam.none)h+='<span>Steam: bez ceny (darmowa albo niedostępna)</span>';
- if(p&&Array.isArray(p.deals))p.deals.forEach(d=>{if(u(d.url))h+=`<a href="${esc(u(d.url))}" target="_blank" rel="noopener" class="${d.savings>=10?'sale':''}">${esc(String(d.store))}: ${esc(grMoney(+d.price||0,'USD'))}${d.savings>=10?' (−'+(+d.savings)+'%)':''}</a>`});
+ else if(p&&p.steam&&p.steam.none)h+='<span>Steam: bez ceny</span>';
+ const offers=[];
+ if(p&&p.dm&&!p.dm.none&&+p.dm.pln>0&&u(p.dm.url))offers.push({store:'Difmark'+(p.dm.kind==='konto'?' (konto)':''),pln:+p.dm.pln,url:p.dm.url});
+ if(p&&Array.isArray(p.deals))p.deals.forEach(d=>{if(+d.pln>0&&u(d.url)&&!/^steam$/i.test(String(d.store)))offers.push({store:String(d.store),pln:+d.pln,url:d.url})});
+ offers.sort((a,b)=>a.pln-b.pln);const best=offers[0];
+ if(best)h+=`<a href="${esc(u(best.url))}" target="_blank" rel="noopener" class="${p.steam&&+p.steam.final>best.pln?'sale':''}">${esc(best.store)}: ${esc(grMoney(best.pln,'PLN'))}</a>`;
  if(p&&p.none)h+='<span>Nie znalazłem tej gry w sklepach na PC</span>';
  if(!p&&grWeb())h+='<span>Sprawdzam ceny…</span>';
- h+=`<a href="${esc(cmp)}" target="_blank" rel="noopener">Porównaj ceny (wszystkie sklepy)</a></div>`;
- if(p&&p.at)h+=`<div class="lbl">Ceny z ${esc(nice(String(p.at)))}</div>`;
- return h;
+ return h+'</div>';
 }
 function renderGry(){
  if(!$('#grL'))return;const G=data.games,q=$('#grq').value.trim().toLowerCase(),n={buy:0,todo:0,done:0};G.forEach(g=>n[grIn(g)]++);

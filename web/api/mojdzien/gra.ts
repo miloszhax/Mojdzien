@@ -7,7 +7,7 @@ const UA = "mojdzien/1.0 (https://mojdzienn.vercel.app)";
 let stores: Record<string, string> | null = null;
 
 function json(body: unknown, status = 200): Response {
-  return Response.json(body, { status, headers: { "Cache-Control": "public, max-age=1800", "X-Robots-Tag": "noindex" } });
+  return Response.json(body, { status, headers: { "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex" } });
 }
 
 async function get(url: string): Promise<unknown> {
@@ -37,12 +37,14 @@ async function deals(steamId: number) {
       >,
       storeNames(),
     ]);
-    return list.slice(0, 3).map((d) => ({
+    const rate = await rateUsdPln();
+    return list.slice(0, 5).map((d) => ({
       store: names[d.storeID] || "sklep",
       price: Number(d.salePrice),
       normal: Number(d.normalPrice),
       savings: Math.round(Number(d.savings)),
       currency: "USD",
+      pln: rate ? Math.round(Number(d.salePrice) * rate * 100) / 100 : 0,
       url: `https://www.cheapshark.com/redirect?dealID=${encodeURIComponent(d.dealID)}`,
     }));
   } catch {

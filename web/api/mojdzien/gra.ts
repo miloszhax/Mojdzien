@@ -183,8 +183,87 @@ async function difmark(title: string, platform: string, launcher = "") {
   return { url: `https://difmark.com/pl/products?name=${encodeURIComponent(title)}`, none: true };
 }
 
+/* ---------- DLC (Kamil 2026-12-09): lista dodatków ze Steama i ich ceny ---------- */
+const NOT_DLC = /soundtrack|\bost\b|artbook|art book|wallpaper|tapet/i;
+
+async function steamIdFor(title: string): Promise<number> {
+  const s = (await get(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&cc=pl&l=english`)) as { items?: SteamItem[] };
+  const L = (s.items || []).filter((x) => !x.type || x.type === "app");
+  const n = (t: string) => t.toLowerCase().replace(/[™®©]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  return (L.find((x) => n(x.name) === n(title)) || L[0])?.id || 0;
+}
+
+async function dlcList(title: string, sid: number) {
+  const id = sid || (await steamIdFor(title));
+  if (!id) return { sid: 0, dlc: [] as { id: number; name: string }[] };
+  let list: { id: number; name: string }[] = [];
+  try {
+    const d = (await get(`https://store.steampowered.com/api/dlcforapp/?appid=${id}&cc=pl&l=polish`)) as { dlc?: { id: number; name: string }[] };
+    if (Array.isArray(d?.dlc)) list = d.dlc.filter((x) => Number.isInteger(x?.id) && x.name).map((x) => ({ id: x.id, name: String(x.name) }));
+  } catch {
+    /* zapas niżej */
+  }
+  if (!list.length) {
+    try {
+      const a = (await get(`https://store.steampowered.com/api/appdetails?appids=${id}&cc=pl&l=polish`)) as Record<string, { data?: { dlc?: number[] } }>;
+      const ids = (a?.[id]?.data?.dlc || []).slice(0, 40);
+      const names = await Promise.all(
+        ids.map((x) =>
+          (get(`https://store.steampowered.com/api/appdetails?appids=${x}&filters=basic&l=polish`) as Promise<Record<string, { data?: { name?: string } }>>)
+            .then((r) => String(r?.[x]?.data?.name || ""))
+            .catch(() => ""),
+        ),
+      );
+      list = ids.map((x, i) => ({ id: x, name: names[i] })).filter((x) => x.name);
+    } catch {
+      /* brak DLC */
+    }
+  }
+  return { sid: id, dlc: list.filter((x) => !NOT_DLC.test(x.name)).slice(0, 60) };
+}
+
+async function dlcPrices(ids: number[]) {
+  const out: Record<string, { steam: { final: number; discount: number; url: string } | null; free?: boolean; best: { store: string; pln: number; url: string } | null }> = {};
+  let po: Record<string, { success?: boolean; data?: { price_overview?: { final: number; discount_percent: number } } | [] }> = {};
+  try {
+    po = (await get(`https://store.steampowered.com/api/appdetails?appids=${ids.join(",")}&filters=price_overview&cc=pl`)) as typeof po;
+  } catch {
+    /* bez cen Steama */
+  }
+  const dl = await Promise.all(ids.map((x, i) => (i < 20 ? deals(x) : Promise.resolve([]))));
+  ids.forEach((x, i) => {
+    const d = po?.[x]?.data;
+    const p = d && !Array.isArray(d) ? d.price_overview : undefined;
+    const best = (dl[i] as { store: string; drm: string; pln: number; url: string }[])
+      .filter((o) => o.drm === "Steam" && !/^steam$/i.test(o.store) && o.pln > 0)
+      .sort((a, b) => a.pln - b.pln)[0];
+    out[x] = {
+      steam: p ? { final: p.final / 100, discount: p.discount_percent || 0, url: `https://store.steampowered.com/app/${x}/` } : null,
+      free: po?.[x]?.success === true && !p ? true : undefined,
+      best: best ? { store: best.store, pln: best.pln, url: best.url } : null,
+    };
+  });
+  return out;
+}
+
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
+  const dlcT = (sp.get("dlc") || "").trim().slice(0, 100);
+  if (dlcT) {
+    try {
+      return json(await dlcList(dlcT, Math.max(0, parseInt(sp.get("sid") || "0", 10) || 0)));
+    } catch {
+      return json({ error: "blad" }, 502);
+    }
+  }
+  const dlcp = (sp.get("dlcp") || "").split(",").map((x) => parseInt(x, 10)).filter((x) => x > 0).slice(0, 40);
+  if (dlcp.length) {
+    try {
+      return json({ prices: await dlcPrices(dlcp) });
+    } catch {
+      return json({ error: "blad" }, 502);
+    }
+  }
   const dm = (sp.get("dm") || "").trim().slice(0, 100);
   if (dm) {
     try {

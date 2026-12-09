@@ -49,6 +49,20 @@ async function pageImg(lang: "en" | "pl", titles: string[]): Promise<string> {
   return String(pages.find((p) => p?.thumbnail?.source && !LOGO.test(p.thumbnail.source))?.thumbnail?.source || "");
 }
 
+/** TVmaze (bez klucza): plakat serialu i liczba sezonów, które już wystartowały. */
+async function tvmaze(name: string, year: string): Promise<{ img: string; seasons: number } | null> {
+  const d = await getJson(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(name)}`);
+  const want = norm(name);
+  const hits = ((d ?? []) as any[]).map((x) => x?.show).filter((s) => s && norm(String(s.name || "")) === want);
+  const show = hits.find((s) => !year || String(s.premiered || "").startsWith(year)) || hits[0];
+  if (!show?.id) return null;
+  const seasons = (await getJson(`https://api.tvmaze.com/shows/${show.id}/seasons`)) as any[];
+  const today = new Date().toISOString().slice(0, 10);
+  const n = (seasons ?? []).filter((x) => x?.premiereDate && String(x.premiereDate) <= today).length;
+  const img = String(show.image?.original || show.image?.medium || "");
+  return { img: /^https:\/\/static\.tvmaze\.com\//.test(img) ? img : "", seasons: n };
+}
+
 /** Liczba sezonów z infoboksu artykułu (num_seasons / liczba sezonów), aktualniejsza niż Wikidata i AI. */
 async function infoboxSeasons(lang: "en" | "pl", title: string): Promise<number | null> {
   const sp = new URLSearchParams({ action: "query", format: "json", prop: "revisions", rvprop: "content", rvslots: "main", rvsection: "0", titles: title, redirects: "1" });
@@ -144,10 +158,21 @@ export async function GET(req: Request): Promise<Response> {
       /* następne źródło */
     }
   }
-  if (!page.img && !page.qid) return json({ img: "", ratings: {} });
+  if (!page.img && !page.qid && !serial) return json({ img: "", ratings: {} });
   // aktualna liczba sezonów (Kamil 2026-12-09: The Rookie ma 8, a pokazywało 6)
   let seasons: number | null = null;
-  if (serial && page.title && page.lang) {
+  if (serial) {
+    try {
+      const tm = await tvmaze(o || t, y);
+      if (tm) {
+        if (tm.img && (!page.img || LOGO.test(page.img))) page.img = tm.img;
+        if (tm.seasons > 0) seasons = tm.seasons;
+      }
+    } catch {
+      /* bez TVmaze */
+    }
+  }
+  if (serial && !seasons && page.title && page.lang) {
     try {
       seasons = await infoboxSeasons(page.lang, page.title);
     } catch {

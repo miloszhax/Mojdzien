@@ -1639,12 +1639,12 @@ function renderGry(){
  const L=G.filter(g=>grIn(g)===grView&&(!q||[g.title,g.platform,g.note].join(' ').toLowerCase().includes(q)))
   .sort((a,b)=>grView==='done'?String(b.doneAt||'').localeCompare(String(a.doneAt||''))||(b.created-a.created):(b.created||0)-(a.created||0));
  if(!L.length){$('#grL').innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':grView==='done'?'Nic jeszcze nie jest ukończone. Odhacz kółkiem grę z listy „Chcę przejść”.':grView==='buy'?'Lista „Chcę kupić” jest pusta. Dopisz grę powyżej, a sprawdzę, gdzie jest najtaniej. 🛒':'Lista „Chcę przejść” jest pusta. Dopisz grę powyżej. 🎮')+'</p>';return}
- const li=g=>{const meta=[grView==='todo'&&g.now&&g.platform?'🎮 '+g.platform:'',g.done&&g.doneAt?'ukończona '+nice(g.doneAt):'',grLaunch(g)!=='Brak'?'🚀 '+grLaunch(g):'',grR10(g)?'⭐ moja ocena '+grR10(g)+'/10':'',grPubTxt(g.pub)].filter(Boolean).join(' · ');
+ const li=g=>{const meta=[grView==='todo'&&g.now&&grLaunch(g)!=='Brak'?'🚀 '+grLaunch(g):'',g.platform&&!/^(pc|komputer|windows)$/i.test(String(g.platform).trim())?'🎮 '+g.platform:'',g.done&&g.doneAt?'ukończona '+nice(g.doneAt):'',grR10(g)?'⭐ moja ocena '+grR10(g)+'/10':'',grPubTxt(g.pub)].filter(Boolean).join(' · ');
   return`<li class="flC${g.done?' done':''}${fx(g.id)}" data-id="${esc(g.id)}"><button class="ck" data-tog aria-label="${g.done?'Przenieś do „Chcę przejść”':g.buy?'Kupione, przenieś do „Chcę przejść”':'Oznacz jako ukończoną'}"><span>${g.done?'✓':''}</span></button>
   ${zmSafe(g.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(g.img))}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.title)}</div>${meta?`<div class="when">${esc(meta)}</div>`:''}${g.note?grMoreHtml(`<div class="dtD">${esc(g.note)}</div>`,g.note.length>70||/\n/.test(g.note)):''}${grView==='buy'?grPriceHtml(g)+'<button type="button" class="grBought" data-tog>✅ Kupione → Chcę przejść</button>':''}${grView==='todo'?`<button type="button" class="grBought" data-now>${g.now?'⏸ Już nie gram':'▶️ Teraz w to gram'}</button>`:''}</div>
   <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`};
- // Każda zakładka: osobna tabelka dla każdej platformy (PS5 i ps5 to ta sama)
- const grp=new Map();for(const g of L){if(grView==='todo'&&g.now)continue;const p=String(g.platform||'').trim().replace(/\s+/g,' '),k=p.toLowerCase();if(!grp.has(k))grp.set(k,{name:p||'Bez platformy',items:[]});const G2=grp.get(k),up=x=>(x.match(/[A-ZĄĆĘŁŃÓŚŹŻ]/g)||[]).length;if(p&&up(p)>up(G2.name))G2.name=p;G2.items.push(g)}
+ // Każda zakładka: osobna tabelka dla każdego launchera (Kamil 2026-12-09: Steam zamiast „PC”); przy „Brak” platforma
+ const grp=new Map();for(const g of L){if(grView==='todo'&&g.now)continue;const la=grLaunch(g),p=(la==='Brak'?String(g.platform||'').trim().replace(/\s+/g,' '):la),k=p.toLowerCase();if(!grp.has(k))grp.set(k,{name:p||'Bez launchera',items:[]});const G2=grp.get(k),up=x=>(x.match(/[A-ZĄĆĘŁŃÓŚŹŻ]/g)||[]).length;if(p&&up(p)>up(G2.name))G2.name=p;G2.items.push(g)}
  const gs=[...grp.entries()].sort((a,b)=>(a[0]==='')-(b[0]==='')||b[1].items.length-a[1].items.length||a[1].name.localeCompare(b[1].name,'pl'));
  const NOW=grView==='todo'?L.filter(g=>g.now).sort((a,b)=>b.now-a.now):[];
  setTimeout(grBackfill,400);
@@ -1962,7 +1962,7 @@ function zmOpen(x){zmCur=x;$('#zmFix').hidden=!x.photo;$('#zmFix').disabled=fals
  $('#zmS').innerHTML=ph.map(u=>`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`).join('');$('#zmN').textContent=x.name+(ph.length>1?' · '+ph.length+' zdjęcia (przesuń)':'');$('#zmM').hidden=false;$('#zmX').focus()}
 function zmClose(){$('#zmM').hidden=true;$('#zmS').innerHTML=''}
 /* powiększenie dowolnej grafiki (plakaty filmów, Kamil 2026-12-08): ta sama przeglądarka co w Szafie */
-const zmSafe=u=>/^https:\/\/((upload|thumb)\.wikimedia\.org|shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d+)\//.test(String(u||''))?String(u).replace(/\?.*$/,''):'';
+const zmSafe=u=>/^https:\/\/((upload|thumb)\.wikimedia\.org|static\.tvmaze\.com|shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d+)\//.test(String(u||''))?String(u).replace(/\?.*$/,''):'';
 function zmShow(u,name){u=zmSafe(u);if(!u)return;zmCur=null;$('#zmFix').hidden=true;$('#zmS').innerHTML=`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`;$('#zmN').textContent=name||'';$('#zmM').hidden=false;$('#zmX').focus()}
 $('#zmS').addEventListener('click',e=>{const im=e.target.closest('img');if(im){im.classList.toggle('big');if(im.classList.contains('big'))im.style.transformOrigin=(e.offsetX/im.clientWidth*100)+'% '+(e.offsetY/im.clientHeight*100)+'%';return}zmClose()});
 $('#zmFix').addEventListener('click',async()=>{const x=zmCur;if(!x||!x.photo)return;const btn=$('#zmFix');btn.disabled=true;btn.textContent='Wycinam tło…';
@@ -2468,7 +2468,7 @@ function flPicks(note,sel){$('#flHint').innerHTML=(note?esc(note):'')+(flFound.l
  <div class="flTo"><button type="button" data-to="todo" data-i="${i}" aria-pressed="${!!f&&!f.watched}">${f&&!f.watched?'✔ ':''}🍿 Chcę obejrzeć</button><button type="button" data-to="done" data-i="${i}" aria-pressed="${!!f&&!!f.watched}">${f&&f.watched?'✔ ':''}✓ Obejrzane</button></div></div></div>`}).join('')+'</div>':'');flInfoLoad()}
 /* Plakat i oceny publiczności (Kamil 2026-12-08): /api/mojdzien/filminfo (Wikipedia + Wikidata), tylko na stronie */
 const flPubTxt=r=>{if(!r)return'';const a=[];if(r.imdb)a.push('IMDb '+r.imdb.replace('/10',''));if(r.rt)a.push('🍅 '+r.rt);if(r.mc)a.push('Metacritic '+r.mc.replace('/100',''));return a.join(' · ')};
-function flPosHtml(x){if(!grWeb())return'';const u=x.info&&/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(x.info.img)?x.info.img:'';
+function flPosHtml(x){if(!grWeb())return'';const u=x.info?zmSafe(x.info.img):'';
  return`<div class="flPos">${u?`<img src="${esc(u)}" alt="Powiększ plakat" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:x.info?'🎬':'<span class="flLoad"></span>'}</div>`}
 function flInfoLoad(){if(!grWeb())return;flFound.forEach((x,i)=>{if(x.info||x.infoP)return;
  const sp=new URLSearchParams({t:x.title,o:x.original||'',y:x.year||'',s:x.type==='serial'?'1':'0'});

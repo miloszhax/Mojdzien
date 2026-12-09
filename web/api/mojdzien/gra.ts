@@ -51,6 +51,13 @@ async function deals(steamId: number) {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  const pr = new URL(request.url).searchParams.get("probe");
+  if (pr !== null) {
+    const r = await fetch("https://www.difmark.com" + pr, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36", Accept: "text/html,application/json", "Accept-Language": "pl,en" }, redirect: "manual" });
+    const t = await r.text();
+    const links = [...new Set([...t.matchAll(/(?:href|action|src)="([^"]{1,200})"/g)].map((m) => m[1]))].slice(0, 150);
+    return Response.json({ status: r.status, loc: r.headers.get("location"), ct: r.headers.get("content-type"), len: t.length, head: t.slice(0, 1200), links, api: [...new Set([...t.matchAll(/["'](\/?api\/[^"']{1,120})["']/g)].map((m) => m[1]))].slice(0, 40) });
+  }
   const q = (new URL(request.url).searchParams.get("q") || "").trim().slice(0, 100);
   if (q.length < 2) return json({ results: [] });
   try {

@@ -350,6 +350,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 #dtDesc{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:8px 0}
 .chk{flex:1;cursor:pointer}.chk input,.lbl2.chk input{flex:none;width:20px;height:20px;min-height:0;accent-color:var(--pen)}
 .dtD{font-size:14px;color:var(--soft);white-space:pre-wrap;margin-top:2px}
+.grMore .dtD{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.grMore.open .dtD{display:block}.grMore .grX{display:none;color:var(--soft)}.grMore.open .grX{display:block}.grMoreB{border:0!important;background:none!important;padding:2px 0!important;color:var(--pen)!important;font:inherit;font-size:13px!important;font-weight:600;cursor:pointer;text-align:left}
 .dtLeft{flex:none;text-align:center;min-width:64px;font-weight:700;color:var(--pen);line-height:1.1}
 .dtLeft small{display:block;font-weight:400;font-size:12px;color:var(--soft)}
 .dtC .body{cursor:pointer}
@@ -641,6 +642,7 @@ nav a{transition:background-color .25s,color .25s}
    <div class="flGrid">
     <label>Platforma <input type="text" id="grP" list="grPL" maxlength="40" placeholder="np. PC, PS5"></label>
     <label id="grRL">Ocena <select id="grR"><option value="">bez oceny</option><option value="10">10/10</option><option value="9">9/10</option><option value="8">8/10</option><option value="7">7/10</option><option value="6">6/10</option><option value="5">5/10</option><option value="4">4/10</option><option value="3">3/10</option><option value="2">2/10</option><option value="1">1/10</option></select></label>
+    <label>Launcher <select id="grLa"><option value="Steam">Steam</option><option value="Epic Games">Epic Games</option><option value="GOG">GOG</option><option value="EA app">EA app</option><option value="Ubisoft Connect">Ubisoft Connect</option><option value="Battle.net">Battle.net</option><option value="Xbox app">Xbox app</option><option value="Rockstar">Rockstar</option><option value="PlayStation Store">PlayStation Store</option><option value="Nintendo eShop">Nintendo eShop</option><option value="Xbox Store">Xbox Store</option><option value="Telefon (sklep z aplikacjami)">Telefon (sklep z aplikacjami)</option><option value="Inny">Inny</option><option value="Brak">Brak</option></select></label>
     <datalist id="grPL"><option value="PC"><option value="PlayStation 5"><option value="PlayStation 4"><option value="Xbox Series"><option value="Nintendo Switch"><option value="Steam Deck"><option value="Telefon"></datalist>
    </div>
    <textarea id="grN" rows="2" maxlength="300" placeholder="Notatka (nie musisz wpisywać), np. polecił Marek" aria-label="Notatka" style="width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:8px 0"></textarea>
@@ -1597,11 +1599,11 @@ function grStale(){if(grView!=='buy'||!grWeb())return;const st=data.games.filter
 $('#grPrices').addEventListener('click',()=>grCheckAll(data.games.filter(g=>grIn(g)==='buy')));
 // Ocena 1-10 (rating10); stare gwiazdki 1-5 liczone ×2.
 function grR10(g){return g.rating10||(g.rating?Math.min(10,g.rating*2):0)}
-function grReset(){grEdit=null;grSeq++;grFound=[];$('#grHint').textContent='';$('#grNow').checked=false;['#grT','#grP','#grN'].forEach(q=>$(q).value='');$('#grR').value='';$('#grCancel').hidden=true;$('#grBtn').textContent=grLabel()}
+function grReset(){grEdit=null;grSeq++;grFound=[];$('#grHint').textContent='';$('#grNow').checked=false;['#grT','#grP','#grN'].forEach(q=>$(q).value='');$('#grR').value='';$('#grLa').value='Steam';$('#grCancel').hidden=true;$('#grBtn').textContent=grLabel()}
 $('#grSeg').addEventListener('click',e=>{const b=e.target.closest('[data-gv]');if(!b)return;grView=b.dataset.gv;try{localStorage.setItem('mojdzien-gry-widok',grView)}catch(err){}if(!grEdit)$('#grBtn').textContent=grLabel();renderGry();grStale()});
 $('#grF').addEventListener('submit',e=>{
  e.preventDefault();const title=$('#grT').value.trim();if(!title){$('#grT').focus();return}
- const vals={title:title.slice(0,120),platform:$('#grP').value.trim().slice(0,40),note:$('#grN').value.trim().slice(0,300),rating10:+$('#grR').value||0,rating:0};const nowOn=$('#grNow').checked&&grView==='todo';
+ const vals={title:title.slice(0,120),platform:$('#grP').value.trim().slice(0,40),note:$('#grN').value.trim().slice(0,300),rating10:+$('#grR').value||0,rating:0,launcher:$('#grLa').value||'Steam'};const nowOn=$('#grNow').checked&&grView==='todo';
  let g=grEdit&&data.games.find(x=>x.id===grEdit);const fx0=grFound.find(x=>grKey(x.title)===grKey(title));
  if(g)Object.assign(g,vals);else{g={id:'g'+newId(),...vals,...(fx0?grInfoOf(fx0):{}),done:grView==='done',buy:grView==='buy',doneAt:grView==='done'?today():'',created:Date.now()};data.games.push(g);popId=g.id}
  if(grView==='todo'&&!g.done&&!g.buy)g.now=nowOn?(g.now||Date.now()):0;save('games',g);grReset();$('#grT').focus();renderAll();if(g.buy&&!g.done)grCheckAll([g],true);
@@ -1630,9 +1632,9 @@ function renderGry(){
  const L=G.filter(g=>grIn(g)===grView&&(!q||[g.title,g.platform,g.note].join(' ').toLowerCase().includes(q)))
   .sort((a,b)=>grView==='done'?String(b.doneAt||'').localeCompare(String(a.doneAt||''))||(b.created-a.created):(b.created||0)-(a.created||0));
  if(!L.length){$('#grL').innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':grView==='done'?'Nic jeszcze nie jest ukończone. Odhacz kółkiem grę z listy „Chcę przejść”.':grView==='buy'?'Lista „Chcę kupić” jest pusta. Dopisz grę powyżej, a sprawdzę, gdzie jest najtaniej. 🛒':'Lista „Chcę przejść” jest pusta. Dopisz grę powyżej. 🎮')+'</p>';return}
- const li=g=>{const meta=[grView==='todo'&&g.now&&g.platform?'🎮 '+g.platform:'',g.done&&g.doneAt?'ukończona '+nice(g.doneAt):'',grR10(g)?'⭐ moja ocena '+grR10(g)+'/10':'',grPubTxt(g.pub)].filter(Boolean).join(' · ');
+ const li=g=>{const meta=[grView==='todo'&&g.now&&g.platform?'🎮 '+g.platform:'',g.done&&g.doneAt?'ukończona '+nice(g.doneAt):'',grLaunch(g)!=='Brak'?'🚀 '+grLaunch(g):'',grR10(g)?'⭐ moja ocena '+grR10(g)+'/10':'',grPubTxt(g.pub)].filter(Boolean).join(' · ');
   return`<li class="flC${g.done?' done':''}${fx(g.id)}" data-id="${esc(g.id)}"><button class="ck" data-tog aria-label="${g.done?'Przenieś do „Chcę przejść”':g.buy?'Kupione, przenieś do „Chcę przejść”':'Oznacz jako ukończoną'}"><span>${g.done?'✓':''}</span></button>
-  ${zmSafe(g.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(g.img))}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.title)}</div>${meta?`<div class="when">${esc(meta)}</div>`:''}${g.note?`<div class="dtD">${esc(g.note)}</div>`:''}${grView==='buy'?grPriceHtml(g)+'<button type="button" class="grBought" data-tog>✅ Kupione → Chcę przejść</button>':''}${grView==='todo'?`<button type="button" class="grBought" data-now>${g.now?'⏸ Już nie gram':'▶️ Teraz w to gram'}</button>`:''}</div>
+  ${zmSafe(g.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(g.img))}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.title)}</div>${meta?`<div class="when">${esc(meta)}</div>`:''}${g.note?grMoreHtml(`<div class="dtD">${esc(g.note)}</div>`,g.note.length>70||/\n/.test(g.note)):''}${grView==='buy'?grPriceHtml(g)+'<button type="button" class="grBought" data-tog>✅ Kupione → Chcę przejść</button>':''}${grView==='todo'?`<button type="button" class="grBought" data-now>${g.now?'⏸ Już nie gram':'▶️ Teraz w to gram'}</button>`:''}</div>
   <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`};
  // Każda zakładka: osobna tabelka dla każdej platformy (PS5 i ps5 to ta sama)
  const grp=new Map();for(const g of L){if(grView==='todo'&&g.now)continue;const p=String(g.platform||'').trim().replace(/\s+/g,' '),k=p.toLowerCase();if(!grp.has(k))grp.set(k,{name:p||'Bez platformy',items:[]});const G2=grp.get(k),up=x=>(x.match(/[A-ZĄĆĘŁŃÓŚŹŻ]/g)||[]).length;if(p&&up(p)>up(G2.name))G2.name=p;G2.items.push(g)}
@@ -1642,6 +1644,7 @@ function renderGry(){
  $('#grL').innerHTML=(NOW.length?`<div class="grNow"><h2>▶️ Teraz przechodzę <small>${NOW.length}</small></h2><ul>${NOW.map(g=>li(g).replace('class="flC','class="flC grNowC')).join('')}</ul></div>`:'')+gs.map(([k,v])=>`<h2>${k?'🎮 ':''}${esc(v.name)} <small>${v.items.length}</small></h2><ul>${v.items.map(li).join('')}</ul>`).join('');
 }
 $('#grL').addEventListener('click',e=>{
+ const mo=e.target.closest('[data-more]');if(mo){grMoreToggle(mo);return}
  const li=e.target.closest('li');if(!li)return;const g=data.games.find(x=>x.id===li.dataset.id);if(!g)return;
  if(e.target.closest('[data-zoom]')){zmShow(g.img,g.title);return}
  if(e.target.closest('[data-del]')){if(grEdit===g.id)grReset();delItem('games',g,g.title);return}
@@ -1649,13 +1652,18 @@ $('#grL').addEventListener('click',e=>{
  if(e.target.closest('[data-tog]')){
   if(g.buy&&!g.done){g.buy=false;save('games',g);renderAll();showToastPlain('Kupione! Przeniesiono do „Chcę przejść” 🎮');return}
   g.done=!g.done;g.doneAt=g.done?today():'';if(g.done)g.now=0;save('games',g);renderAll();showToastPlain(g.done?'Gratulacje! Przeniesiono do „Ukończone” 🏆':'Przeniesiono do „Chcę przejść”');return}
- if(e.target.closest('[data-edit]')){grEdit=g.id;$('#grT').value=g.title;$('#grNow').checked=!!g.now;$('#grP').value=g.platform||'';$('#grN').value=g.note||'';$('#grR').value=grR10(g)||'';
+ if(e.target.closest('[data-edit]')){grEdit=g.id;$('#grT').value=g.title;$('#grNow').checked=!!g.now;$('#grP').value=g.platform||'';$('#grN').value=g.note||'';$('#grR').value=grR10(g)||'';$('#grLa').value=grLaunch(g);
   $('#grBtn').textContent='Zapisz zmiany';$('#grCancel').hidden=false;$('#grF').scrollIntoView({behavior:'smooth',block:'center'});$('#grT').focus()}
 });
 
 /* Wyszukiwarka gier jak w Filmach (Kamil 2026-12-08): /api/mojdzien/grasearch (Wikidata + okładki z Wikipedii), tylko na stronie.
    Przy każdym wyniku okładka (powiększanie), oceny Metacritic/OpenCritic i przyciski dodania do list; serie po kolei wg roku. */
 var grFound=[],grSeq=0,grTimer=null,grBfBusy=false;
+// Launcher (Kamil 2026-12-09): domyślnie Steam, do zmiany w edycji gry; starsze gry bez pola też liczą się jako Steam
+function grLaunch(g){return g&&g.launcher?String(g.launcher):'Steam'}
+// Zwinięty opis (Kamil 2026-12-09): krótko, a „Pokaż więcej” rozwija
+function grMoreHtml(inner,long){return long?`<div class="grMore">${inner}<button type="button" class="grMoreB" data-more aria-expanded="false">Pokaż więcej</button></div>`:inner}
+function grMoreToggle(b){const w=b.closest('.grMore');if(!w)return;const o=w.classList.toggle('open');b.textContent=o?'Pokaż mniej':'Pokaż więcej';b.setAttribute('aria-expanded',o)}
 const grKey=t=>flNorm(t).replace(/[^a-z0-9]+/g,' ').trim();
 const grGet=x=>data.games.find(g=>grKey(g.title)===grKey(x.title));
 const grPubTxt=r=>{if(!r)return'';const a=[];if(r.mc)a.push('Metacritic '+r.mc);if(r.oc)a.push('OpenCritic '+r.oc);return a.join(' · ')};
@@ -1664,7 +1672,7 @@ const GR_TO=[['buy','🛒 Kupić'],['todo','🎮 Przejść'],['done','🏆 Ukoń
 async function grFetch(q){const r=await fetch('/api/mojdzien/grasearch?v=2&q='+encodeURIComponent(q),{cache:'force-cache'});if(!r.ok)throw 0;const j=await r.json();
  return(Array.isArray(j.list)?j.list:[]).filter(x=>x&&x.title).map(x=>({title:String(x.title).slice(0,120),year:+x.year||null,platforms:(Array.isArray(x.platforms)?x.platforms:[]).map(String).slice(0,8),img:String(x.img||''),ratings:x.ratings||{},series:String(x.series||'')}))}
 function grPicks(note,sel){$('#grHint').innerHTML=(note?esc(note):'')+(grFound.length?'<div class="flPick">'+grFound.map((x,i)=>{const g=grGet(x),in_=g&&grIn(g),u=zmSafe(x.img),pt=grPubTxt(x.ratings);
- return`<div class="flRow"><div class="flPos">${u?`<img src="${esc(u)}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:'🎮'}</div><div class="flRowB"><button type="button" data-gpick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)} <small>${esc([x.year,x.platforms.join(', ')].filter(Boolean).join(' · '))}</small>${x.series?`<small style="display:block">seria: ${esc(x.series)}</small>`:''}${pt?`<small class="flPub">⭐ ${esc(pt)}</small>`:''}</button>
+ return`<div class="flRow"><div class="flPos">${u?`<img src="${esc(u)}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:'🎮'}</div><div class="flRowB"><button type="button" data-gpick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)} <small>${esc([x.year,x.platforms.slice(0,2).join(', ')].filter(Boolean).join(' · '))}</small>${pt?`<small class="flPub">⭐ ${esc(pt)}</small>`:''}</button>${x.platforms.length>2||x.series?grMoreHtml(`<small class="grX">${x.platforms.length>2?'Platformy: '+esc(x.platforms.join(', ')):''}${x.series?`<br>Seria: ${esc(x.series)}`:''}</small>`,true):''}
  <div class="flTo">${GR_TO.map(([k,l])=>`<button type="button" data-gto="${k}" data-i="${i}" aria-pressed="${in_===k}">${in_===k?'✔ ':''}${l}</button>`).join('')}</div></div></div>`}).join('')+'</div>':'')}
 async function grSearch(){
  const q=$('#grT').value.trim();if(q.length<2||!grWeb()){$('#grHint').textContent='';return}
@@ -1677,9 +1685,9 @@ function grAddTo(x,to){let g=grGet(x);
  if(g){if(grIn(g)===to){showToastPlain('„'+g.title+'” już jest w '+GR_LAB[to]);return}
   g.done=to==='done';g.buy=to==='buy';g.doneAt=g.done?today():'';if(to!=='todo')g.now=0;if(!g.img&&x.img)Object.assign(g,grInfoOf(x));save('games',g);renderAll();showToastPlain('Przeniesiono „'+g.title+'” do '+GR_LAB[to]);if(g.buy)grCheckAll([g],true);return}
  const plat=$('#grP').value.trim()||(x.platforms.length===1?x.platforms[0]:'');
- g={id:'g'+newId(),title:x.title,platform:plat.slice(0,40),note:'',rating10:0,rating:0,done:to==='done',buy:to==='buy',doneAt:to==='done'?today():'',created:Date.now(),...grInfoOf(x)};
+ g={id:'g'+newId(),title:x.title,platform:plat.slice(0,40),note:'',rating10:0,rating:0,launcher:'Steam',done:to==='done',buy:to==='buy',doneAt:to==='done'?today():'',created:Date.now(),...grInfoOf(x)};
  data.games.push(g);save('games',g);renderAll();showToastPlain('Dodano „'+g.title+'” do '+GR_LAB[to]);if(g.buy)grCheckAll([g],true)}
-$('#grHint').addEventListener('click',e=>{const z=e.target.closest('[data-zoom]');if(z){const r=z.closest('.flRow'),b=r&&r.querySelector('[data-gpick]'),x=b&&grFound[+b.dataset.gpick];if(x)zmShow(x.img,x.title);return}
+$('#grHint').addEventListener('click',e=>{const mo=e.target.closest('[data-more]');if(mo){grMoreToggle(mo);return}const z=e.target.closest('[data-zoom]');if(z){const r=z.closest('.flRow'),b=r&&r.querySelector('[data-gpick]'),x=b&&grFound[+b.dataset.gpick];if(x)zmShow(x.img,x.title);return}
  const t=e.target.closest('[data-gto]');if(t){const x=grFound[+t.dataset.i];if(!x)return;grAddTo(x,t.dataset.gto);const cur=$('#grHint [aria-pressed="true"][data-gpick]');grPicks('',cur?+cur.dataset.gpick:-1);return}
  const b=e.target.closest('[data-gpick]');if(!b)return;const i=+b.dataset.gpick,x=grFound[i];if(!x)return;$('#grT').value=x.title;if(!$('#grP').value.trim()&&x.platforms.length===1)$('#grP').value=x.platforms[0];grPicks('',i)});
 $('#grT').addEventListener('input',()=>{clearTimeout(grTimer);if(grEdit||!grWeb())return;grTimer=setTimeout(grSearch,1200)});

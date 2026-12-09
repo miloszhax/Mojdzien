@@ -29,17 +29,34 @@ async function storeNames(): Promise<Record<string, string>> {
 
 type SteamItem = { type?: string; name: string; id: number; tiny_image?: string; price?: { currency: string; initial: number; final: number } };
 
+/** Na jakim launcherze aktywuje się gra kupiona w sklepie z CheapShark (Kamil 2026-12-09).
+ *  Sklepy wydawców/launcherów sprzedają na własny launcher; pozostałe (GameBillet, Gamesplanet,
+ *  WinGameStore, GreenManGaming, Fanatical, Humble, IndieGala…) to sprzedawcy kluczy Steam,
+ *  bo CheapShark szuka ofert po numerze gry na Steamie. */
+function storeDrm(name: string): string {
+  const n = name.toLowerCase();
+  if (/^steam$/.test(n)) return "Steam";
+  if (/gog/.test(n)) return "GOG";
+  if (/epic/.test(n)) return "Epic Games";
+  if (/origin|^ea\b|ea app|ea store/.test(n)) return "EA app";
+  if (/uplay|ubisoft/.test(n)) return "Ubisoft Connect";
+  if (/blizzard|battle\.?net/.test(n)) return "Battle.net";
+  if (/microsoft|xbox/.test(n)) return "Xbox app";
+  return "Steam";
+}
+
 async function deals(steamId: number) {
   try {
     const [list, names] = await Promise.all([
-      get(`https://www.cheapshark.com/api/1.0/deals?steamAppID=${steamId}&sortBy=Price&pageSize=5`) as Promise<
+      get(`https://www.cheapshark.com/api/1.0/deals?steamAppID=${steamId}&sortBy=Price&pageSize=20`) as Promise<
         { dealID: string; storeID: string; salePrice: string; normalPrice: string; savings: string }[]
       >,
       storeNames(),
     ]);
     const rate = await rateUsdPln();
-    return list.slice(0, 5).map((d) => ({
+    return list.slice(0, 20).map((d) => ({
       store: names[d.storeID] || "sklep",
+      drm: storeDrm(names[d.storeID] || ""),
       price: Number(d.salePrice),
       normal: Number(d.normalPrice),
       savings: Math.round(Number(d.savings)),
@@ -94,13 +111,31 @@ function platWords(p: string): RegExp {
   return /^(pc|steam|pc-steam|steam-key|pc-steam-key|epic[-a-z]*|gog|pc-gog)$/;
 }
 
-async function difmark(title: string, platform: string) {
+/** Słowo launchera, które musi być w adresie oferty Difmarka (Kamil: tylko oferty na ten launcher). */
+function launcherWord(l: string): RegExp | null {
+  const x = l.toLowerCase();
+  if (/steam/.test(x)) return /(^|-)steam(-|$)/;
+  if (/epic/.test(x)) return /(^|-)epic(-|$)/;
+  if (/gog/.test(x)) return /(^|-)gog(-|$)/;
+  if (/^ea|origin/.test(x)) return /(^|-)(ea|ea-app|origin)(-|$)/;
+  if (/ubisoft|uplay/.test(x)) return /(^|-)(ubisoft|uplay|ubisoft-connect)(-|$)/;
+  if (/battle/.test(x)) return /(^|-)(battle-net|battlenet)(-|$)/;
+  if (/xbox/.test(x)) return /(^|-)xbox/;
+  if (/playstation|psn/.test(x)) return /(^|-)(ps4|ps5|psn|playstation)/;
+  if (/nintendo/.test(x)) return /(^|-)(nintendo|switch)/;
+  return null;
+}
+
+const DM_OK = new Set("pc steam epic games gog ea app origin ubisoft uplay connect battle net battlenet xbox one series x s ps4 ps5 psn playstation nintendo switch key cd account global europe eu row".split(" "));
+
+async function difmark(title: string, platform: string, launcher = "") {
   const want = slugify(title);
   if (!want) return null;
   const list = await html(`https://difmark.com/pl/products?name=${encodeURIComponent(title)}`);
   const re = /href="(\/pl\/(buy-cheap|buy-console-account)-([a-z0-9-]+)-(\d+))"/g;
-  const pw = platWords(platform);
-  type Cand = { path: string; keys: boolean };
+  const lw = launcherWord(launcher);
+  const pw = lw ? /^[a-z0-9-]+$/ : platWords(platform);
+  type Cand = { path: string; keys: boolean; check: boolean };
   const cands: Cand[] = [];
   for (const m of list.matchAll(re)) {
     const slug = m[3];
@@ -108,8 +143,13 @@ async function difmark(title: string, platform: string) {
     const rest = slug.slice(want.length + 1);
     // tylko ta gra (bez innych części i dodatków): po tytule zostaje sama platforma
     if (rest && !pw.test(rest) && !pw.test(rest.replace(/-(account|key|global|europe|eu|row)$/, ""))) continue;
+    // z launcherem: oferta musi się na nim aktywować, a po tytule same słowa platformy/regionu
+    // a launcher sprawdzamy w adresie albo (gdy jest samo „pc”) w kategorii produktu na jego stronie
+    if (lw && !rest.split("-").every((w) => DM_OK.has(w))) continue;
+    // na launcherach PC tylko klucze na własne konto (współdzielone „konta” Difmarka odpadają)
+    if (lw && m[2] !== "buy-cheap" && !/xbox|ps|playstation|nintendo/.test(launcher.toLowerCase())) continue;
     if (cands.some((c) => c.path === m[1])) continue;
-    cands.push({ path: m[1], keys: m[2] === "buy-cheap" });
+    cands.push({ path: m[1], keys: m[2] === "buy-cheap", check: !!lw && !lw.test(rest) });
   }
   // najpierw klucze (buy-cheap), potem konta
   cands.sort((a, b) => Number(b.keys) - Number(a.keys));
@@ -119,6 +159,13 @@ async function difmark(title: string, platform: string) {
       const low = /"lowPrice"\s*:\s*"?([\d.]+)/.exec(page);
       const cur = /"priceCurrency"\s*:\s*"([A-Z]{3})"/.exec(page);
       if (!low) continue;
+      if (c.check) {
+        // okruszki strony: „Klucze do Gier › Steam” = .../buy-game-keys/steam-games
+        const bi = page.indexOf("breadcrumbs");
+        const crumbs = bi < 0 ? "" : page.slice(bi, bi + 800);
+        const cats = [...crumbs.matchAll(/buy-game-keys\\?\/([a-z0-9-]+)/g)].map((m) => m[1]).join(" ");
+        if (!lw || !lw.test(cats.replace(/ /g, "-"))) continue;
+      }
       const price = Number(low[1]);
       const currency = cur ? cur[1] : "USD";
       const rate = currency === "USD" ? await rateUsdPln() : 0;
@@ -141,7 +188,7 @@ export async function GET(request: Request): Promise<Response> {
   const dm = (sp.get("dm") || "").trim().slice(0, 100);
   if (dm) {
     try {
-      const r = await difmark(dm, (sp.get("p") || "").slice(0, 40));
+      const r = await difmark(dm, (sp.get("p") || "").slice(0, 40), (sp.get("l") || "").slice(0, 40));
       console.log("difmark", dm, r && "price" in r ? r.price : "-");
       return json({ difmark: r });
     } catch (e) {

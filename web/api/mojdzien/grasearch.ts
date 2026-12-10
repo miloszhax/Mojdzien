@@ -143,6 +143,31 @@ async function steamImg(id: number): Promise<string> {
   return (await ok(base + "header.jpg")) ? base + "header.jpg" : "";
 }
 
+/**
+ * Sklep (launcher), w którym gra faktycznie jest (Kamil 2026-12-10: Lego Fortnite to Epic, nie Steam).
+ * Steam: identyfikator Steam (P1733) albo ten sam tytuł w wyszukiwarce Steama (krok 3e).
+ * Inaczej dystrybutor (P750) / wydawca (P123), GOG (P2725), a gra bez PC: sklep konsoli. "" = nie wiadomo.
+ */
+function storeOf(e: any, plats: string[], names: Record<string, string>): string {
+  const has = (p: string) => ((e?.claims?.[p] ?? []) as any[]).length > 0;
+  if (has("P1733")) return "Steam";
+  const dist = ids(e, "P750").map((i) => names[i] || "").join(" | ");
+  const pub = ids(e, "P123").map((i) => names[i] || "").join(" | ");
+  if (/epic games/i.test(dist + " | " + pub)) return "Epic Games";
+  if (has("P2725") || /\bgog\b/i.test(dist)) return "GOG";
+  if (/\bea app\b|\borigin\b/i.test(dist)) return "EA app";
+  if (/ubisoft connect|uplay/i.test(dist)) return "Ubisoft Connect";
+  if (/battle\.net/i.test(dist)) return "Battle.net";
+  if (/rockstar games launcher/i.test(dist)) return "Rockstar";
+  if (/microsoft store|xbox app/i.test(dist)) return "Xbox app";
+  if (plats.includes("PC")) return "";
+  if (plats.some((p) => /^PS\d/.test(p))) return "PlayStation Store";
+  if (plats.some((p) => /^Switch/.test(p))) return "Nintendo eShop";
+  if (plats.some((p) => /^Xbox/i.test(p))) return "Xbox Store";
+  if (plats.some((p) => /android|ios/i.test(p))) return "Telefon (sklep z aplikacjami)";
+  return "";
+}
+
 /** Pierwszy twórca gry ze Steama (appdetails.developers). */
 async function steamDev(id: number): Promise<string> {
   try {
@@ -203,7 +228,7 @@ export async function GET(req: Request): Promise<Response> {
       }),
     );
     // 2) nazwy platform i serii
-    const more = [...new Set(top.flatMap((e) => [...ids(e, "P400"), ...ids(e, "P179").slice(0, 1), ...ids(e, "P178").slice(0, 1)]))].slice(0, 50);
+    const more = [...new Set(top.flatMap((e) => [...ids(e, "P400"), ...ids(e, "P179").slice(0, 1), ...ids(e, "P178").slice(0, 1), ...ids(e, "P750").slice(0, 4), ...ids(e, "P123").slice(0, 2)]))].slice(0, 50);
     const names: Record<string, string> = {};
     if (more.length) {
       const m = await getJson(`${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: more.join("|"), props: "labels", languages: "pl|en|mul" })}`);
@@ -235,6 +260,7 @@ export async function GET(req: Request): Promise<Response> {
         ratings: ratings(e),
         series: ser ? names[ser] || "" : "",
         dev: names[ids(e, "P178")[0]] || "",
+        store: storeOf(e, plats, names),
       };
     });
     // ten sam tytuł dwa razy w Wikidata (np. Garden Warfare): zostaje pozycja z okładką i ocenami
@@ -261,11 +287,15 @@ export async function GET(req: Request): Promise<Response> {
         if (have.has(x.k)) return;
         have.add(x.k);
         const ser = list.find((y) => y.series && x.k.includes(norm(y.series)))?.series || "";
-        list.push({ qid: "steam" + x.id, title: x.title.slice(0, 120), year: null, platforms: ["PC"], img: imgs[i], ratings: {}, series: ser, dev: list.find((y) => y.series && y.series === ser && y.dev)?.dev || "" });
+        list.push({ qid: "steam" + x.id, title: x.title.slice(0, 120), year: null, platforms: ["PC"], img: imgs[i], ratings: {}, series: ser, store: "Steam", dev: list.find((y) => y.series && y.series === ser && y.dev)?.dev || "" });
       });
     } catch {
       /* bez Steama */
     }
+    // 3e) gra jest na Steamie (ten sam tytuł w wyszukiwarce Steama), to launcher Steam
+    list.forEach((x) => {
+      if (stItems.some((s) => steamBase(String(s?.name || "")) === dupKey(x.title))) x.store = "Steam";
+    });
     // 3d) twórcy ze Steama, gdy Wikidata ich nie zna (Kamil 2026-12-09: Diner Bros bez twórców)
     await Promise.all(
       list

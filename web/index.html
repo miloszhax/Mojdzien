@@ -1627,6 +1627,7 @@ $('#grF').addEventListener('submit',e=>{
  e.preventDefault();const title=$('#grT').value.trim();if(!title){$('#grT').focus();return}
  const vals={title:title.slice(0,120),platform:$('#grP').value.trim().slice(0,40),note:$('#grN').value.trim().slice(0,300),rating10:+$('#grR').value||0,rating:0,launcher:$('#grLa').value||'Steam'};const nowOn=$('#grNow').checked&&grView==='todo';
  let g=grEdit&&data.games.find(x=>x.id===grEdit);const fx0=grFound.find(x=>grKey(x.title)===grKey(title));
+ if(g?vals.launcher!==grLaunch(g):vals.launcher!=='Steam')vals.laMan=1;else if(!g&&fx0&&fx0.store)vals.launcher=fx0.store;
  if(g)Object.assign(g,vals);else{g={id:'g'+newId(),...vals,...(fx0?grInfoOf(fx0):{}),done:grView==='done',buy:grView==='buy',doneAt:grView==='done'?today():'',created:Date.now()};data.games.push(g);popId=g.id}
  // data ukończenia wpisana ręcznie (Kamil 2026-12-09)
  if(g.done){const dv=$('#grD').value;if(/^\d{4}-\d{2}-\d{2}$/.test(dv))g.doneAt=dv}
@@ -1767,7 +1768,7 @@ const grCrit=r=>{if(!r)return 0;const v=[+r.mc,+r.oc].filter(x=>x>0&&x<=100);ret
 const grPubTxt=r=>{const n=grCrit(r);return n?'Ocena krytyków '+n:''};
 const grInfoOf=x=>({img:zmSafe(x.img)||'',pub:x.ratings&&typeof x.ratings==='object'?{mc:String(x.ratings.mc||''),oc:String(x.ratings.oc||'')}:{},year:+x.year||null,dev:String(x.dev||'').slice(0,60),series:String(x.series||'').slice(0,80)});
 const GR_TO=[['buy','🛒 Kupić'],['todo','🎮 Przejść'],['done','🏆 Ukończone']],GR_LAB={buy:'„Chcę kupić”',todo:'„Chcę przejść”',done:'„Ukończone”'};
-async function grFetch(q){const r=await fetch('/api/mojdzien/grasearch?v=4&q='+encodeURIComponent(q),{cache:'force-cache'});if(!r.ok)throw 0;const j=await r.json();
+async function grFetch(q){const r=await fetch('/api/mojdzien/grasearch?v=5&q='+encodeURIComponent(q),{cache:'force-cache'});if(!r.ok)throw 0;const j=await r.json();
  return(Array.isArray(j.list)?j.list:[]).filter(x=>x&&x.title).map(x=>({title:String(x.title).slice(0,120),year:+x.year||null,platforms:(Array.isArray(x.platforms)?x.platforms:[]).map(String).slice(0,8),img:String(x.img||''),ratings:x.ratings||{},series:String(x.series||''),dev:String(x.dev||'')}))}
 function grPicks(note,sel){$('#grHint').innerHTML=(note?esc(note):'')+(grFound.length?'<div class="flPick">'+grFound.map((x,i)=>{const g=grGet(x),in_=g&&grIn(g),u=zmSafe(x.img),pt=grPubTxt(x.ratings);
  return`<div class="flRow"><div class="flPos">${u?`<img src="${esc(u)}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:'🎮'}</div><div class="flRowB"><button type="button" data-gpick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)} <small>${esc([x.year,x.platforms.slice(0,2).join(', ')].filter(Boolean).join(' · '))}</small>${pt?`<small class="flPub">⭐ ${esc(pt)}</small>`:''}</button>${x.platforms.length>2||x.series?grMoreHtml(`<small class="grX">${x.platforms.length>2?'Platformy: '+esc(x.platforms.join(', ')):''}${x.series?`<br>Seria: ${esc(x.series)}`:''}</small>`,true):''}
@@ -1783,7 +1784,7 @@ function grAddTo(x,to){let g=grGet(x);
  if(g){if(grIn(g)===to){showToastPlain('„'+g.title+'” już jest w '+GR_LAB[to]);return}
   g.done=to==='done';g.buy=to==='buy';g.doneAt=g.done?today():'';if(to!=='todo')g.now=0;if(!g.img&&x.img)Object.assign(g,grInfoOf(x));save('games',g);renderAll();showToastPlain('Przeniesiono „'+g.title+'” do '+GR_LAB[to]);if(g.buy)grCheckAll([g],true);return}
  const plat=$('#grP').value.trim()||(x.platforms.length===1?x.platforms[0]:'');
- g={id:'g'+newId(),title:x.title,platform:plat.slice(0,40),note:'',rating10:0,rating:0,launcher:'Steam',done:to==='done',buy:to==='buy',doneAt:to==='done'?today():'',created:Date.now(),...grInfoOf(x)};
+ g={id:'g'+newId(),title:x.title,platform:plat.slice(0,40),note:'',rating10:0,rating:0,launcher:x.store||'Steam',done:to==='done',buy:to==='buy',doneAt:to==='done'?today():'',created:Date.now(),...grInfoOf(x)};
  data.games.push(g);save('games',g);renderAll();showToastPlain('Dodano „'+g.title+'” do '+GR_LAB[to]);if(g.buy)grCheckAll([g],true)}
 $('#grHint').addEventListener('click',e=>{const mo=e.target.closest('[data-more]');if(mo){grMoreToggle(mo);return}const z=e.target.closest('[data-zoom]');if(z){const r=z.closest('.flRow'),b=r&&r.querySelector('[data-gpick]'),x=b&&grFound[+b.dataset.gpick];if(x)zmShow(x.img,x.title);return}
  const t=e.target.closest('[data-gto]');if(t){const x=grFound[+t.dataset.i];if(!x)return;grAddTo(x,t.dataset.gto);const cur=$('#grHint [aria-pressed="true"][data-gpick]');grPicks('',cur?+cur.dataset.gpick:-1);return}
@@ -1797,9 +1798,11 @@ function grMatch(L,title){const k=grKey(title),b=t=>grKey(t).replace(/(\s(td|hd)
  return L.find(y=>grKey(y.title)===k)||L.find(y=>b(y.title)===b(title))
   ||L.filter(y=>{const yk=grKey(y.title);return yk.startsWith(k+' ')||k.startsWith(yk+' ')}).sort((a,c)=>Math.abs(grKey(a.title).length-k.length)-Math.abs(grKey(c.title).length-k.length))[0]||null}
 // okładki i oceny dla gier wpisanych ręcznie lub wcześniej (Kamil 2026-12-09: mają wyglądać jak z wyszukiwarki); gi=2 = już sprawdzone
-async function grBackfill(){if(grBfBusy||!grWeb())return;const L=data.games.filter(g=>g.title&&((g.gi||0)<3||!g.dev&&(g.gi||0)<4)).slice(0,4);if(!L.length)return;grBfBusy=true;let ch=0;
+async function grBackfill(){if(grBfBusy||!grWeb())return;const L=data.games.filter(g=>g.title&&(g.gi||0)<5).slice(0,4);if(!L.length)return;grBfBusy=true;let ch=0;
  for(const g of L){let x=null;try{x=grMatch(await grFetch(g.title),g.title)}catch(e){break}
-  const inf=x?grInfoOf(x):null;if(x&&grKey(x.title)===grKey(g.title))g.title=x.title;g.gi=4;
+  const inf=x?grInfoOf(x):null;if(x&&grKey(x.title)===grKey(g.title))g.title=x.title;g.gi=5;
+  // Kamil 2026-12-10: launcher tam, gdzie gra naprawdę jest (Steam ma pierwszeństwo); ręcznie wybranego nie ruszamy
+  if(x&&x.store&&!g.laMan&&grLaunch(g)==='Steam'&&x.store!=='Steam')g.launcher=x.store;
   if(inf){if(!zmSafe(g.img))g.img=inf.img;if(!g.pub||!Object.values(g.pub).some(Boolean))g.pub=inf.pub;g.year=g.year||inf.year||null;g.dev=g.dev||inf.dev;g.series=g.series||inf.series}
   if(g.pub===undefined)g.pub={};save('games',g);ch=1}
  grBfBusy=false;if(ch){renderGry();setTimeout(grBackfill,300)}}

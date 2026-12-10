@@ -1660,7 +1660,9 @@ function grPriceInfo(g){
  const best=offers[0]&&!(plat&&!plat.none&&plat.pln>0&&offers[0].pln>=plat.pln)?offers[0]:null;
  const prices=[plat&&!plat.none?plat.pln:0,best?best.pln:0].filter(x=>x>0),min=prices.length?Math.min(...prices):0;
  const save=plat&&plat.pln&&best&&best.pln<plat.pln?Math.round((1-best.pln/plat.pln)*100):0;
- return{plat,best,min,promo:Math.max(plat&&plat.disc||0,save)};
+ // Kamil 2026-12-10: promocja = najniższa cena (Steam albo inny sklep na tym launcherze) względem zwykłej ceny w sklepie launchera
+ const reg=plat&&plat.pln>0?plat.pln/(1-Math.min(plat.disc||0,99)/100):0,off=reg&&min?Math.round((1-min/reg)*100):0;
+ return{plat,best,min,promo:Math.max(plat&&plat.disc||0,save,off)};
 }
 function grPriceHtml(g){
  const p=g.price,i=grPriceInfo(g);let h='<div class="grPr">';
@@ -1721,7 +1723,7 @@ function renderGry(){
  // Sortowanie (Kamil 2026-12-09); gry bez ceny zawsze na końcu
  const so=grView==='buy'?grSo:'';$('.grSortW').hidden=grView!=='buy';if(so){const I=new Map(L.map(g=>[g.id,grPriceInfo(g)])),pr=g=>I.get(g.id).min||0;
   if(so==='az')L.sort((a,b)=>a.title.localeCompare(b.title,'pl'));
-  else if(so==='promo')L.sort((a,b)=>(I.get(b.id).promo||0)-(I.get(a.id).promo||0));
+  else if(so==='promo')L.sort((a,b)=>(!pr(a))-(!pr(b))||(I.get(b.id).promo||0)-(I.get(a.id).promo||0)||pr(a)-pr(b));
   else L.sort((a,b)=>(!pr(a))-(!pr(b))||(so==='cheap'?pr(a)-pr(b):pr(b)-pr(a)));}
  if(grView==='buy')setTimeout(grStale,0);
  if(!L.length){$('#grL').innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':grView==='done'?'Nic jeszcze nie jest ukończone. Odhacz kółkiem grę z listy „Chcę przejść”.':grView==='buy'?'Lista „Chcę kupić” jest pusta. Dopisz grę powyżej, a sprawdzę, gdzie jest najtaniej. 🛒':'Lista „Chcę przejść” jest pusta. Dopisz grę powyżej. 🎮')+'</p>';return}
@@ -1738,7 +1740,7 @@ function renderGry(){
  const gs=[...grp.entries()].sort((a,b)=>(a[0]==='')-(b[0]==='')||b[1].items.length-a[1].items.length||a[1].name.localeCompare(b[1].name,'pl'));
  const NOW=grView==='todo'?L.filter(g=>g.now).sort((a,b)=>b.now-a.now):[];
  setTimeout(grBackfill,400);setTimeout(grDlcFill,1500);
- $('#grL').innerHTML=(NOW.length?`<div class="grNow"><h2>▶️ Teraz przechodzę <small>${NOW.length}</small></h2><ul>${NOW.map(g=>li(g,true).replace('class="flC','class="flC grNowC')).join('')}</ul></div>`:'')+gs.map(([k,v])=>`<h2>${k?'🎮 ':''}${esc(v.name)} <small>${v.items.length}</small></h2>${grStudios(v.items,li)}`).join('');
+ $('#grL').innerHTML=(NOW.length?`<div class="grNow"><h2>▶️ Teraz przechodzę <small>${NOW.length}</small></h2><ul>${NOW.map(g=>li(g,true).replace('class="flC','class="flC grNowC')).join('')}</ul></div>`:'')+gs.map(([k,v])=>`<h2>${k?'🎮 ':''}${esc(v.name)} <small>${v.items.length}</small></h2>${so?`<ul>${v.items.map(g=>li(g,true)).join('')}</ul>`:grStudios(v.items,li)}`).join('');
 }
 $('#grL').addEventListener('click',e=>{
  const mo=e.target.closest('[data-more]');if(mo){grMoreToggle(mo);return}

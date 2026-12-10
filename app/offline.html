@@ -1364,7 +1364,7 @@ $('#shInvF').addEventListener('submit',async e=>{e.preventDefault();const l=shLi
 $('#shLeave').addEventListener('click',async()=>{const l=shList();if(!l)return;if(!confirm(l.members.length>1?'Opuścić listę „'+l.name+'”? Pozostali nadal będą ją widzieć.':'Usunąć listę „'+l.name+'”? Nikt inny jej nie widzi, więc zniknie.'))return;
  try{await cvx.mutation(shApi().leave,{token:webUser.token,lid:l.id});shSetCur('')}catch(e){showToastPlain('Nie udało się.')}});
 // Zakupy: ikonka produktu po nazwie (bez diakrytyków, początek słowa). [wzorzec, emoji, kategoria]
-var SH_CC={pie:'#f0b44c',owo:'#5cbf6a',war:'#3fa65a',mie:'#e8607a',nab:'#f2c94c',nap:'#4aa3f0',sło:'#a77be0',chem:'#36b5b0',dom:'#7fb36a',kos:'#ec8fc6',mro:'#7fd3f0',prz:'#d9894a',zw:'#c9a06a',szk:'#8a9ef0',inne:'#9aa3b5'};
+var SH_CC={pie:'#f0b44c',owo:'#5cbf6a',war:'#3fa65a',mie:'#e8607a',nab:'#f2c94c',nap:'#4aa3f0',sło:'#a77be0',chem:'#36b5b0',dom:'#7fb36a',kos:'#ec8fc6',mro:'#7fd3f0',prz:'#d9894a',zw:'#c9a06a',szk:'#8a9ef0',kuch:'#e0a060',ele:'#6f8fd8',inne:'#9aa3b5'};
 var SH_IC=[
 ['frytk|nuggets|paluszki rybne','❄️','mro'],
 ['sos|sosy|dip|ketchup|keczup|majonez|musztard|chrzan tart|koncentrat pomid|przecier|passata|pesto|salsa|dressing|vinegret','🫙','prz'],
@@ -1398,14 +1398,17 @@ var SH_IC=[
 ['karma|karmy|zwirek|piasek dla kota|przysmak|gryzak|smycz|obroza|dla psa|dla kota|dla chomika|dla rybek|whiskas|felix|sheba|pedigree|royal canin|purina','🐾','zw'],
 ['bateri|zarowk|swieczk|swiec|zapalk|zapalniczk|folia alumin|folia spoz|woreczk|pojemnik|reklamowk|tasma|klej|nozyczki|kwiat|kwiatk|kwiatek|roslin|doniczk|ziemia|nawoz|nasiona|cebulki|wazon|serwetk|talerzyki|kubeczki|slomk|wykalacz','💡','dom'],
 ['kredk|kredki|dlugopis|olowek|olowki|zeszyt|zeszyty|blok|bloku|flamast|marker|zakreslacz|gumka|temperowk|linijk|cyrkiel|ekierk|nozyczki szkol|klej w sztyft|plastelin|farby|pedzel|teczk|segregator|koszulki na dok|karteczki|post-it|kartki|papier do drukark|plecak|piornik','✏️','szk'],
-['lek|tabletk|apap|ibuprom|witamin|plaster|syrop','💊','inne']
+['lek|tabletk|apap|ibuprom|witamin|plaster|syrop','💊','inne'],
+// Kamil 2026-12-10: „Łopata do pizzy” to sprzęt, nie mrożonka (wygrywa słowo stojące najwcześniej)
+['lopat|lopatk|patelni|garnek|garnk|rondel|noz(\\s|$)|noze|nozyk|deska do kroj|deski do kroj|chochl|sitko|durszlak|tarka|tark(\\s|$)|trzepaczk|walek do|sztucc|widelc|widelec|lyzk|lyzeczk|talerz(\\s|$)|talerze|kubek|kubki|szklank|kieliszk|salaterk|blacha do|blaszk|forma do|foremk|termos|otwieracz|korkociag|obieraczk|praska|mikser|blender|czajnik|toster|opiekacz|ekspres|frytkownic|air ?fryer|mikrofal|piekarnik|lodowk|zmywarka|odkurzacz|zelazko|suszark|robot kuchen|waga kuchen|garnki','🍳','kuch'],
+['laptop|komputer|kamer|aparat fot|aparat(\\s|$)|telefon|smartfon|iphone|tablet|ipad|sluchawk|ladowark|kabel|kable|myszk|klawiatur|monitor|telewizor|konsol|playstation|xbox|pendrive|dysk|karta pamiec|router|glosnik|powerbank|smartwatch|zegarek|drukark|pad do|kontroler|mikrofon|kamerk|ebook|czytnik','💻','ele']
 ];
 function shNorm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l')}
 var SH_RX=null;
 function shIcon(t){if(!SH_RX)SH_RX=SH_IC.map(([p,e,c])=>[new RegExp('(^|[^a-z])('+shNorm(p)+')'),e,c]);const n=shNorm(t);let b=null;for(const [r,e,c] of SH_RX){const m=r.exec(n);if(!m)continue;const at=m.index+m[1].length,len=m[2].length;if(!b||at<b.at||(at==b.at&&len>b.len))b={at,len,e,c}}return b?{e:b.e,c:b.c}:{e:'🛒',c:'inne'}}
 // Wygrywa słowo, które stoi najwcześniej w nazwie (sos czosnkowy = sos); przy remisie dłuższe dopasowanie.
 // Działy sklepu w kolejności jak w typowym markecie.
-var SH_CAT=[['war','🥬 Warzywa'],['owo','🍎 Owoce'],['pie','🍞 Pieczywo i zboża'],['nab','🧀 Nabiał i jajka'],['mie','🥩 Mięso, wędliny i ryby'],['mro','❄️ Mrożonki i lody'],['prz','🧂 Sosy i przyprawy'],['sło','🍫 Słodycze i przekąski'],['nap','🥤 Napoje'],['chem','🧴 Chemia'],['kos','🧼 Kosmetyki i higiena'],['zw','🐾 Dla zwierząt'],['dom','🌷 Dom i ogród'],['szk','✏️ Szkoła i biuro'],['inne','🛒 Inne']];
+var SH_CAT=[['war','🥬 Warzywa'],['owo','🍎 Owoce'],['pie','🍞 Pieczywo i zboża'],['nab','🧀 Nabiał i jajka'],['mie','🥩 Mięso, wędliny i ryby'],['mro','❄️ Mrożonki i lody'],['prz','🧂 Sosy i przyprawy'],['sło','🍫 Słodycze i przekąski'],['nap','🥤 Napoje'],['chem','🧴 Chemia'],['kos','🧼 Kosmetyki i higiena'],['zw','🐾 Dla zwierząt'],['dom','🌷 Dom i ogród'],['kuch','🍳 Kuchnia i AGD'],['ele','💻 Elektronika'],['szk','✏️ Szkoła i biuro'],['inne','🛒 Inne']];
 function shGroups(L,li){const by={};for(const x of L){const c=shIcon(x.t).c;(by[c]=by[c]||[]).push(x)}
  return SH_CAT.filter(([c])=>by[c]).map(([c,n])=>`<h3 class="shCat">${n} <small>${by[c].length}</small></h3><ul>${by[c].map(li).join('')}</ul>`).join('')}
 function shIcoHtml(s){const i=shIcon(s.t),col=SH_CC[i.c]||SH_CC.inne;return`<span class="shIco" style="--ic:${col}" aria-hidden="true">${i.e}</span>`}

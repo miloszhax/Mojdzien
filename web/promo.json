@@ -1,12 +1,80 @@
 {
-  "updated": "2026-12-09",
-  "checked": {"Pandora":"2026-12-09","Etam":"2026-12-09","Allegro":"2026-12-09","Zalando":"2026-12-09","x-kom":"2026-12-09","Media Expert":"2026-12-09","RTV Euro AGD":"2026-12-09","Rossmann":"2026-12-09","Empik":"2026-12-09","Decathlon":"2026-12-09","IKEA":"2026-12-09","Komputronik":"2026-12-09","Reserved":"2026-12-09","H&M":"2026-12-09","Smyk":"2026-12-09","AliExpress":"2026-12-09","Temu":"2026-12-09","Instant gaming":"2026-12-09","McDonald's":"2026-12-09","Amazon":"2026-12-09"},
+  "updated": "2026-12-11",
+  "checked": {
+    "Pandora": "2026-12-11",
+    "Etam": "2026-12-11",
+    "Allegro": "2026-12-11",
+    "Zalando": "2026-12-11",
+    "x-kom": "2026-12-11",
+    "Media Expert": "2026-12-11",
+    "RTV Euro AGD": "2026-12-11",
+    "Rossmann": "2026-12-11",
+    "Empik": "2026-12-11",
+    "Decathlon": "2026-12-11",
+    "IKEA": "2026-12-11",
+    "Komputronik": "2026-12-11",
+    "Reserved": "2026-12-11",
+    "H&M": "2026-12-11",
+    "Smyk": "2026-12-11",
+    "AliExpress": "2026-12-11",
+    "Temu": "2026-12-11",
+    "Instant gaming": "2026-12-11",
+    "McDonald's": "2026-12-11",
+    "Amazon": "2026-12-11",
+    "Ceneo": "2026-12-11"
+  },
   "items": [
-    {"shop":"Komputronik","what":"30 zł rabatu przy zakupach od 300 zł, tylko w aplikacji Komputronik","code":"XMAS30","exp":"2026-12-14","url":"https://www.komputronik.pl/informacje/promocje/30-zlotych-znizki-na-zakupy-wydaj-300-w-aplikacji/"},
-    {"shop":"Allegro","what":"Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)","exp":"2026-12-31","url":"https://allegro.pl/regulaminy/regulamin-promocji-kupon-75-zl-za-zalozenie-karty-allegro-pay-w-okresie-01-12-2026-r-31-12-2026-r-GRXGvkYq7FM"},
-    {"shop":"RTV Euro AGD","what":"Midea Days: drugi (tańszy) produkt Midea 45% taniej","code":"RKMIDEADAYSDRUGI45PR","exp":"2026-12-21","url":"https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_Drugi_45pr_taniej.pdf"},
-    {"shop":"RTV Euro AGD","what":"Midea Days: okap za 1 zł przy zakupie piekarnika i płyty Midea","code":"RKMIDEADAYSOKAPZA1ZL","exp":"2026-12-21","url":"https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_piekarnik_plyta_okap_za_1zl.pdf"},
-    {"shop":"IKEA","what":"IKEA Family: niższe ceny na produkty świąteczne i meble (do wyczerpania)","exp":"2026-12-31","url":"https://www.ikea.com/pl/pl/offers/"},
-    {"shop":"IKEA","what":"Oddaj i Zyskaj: 75 zł rabatu za oddanie używanych mebli (zakupy od 300 zł)","exp":"2027-01-31","url":"https://www.ikea.com/pl/pl/offers/"}
+    {
+      "shop": "Komputronik",
+      "what": "30 zł rabatu przy zakupach od 300 zł, tylko w aplikacji Komputronik",
+      "code": "XMAS30",
+      "exp": "2026-12-14",
+      "url": "https://www.komputronik.pl/informacje/promocje/30-zlotych-znizki-na-zakupy-wydaj-300-w-aplikacji/"
+    },
+    {
+      "shop": "Allegro",
+      "what": "Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)",
+      "exp": "2026-12-31",
+      "url": "https://allegro.pl/regulaminy/regulamin-promocji-kupon-75-zl-za-zalozenie-karty-allegro-pay-w-okresie-01-12-2026-r-31-12-2026-r-GRXGvkYq7FM"
+    },
+    {
+      "shop": "RTV Euro AGD",
+      "what": "Midea Days: drugi (tańszy) produkt Midea 45% taniej",
+      "code": "RKMIDEADAYSDRUGI45PR",
+      "exp": "2026-12-21",
+      "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_Drugi_45pr_taniej.pdf"
+    },
+    {
+      "shop": "RTV Euro AGD",
+      "what": "Midea Days: okap za 1 zł przy zakupie piekarnika i płyty Midea",
+      "code": "RKMIDEADAYSOKAPZA1ZL",
+      "exp": "2026-12-21",
+      "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_piekarnik_plyta_okap_za_1zl.pdf"
+    },
+    {
+      "shop": "RTV Euro AGD",
+      "what": "Płyn czyszczący Hillmann do golarki za 9,99 zł przy zakupie golarki",
+      "code": "RKCZYHILTANI",
+      "exp": "2026-12-31",
+      "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin-srodek-do-czyszczenia-taniej-1226.pdf"
+    },
+    {
+      "shop": "IKEA",
+      "what": "IKEA Family: -15% na zastawę, sztućce i szkło przy zakupach od 100 zł",
+      "exp": "2026-12-31",
+      "url": "https://www.ikea.com/pl/pl/offers/"
+    },
+    {
+      "shop": "IKEA",
+      "what": "IKEA Family: niższe ceny na produkty świąteczne i meble (do wyczerpania)",
+      "exp": "2026-12-31",
+      "url": "https://www.ikea.com/pl/pl/offers/"
+    },
+    {
+      "shop": "IKEA",
+      "what": "Oddaj i Zyskaj: 75 zł rabatu za oddanie używanych mebli (zakupy od 300 zł)",
+      "exp": "2027-01-31",
+      "url": "https://www.ikea.com/pl/pl/offers/"
+    }
   ]
 }

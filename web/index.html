@@ -292,7 +292,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .plus{align-self:flex-start;border:1px dashed var(--line);background:none;color:var(--soft);min-height:36px;font-size:14px;opacity:.0}
 .hr:hover .plus,.plus:focus-visible{opacity:1}
 @media(hover:none){.plus{opacity:.6}}
-.dtG{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.dtG span{font-size:13px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--pen) 12%,var(--paper));color:var(--ink)}.dtG b{color:var(--pen)}.dtG .dtGs{background:none;color:var(--soft)}
+.dtG{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.dtG span{font-size:13px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--pen) 12%,var(--paper));color:var(--ink)}.dtG b{color:var(--pen)}.dtG .dtGs{background:none;color:var(--soft)}.dtG .dtGw{flex-basis:100%;background:none;padding:4px 2px 0;font-weight:700;color:var(--ink)}.dtG .dtGw small{font-weight:500;color:var(--soft);margin-left:6px}
 /* przepisy */
 .prOwn{margin:8px 0}.prOwn summary{cursor:pointer;color:var(--soft);font-size:14px}.prOwn textarea{margin-top:8px;width:100%;box-sizing:border-box}
 .prGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:8px 0 18px}
@@ -1603,7 +1603,7 @@ function renderDates(){
   const inT=sp&&(sp.m||left>=14)?'za '+dtSpanTxt(sp):'';let info=nice(n);if(d.yearly){const yrs=+n.slice(0,4)-+d.date.slice(0,4);info+=' · co roku'+(yrs>0?' · '+yrs+' '+dtLat(yrs):'')}
   return`<li class="dtC${left<0?' done':''}${fx(d.id)}" data-id="${esc(d.id)}">
   <div class="dtLeft">${esc(big)}${sm?`<small>${sm}</small>`:''}</div>
-  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(d.name)}</div>${inT?`<div class="dtIn">${esc(inT)}</div>`:''}<div class="when ${left>=0&&left<=7?'late':''}">${esc(info)}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}${dtGiftsHtml(dtGifts(d))}</div>
+  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(d.name)}</div>${inT?`<div class="dtIn">${esc(inT)}</div>`:''}<div class="when ${left>=0&&left<=7?'late':''}">${esc(info)}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}${dtGiftsHtml(dtGifts(d),d)}</div>
   <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń datę">×</button></li>`};
  $('#dtL').innerHTML=(up.length?`<h2>Nadchodzące <small>${up.length}</small></h2><ul>${up.map(card).join('')}</ul>`:'<p class="empty">Brak nadchodzących dat.</p>')
   +(past.length?`<details><summary>Minione (${past.length})</summary><ul>${past.map(card).join('')}</ul></details>`:'');
@@ -1611,13 +1611,18 @@ function renderDates(){
 /* poprawki Kamila do wydarzeń ze strony (Kamil 2026-12-12): rekord w data.dates z ov = id wbudowanego; hidden = schowane */
 function dtOv(list){dtSchCur={};return list.map(b=>{dtSchCur[b.id]=b;const o=data.dates.find(x=>x.ov===b.id);if(!o)return b;if(o.hidden)return null;
  return{...b,name:o.name||b.name,date:o.date||b.date,to:o.to&&o.to>=o.date?o.to:o.date||b.to,desc:o.desc||'',ovd:1}}).filter(Boolean)}
-function dtGiftsHtml(gs){return gs.length?`<div class="dtG">${gs.map(g=>`<span>🎁 ${esc(g.desc)}${+g.price?` · <b>${zl(+g.price)}</b>`:''}</span>`).join('')}${gs.length>1&&gs.some(g=>+g.price)?`<span class="dtGs">razem ${zl(gs.reduce((a,g)=>a+(+g.price||0),0))}</span>`:''}</div>`:''}
+/* prezenty pod wydarzeniem pogrupowane po osobie (Kamil 2026-12-12), gdy jest więcej niż jedna osoba albo to święto */
+function dtGiftsHtml(gs,d){if(!gs.length)return'';const chip=g=>`<span>🎁 ${esc(g.desc)}${+g.price?` · <b>${zl(+g.price)}</b>`:''}</span>`,sum=a=>a.reduce((t,g)=>t+(+g.price||0),0);
+ const by=new Map();for(const g of gs){const k=String(g.who||'').trim(),kk=k.toLowerCase();if(!by.has(kk))by.set(kk,{name:k,gs:[]});by.get(kk).gs.push(g)}
+ const grp=by.size>1||(d&&d.sch&&[...by.keys()][0]);
+ const body=grp?[...by.values()].sort((a,b)=>!a.name?1:!b.name?-1:a.name.localeCompare(b.name,'pl')).map(o=>`<span class="dtGw">👤 ${esc(o.name||'Bez osoby')}${o.gs.some(g=>+g.price)?`<small>${zl(sum(o.gs))}</small>`:''}</span>${o.gs.map(chip).join('')}`).join(''):gs.map(chip).join('');
+ return`<div class="dtG">${body}${gs.length>1&&gs.some(g=>+g.price)?`<span class="dtGs"${grp?' style="flex-basis:100%;padding-top:6px"':''}>razem ${zl(sum(gs))}</span>`:''}</div>`}
 function dtSchCard(d,td){const on=d.date<=td,left=Math.round((parseLocal(d.date)-parseLocal(td))/864e5),days=Math.round((parseLocal(d.to)-parseLocal(d.date))/864e5)+1;
  const one=d.to===d.date;const sp=!on&&left>1?dtSpan(td,d.date):null;const big=on?(one?'dziś!':'trwa'):left===1?'jutro':String(sp.m||sp.w&&left>=14&&sp.w||left);
  const sm=on||!sp?'':sp.m?dtPl(sp.m,'miesiąc','miesiące','miesięcy'):left>=14?dtPl(sp.w,'tydzień','tygodnie','tygodni'):'dni';
  const end=Math.round((parseLocal(d.to)-parseLocal(td))/864e5);const inT=on&&one?'':on?(end?'jeszcze '+(end+1)+' '+dtPl(end+1,'dzień','dni','dni'):'ostatni dzień'):sp&&(sp.m||left>=14)?'za '+dtSpanTxt(sp):'';
  return`<li class="dtC sch${fx(d.id)}" data-id="${esc(d.id)}"><div class="dtLeft">${esc(big)}${sm?`<small>${sm}</small>`:''}</div>
-  <div class="body"><div class="shopN">${esc(d.name)}<span class="dtTag">${esc(d.tag||'szkoła')}</span></div>${inT?`<div class="dtIn">${esc(inT)}</div>`:''}<div class="when ${!on&&left<=7?'late':''}">${esc(days>1?nice(d.date)+' – '+nice(d.to)+' · '+days+' '+dtPl(days,'dzień','dni','dni'):nice(d.date))}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}${dtGiftsHtml(dtGifts(d))}</div>
+  <div class="body"><div class="shopN">${esc(d.name)}<span class="dtTag">${esc(d.tag||'szkoła')}</span></div>${inT?`<div class="dtIn">${esc(inT)}</div>`:''}<div class="when ${!on&&left<=7?'late':''}">${esc(days>1?nice(d.date)+' – '+nice(d.to)+' · '+days+' '+dtPl(days,'dzień','dni','dni'):nice(d.date))}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}${dtGiftsHtml(dtGifts(d),d)}</div>
   <button class="pen" data-edit aria-label="Edytuj">✏️</button>${d.ovd?'<button data-add data-reset type="button">↩️ Przywróć oryginał</button>':''}<button class="x" data-del aria-label="Ukryj">×</button></li>`}
 $('#dtL').addEventListener('click',e=>{
  const li=e.target.closest('li');if(!li)return;const b=dtSchCur[li.dataset.id];

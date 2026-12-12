@@ -1555,6 +1555,8 @@ const DT_OCC=[['xmas',/\b(wigili|boz\w* narodzen|gwiazdk|swieta?\b|swiat\b|dzien
  ['kid',/\bdzien dziecka/],['gma',/\bdzien babci/],['gpa',/\bdzien dziadka/],['wom',/\bdzien kobiet/],['nye',/\bsylwest/],['ann',/\brocznic/],['wed',/\b(slub|wesel)/],['com',/\bkomuni/],['teach',/\bdzien nauczyciela/]];
 /* „Wielkanoc” zawiera słowo „święta” tylko w „Święta Wielkanocne”, więc Wielkanoc sprawdzamy przed świętami Bożego Narodzenia */
 function dtOcc(n){n=' '+n+' ';const e=DT_OCC.find(x=>x[0]==='easter'&&x[1].test(n));if(e)return'easter';const h=DT_OCC.find(x=>x[1].test(n));return h?h[0]:''}
+/* wbudowane święta: prezent z grupy idzie pod JEDEN dzień (Kamil 2026-12-12: „Święta” tylko pod Wigilię, nie 3 dni) */
+const DT_PRIM={xmas:/^wigili/,easter:/^wielkanoc$/};
 const DT_PERS=['bday','name','ann','wed','com'];// okazje „czyjeś”: wtedy liczy się też osoba
 function dtGifts(d){const n=dtNorm(d.name);if(!n)return[];const w=' '+n+' ',dO=dtOcc(n);
  const whoOk=who=>!!who&&([who].includes(n)||(who.length>=3&&w.includes(' '+who+' '))||dtStem(who,n));
@@ -1562,7 +1564,7 @@ function dtGifts(d){const n=dtNorm(d.name);if(!n)return[];const w=' '+n+' ',dO=d
   if([oc,dtNorm(g.desc),dtNorm(g.who+' '+g.occasion),dtNorm(g.occasion+' '+g.who)].filter(Boolean).includes(n))return true;
   if(!oc)return whoOk(who);
   const gO=dtOcc(oc);
-  if(gO){if(gO!==dO)return false;return DT_PERS.includes(gO)?whoOk(who):true}
+  if(gO){if(gO!==dO)return false;if(d.tag==='święto'&&DT_PRIM[gO]&&!DT_PRIM[gO].test(n))return false;return DT_PERS.includes(gO)?whoOk(who):true}
   // okazja spoza listy (np. „Kolacja”): musi być w nazwie wydarzenia, a osoba (jeśli wpisana) też
   return (w.includes(' '+oc+' ')||dtStem(oc,n))&&(!who||whoOk(who))})}
 /* odmiana: „mama” pasuje do „Urodziny mamy”, „Kasia” do „Imieniny Kasi” */

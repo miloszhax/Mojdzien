@@ -1637,7 +1637,7 @@ function dtCalItems(ys){const q=$('#dtq').value.trim().toLowerCase(),ok=d=>!q||(
   if(d.yearly){if(y<+d.date.slice(0,4))continue;let md=d.date.slice(5);if(md==='02-29'&&!ly(y))md='02-28';n=y+'-'+md}else if(+n.slice(0,4)!==y)continue;
   out.push({d,n,to:n})}
  return out}
-function dtMark(x){const d=x.d;if(d.tag==='święto'){const m=d.name.match(/^\p{Extended_Pictographic}\uFE0F?/u);return!m?'⭐':m[0].startsWith('🎁')?'🎄':m[0]}
+function dtMark(x){const d=x.d;if(d.tag==='święto'){const m=d.name.match(/^(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?)/u);return!m?'⭐':m[0].startsWith('🎁')?'🎄':m[0]}
  if(d.sch)return'';const o=dtOcc(dtNorm(d.name));return o==='bday'?'🎂':o==='name'?'💐':o==='ann'||o==='wed'?'💍':'📌'}
 function dtRenderCal(){const td=today();if(!dtCalM)dtCalM=td.slice(0,7);const y=+dtCalM.slice(0,4),m=+dtCalM.slice(5,7)-1;
  const first=new Date(y,m,1),start=new Date(y,m,1-((first.getDay()+6)%7)),last=new Date(y,m+1,0);
@@ -1652,7 +1652,7 @@ function dtRenderCal(){const td=today();if(!dtCalM)dtCalM=td.slice(0,7);const y=
   const sk=ev.some(x=>x.d.sch&&x.d.tag!=='święto'),off=ev.some(x=>x.d.off);
   const lbl=dd.getDate()+' '+MON[dd.getMonth()]+(ev.length?', '+ev.map(x=>x.d.name).join(', '):'');
   g+=`<button type="button" class="dtDay${dd.getMonth()!==m?' out':''}${wd===0||wd===6?' we':''}${off?' off':''}${sk?' sk':''}${day===td?' tod':''}" data-day="${day}" aria-pressed="${day===dtCalSel}" aria-label="${esc(lbl)}"><span class="n">${dd.getDate()}</span>${mk.length?`<span class="mk">${mk.slice(0,3).join('')}${mk.length>3?'+':''}</span>`:''}</button>`}
- const legend='<div class="dtLeg"><span><i>🎂</i> urodziny</span><span><i>📌</i> Twoje daty</span><span><i>🎁</i> prezenty</span><span><i class="g"></i> wolne w szkole</span><span><i class="r">12</i> dzień wolny</span></div>';
+ const legend='<div class="dtLeg"><span><i>🎂</i> urodziny</span><span><i>📌</i> Twoje daty</span><span><i>🎁</i> prezenty</span><span><i>🎄🇵🇱</i> święta</span><span><i class="g"></i> wolne w szkole</span><span><i class="r">12</i> dzień wolny</span></div>';
  let list;const m0=dtCalM+'-01',m1=ymd(last);
  if(dtCalSel){const ev=on(dtCalSel).sort((a,b)=>a.d.sch-b.d.sch||a.d.name.localeCompare(b.d.name,'pl'));const dd=parseLocal(dtCalSel);
   list=`<h2>${esc(DAYS[dd.getDay()]+', '+nice(dtCalSel))} <small>${ev.length||''}</small></h2>`+(ev.length?`<ul>${ev.map(x=>dtCard(x,td)).join('')}</ul>`:'<p class="empty">Nic tego dnia. Wpisz datę w formularzu wyżej.</p>')}

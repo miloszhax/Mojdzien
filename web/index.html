@@ -2998,7 +2998,7 @@ $('#cq').addEventListener('input',renderPromo);
 /* ---------- instalacja na telefonie (tylko własna strona) ---------- */
 function instText(ua,ios){
  const iosv=+((ua.match(/Version\/(\d+)/)||ua.match(/OS (\d+)_/)||[])[1]||0);/* iOS 26 zamraża „OS 18_6”, więc najpierw wersja Safari */
- if(ios&&/FBAN|FBAV|Instagram|Messenger|Line\//.test(ua))return 'Ta strona jest otwarta w Messengerze/Instagramie, a tam nie da się jej zainstalować.\n1. Naciśnij ⋯ (albo ikonę kompasu) i wybierz „Otwórz w Safari”.\n2. W Safari naciśnij „Zainstaluj na telefonie” jeszcze raz.';
+ if(ios&&/FBAN|FBAV|Instagram|Messenger|Line\//.test(ua))return 'Ta strona jest otwarta w Messengerze/Instagramie, a tam nie da się jej zainstalować.\n1. Naciśnij ⋯ (albo ikonę kompasu) i wybierz „Otwórz w Safari”.\n2. W Safari naciśnij „Pobierz aplikację na telefon” na dole strony jeszcze raz.';
  if(ios&&/CriOS|FxiOS|EdgiOS/.test(ua))return 'Najpewniej instaluje się z Safari.\n1. Skopiuj adres strony i otwórz go w Safari.\n2. Naciśnij Udostępnij (kwadrat ze strzałką w górę).\n3. Wybierz „Do ekranu początkowego”, potem „Dodaj”.';
  if(ios)return 'Aplikacja zainstaluje się z ikonką na ekranie, otworzy w pełnym oknie (bez paska Safari) i będzie mogła wysyłać powiadomienia.\n'
   +(iosv>=26?'1. Naciśnij ⋯ (trzy kropki) na dole po prawej, potem „Udostępnij” (kwadrat ze strzałką w górę).\n':'1. Naciśnij Udostępnij (kwadrat ze strzałką w górę) na dole ekranu.\n')
@@ -3016,7 +3016,7 @@ function instText(ua,ios){
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;show()});
  addEventListener('appinstalled',()=>{bip=null;show();showToastPlain('Zainstalowano. Ikona „Mój dzień” jest na ekranie telefonu.')});
  show();
- if(site&&!installed()&&/iPhone|iPod|Android/.test(navigator.userAgent)&&!localStorage.getItem('mojdzien-insthint'))setTimeout(()=>{if(installed())return;try{localStorage.setItem('mojdzien-insthint','1')}catch(err){}showToastPlain('📲 Możesz zainstalować „Mój dzień” jak aplikację: przycisk „Pobierz aplikację na telefon” na dole strony.')},5000);
+ if(site&&!installed()&&/iPhone|iPod|Android/.test(navigator.userAgent)&&!(()=>{try{return localStorage.getItem('mojdzien-insthint')}catch(err){return 1}})())setTimeout(()=>{if(installed())return;try{localStorage.setItem('mojdzien-insthint','1')}catch(err){}showToastPlain('📲 Możesz zainstalować „Mój dzień” jak aplikację: przycisk „Pobierz aplikację na telefon” na dole strony.')},5000);
  document.addEventListener('click',async e=>{
   if(!e.target.closest('.instB'))return;
   if(bip){bip.prompt();try{await bip.userChoice}catch(err){}bip=null;return}

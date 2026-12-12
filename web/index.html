@@ -19,6 +19,8 @@ if(/\.vercel\.app$|^localhost$/.test(location.hostname)){
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&family=Caveat:wght@600&family=Baloo+2:wght@600;800&family=MedievalSharp&display=swap" rel="stylesheet">
 <style>
+#mP,#wNote{white-space:pre-line}
+.instFoot{text-align:center;margin:18px 0 6px}.instFoot .instB{border:1px solid var(--line);background:var(--card);color:var(--pen);border-radius:999px;padding:10px 18px;font-size:15px}
 /* VOICE: friendly, calm, everyday; a tool that opens mid-use.
    IDEA: a pocket notebook with four tabbed sections, written in ballpoint blue, ticked with a yellow highlighter.
    PICTURE: the working list itself, right under a modest title with today's date and the day's progress.
@@ -890,6 +892,7 @@ nav a{transition:background-color .25s,color .25s}
  </section>
 
  <div class="status" id="status">Łączę z zapisem…</div>
+ <div class="instFoot"><button type="button" class="instB" hidden>📲 Pobierz aplikację na telefon</button></div>
 </main>
 
 <div class="toast" id="toast" role="status"><span id="toastT"></span><button type="button" id="undoB">Cofnij</button></div>
@@ -2993,6 +2996,18 @@ $('#cq').addEventListener('input',renderPromo);
 })();
 
 /* ---------- instalacja na telefonie (tylko własna strona) ---------- */
+function instText(ua,ios){
+ const iosv=+((ua.match(/Version\/(\d+)/)||ua.match(/OS (\d+)_/)||[])[1]||0);/* iOS 26 zamraża „OS 18_6”, więc najpierw wersja Safari */
+ if(ios&&/FBAN|FBAV|Instagram|Messenger|Line\//.test(ua))return 'Ta strona jest otwarta w Messengerze/Instagramie, a tam nie da się jej zainstalować.\n1. Naciśnij ⋯ (albo ikonę kompasu) i wybierz „Otwórz w Safari”.\n2. W Safari naciśnij „Pobierz aplikację na telefon” na dole strony jeszcze raz.';
+ if(ios&&/CriOS|FxiOS|EdgiOS/.test(ua))return 'Najpewniej instaluje się z Safari.\n1. Skopiuj adres strony i otwórz go w Safari.\n2. Naciśnij Udostępnij (kwadrat ze strzałką w górę).\n3. Wybierz „Do ekranu początkowego”, potem „Dodaj”.';
+ if(ios)return 'Aplikacja zainstaluje się z ikonką na ekranie, otworzy w pełnym oknie (bez paska Safari) i będzie mogła wysyłać powiadomienia.\n'
+  +(iosv>=26?'1. Naciśnij ⋯ (trzy kropki) na dole po prawej, potem „Udostępnij” (kwadrat ze strzałką w górę).\n':'1. Naciśnij Udostępnij (kwadrat ze strzałką w górę) na dole ekranu.\n')
+  +'2. Przewiń listę w dół i wybierz „Do ekranu początkowego”.\n'
+  +(iosv>=26?'3. Zostaw włączony przełącznik „Otwórz jako aplikację internetową” i naciśnij „Dodaj”.\n':'3. Naciśnij „Dodaj” w prawym górnym rogu.\n')
+  +'4. Otwieraj „Mój dzień” z nowej ikonki, nie z Safari. Zaloguj się tam swoim profilem i PIN-em.';
+ if(/SamsungBrowser/.test(ua))return '1. Naciśnij ☰ na dole ekranu.\n2. Wybierz „Dodaj stronę do”, a potem „Ekran startowy”.\n3. Otwieraj „Mój dzień” z nowej ikonki.';
+ return '1. Naciśnij ⋮ w prawym górnym rogu.\n2. Wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.\n3. Otwieraj „Mój dzień” z nowej ikonki.';
+}
 {
  const site=/\.vercel\.app$|^localhost$/.test(location.hostname);
  const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -3001,13 +3016,12 @@ $('#cq').addEventListener('input',renderPromo);
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;show()});
  addEventListener('appinstalled',()=>{bip=null;show();showToastPlain('Zainstalowano. Ikona „Mój dzień” jest na ekranie telefonu.')});
  show();
+ if(site&&!installed()&&/iPhone|iPod|Android/.test(navigator.userAgent)&&!(()=>{try{return localStorage.getItem('mojdzien-insthint')}catch(err){return 1}})())setTimeout(()=>{if(installed())return;try{localStorage.setItem('mojdzien-insthint','1')}catch(err){}showToastPlain('📲 Możesz zainstalować „Mój dzień” jak aplikację: przycisk „Pobierz aplikację na telefon” na dole strony.')},5000);
  document.addEventListener('click',async e=>{
   if(!e.target.closest('.instB'))return;
   if(bip){bip.prompt();try{await bip.userChoice}catch(err){}bip=null;return}
   const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
-  const t=ios?(/CriOS|FxiOS|EdgiOS/.test(ua)?'Na iPhonie instaluje się tylko z Safari. Otwórz ten adres w Safari, naciśnij Udostępnij (kwadrat ze strzałką w górę), przewiń listę i wybierz „Do ekranu początkowego”.':'Naciśnij Udostępnij (kwadrat ze strzałką w górę) na dole ekranu, przewiń listę i wybierz „Do ekranu początkowego”, potem „Dodaj”.')
-   :/SamsungBrowser/.test(ua)?'Naciśnij ☰ na dole ekranu, wybierz „Dodaj stronę do”, a potem „Ekran startowy”.'
-   :'Naciśnij ⋮ w prawym górnym rogu i wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.';
+  const t=instText(ua,ios);
   closeMenus();
   const w=$('#webM');if(w&&w.classList.contains('on')){$('#wNote').textContent=t;return}
   openModal({title:'Zainstaluj na telefonie',text:t,ok:'Rozumiem'},()=>null);

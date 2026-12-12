@@ -86,7 +86,7 @@ export const plan = internalQuery({
         key,
         subs: subs.filter((s) => s.key === key).map((s) => ({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth })),
         tasks: (Array.isArray(data.tasks) ? data.tasks : []).filter((t: any) => t && !t.done && t.date && t.time).map((t: any) => ({ id: String(t.id), t: String(t.t || ""), date: String(t.date), time: String(t.time) })),
-        dates: (Array.isArray(data.dates) ? data.dates : []).map((x: any) => ({ id: String(x.id), name: String(x.name || ""), date: String(x.date || ""), yearly: !!x.yearly })),
+        dates: (Array.isArray(data.dates) ? data.dates : []).filter((x: any) => x && !x.ov).map((x: any) => ({ id: String(x.id), name: String(x.name || ""), date: String(x.date || ""), yearly: !!x.yearly })),
       });
     }
     return out;

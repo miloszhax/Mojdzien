@@ -1540,7 +1540,7 @@ $('#dtCancel').addEventListener('click',dtResetForm);
 $('#dtq').addEventListener('input',()=>renderDates());
 /* prezenty pasujące do daty. Gdy prezent ma okazję (np. „Święta”), musi ona pasować do wydarzenia;
    sama osoba nie wystarczy (Kamil 2026-12-12: prezent na święta dla Ewuni lądował pod „Urodziny Ewuni”). */
-const dtNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,' ').trim();
+const dtNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l').replace(/[^a-z0-9]+/g,' ').trim();
 const DT_OCC=[['xmas',/\b(wigili|boz\w* narodzen|gwiazdk|swieta?\b|swiat\b|dzien swiat|xmas|christmas)/],['easter',/\b(wielkan|zajacz|smigus|lany poniedzialek)/],
  ['bday',/\b(urodzin|osiemnast|18stk|18tk)/],['name',/\bimienin/],['val',/\bwalentyn/],['mik',/\bmikolaj/],['mom',/\bdzien (matki|mamy)/],['dad',/\bdzien (ojca|taty)/],
  ['kid',/\bdzien dziecka/],['gma',/\bdzien babci/],['gpa',/\bdzien dziadka/],['wom',/\bdzien kobiet/],['nye',/\bsylwest/],['ann',/\brocznic/],['wed',/\b(slub|wesel)/],['com',/\bkomuni/],['teach',/\bdzien nauczyciela/]];

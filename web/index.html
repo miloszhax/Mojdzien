@@ -1595,7 +1595,7 @@ function dtHolidays(y){const E=dtEaster(y),iso=d=>d.getFullYear()+'-'+String(d.g
  return[[f('01-01'),'🎆 Nowy Rok',1],[f('01-06'),'👑 Trzech Króli',1],[f('01-21'),'👵 Dzień Babci'],[f('01-22'),'👴 Dzień Dziadka'],[eo(-52),'🍩 Tłusty czwartek'],[f('02-14'),'💘 Walentynki'],
  [f('03-08'),'💐 Dzień Kobiet'],[eo(-46),'✝️ Środa Popielcowa'],[eo(0),'🐣 Wielkanoc',1],[eo(1),'💦 Poniedziałek Wielkanocny (śmigus-dyngus)',1],[f('05-01'),'🛠️ Święto Pracy',1],[f('05-03'),'🇵🇱 Święto Konstytucji 3 Maja',1],
  [eo(49),'🕊️ Zielone Świątki',1],[f('05-26'),'💐 Dzień Matki'],[eo(60),'⛪ Boże Ciało',1],[f('06-01'),'🧸 Dzień Dziecka'],[f('06-23'),'👔 Dzień Ojca'],[f('08-15'),'⛪ Wniebowzięcie NMP',1],
- [f('11-01'),'🕯️ Wszystkich Świętych',1],[f('11-11'),'🇵🇱 Święto Niepodległości',1],[f('11-29'),'🔮 Andrzejki'],[f('12-06'),'🎅 Mikołajki'],[f('12-24'),'🎄 Wigilia',1],[f('12-25'),'🎄 Boże Narodzenie',1],[f('12-26'),'🎁 Drugi dzień świąt',1],[f('12-31'),'🥂 Sylwester']]}
+ [f('11-01'),'🕯️ Wszystkich Świętych',1],[f('11-11'),'🇵🇱 Święto Niepodległości',1],[f('11-29'),'🔮 Andrzejki'],[f('12-06'),'🎅 Mikołajki'],[f('12-24'),'🎄 Wigilia',1],[f('12-25'),'🎄 Boże Narodzenie',1],[f('12-26'),'⛄ Drugi dzień świąt',1],[f('12-31'),'🥂 Sylwester']]}
 function dtHoliday(td){const y=+td.slice(0,4);const h=dtHolidays(y).concat(dtHolidays(y+1)).filter(x=>x[0]>=td&&!data.dates.some(o=>o.ov==='hol-'+x[0]&&o.hidden)).sort((a,b)=>a[0]<b[0]?-1:1)[0];
  return h?{id:'hol-'+h[0],name:h[1],date:h[0],to:h[0],desc:h[2]?'dzień wolny od pracy':'',sch:1,tag:'święto'}:null}
 /* Widok kalendarza (Kamil 2026-12-12): przełącznik Lista / Kalendarz w zakładce Daty, miesiąc od poniedziałku */

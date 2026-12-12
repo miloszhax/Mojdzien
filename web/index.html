@@ -20,7 +20,7 @@ if(/\.vercel\.app$|^localhost$/.test(location.hostname)){
 <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;700&family=Caveat:wght@600&family=Baloo+2:wght@600;800&family=MedievalSharp&display=swap" rel="stylesheet">
 <style>
 #mP,#wNote{white-space:pre-line}
-.instFoot{text-align:center;margin:18px 0 6px}.instFoot .instB{border:1px solid var(--line);background:var(--card);color:var(--pen);border-radius:999px;padding:10px 18px;font-size:15px}
+.instFoot{text-align:center;margin:18px 0 6px}.instFoot .instOk{margin:0 0 8px;font-size:14px;color:var(--soft)}.instFoot .instB,.instFoot .instShare{border:1px solid var(--line);background:var(--card);color:var(--pen);border-radius:999px;padding:10px 18px;font-size:15px}
 /* VOICE: friendly, calm, everyday; a tool that opens mid-use.
    IDEA: a pocket notebook with four tabbed sections, written in ballpoint blue, ticked with a yellow highlighter.
    PICTURE: the working list itself, right under a modest title with today's date and the day's progress.
@@ -902,7 +902,7 @@ nav a{transition:background-color .25s,color .25s}
  </section>
 
  <div class="status" id="status">Łączę z zapisem…</div>
- <div class="instFoot"><button type="button" class="instB" hidden>📲 Pobierz aplikację na telefon</button></div>
+ <div class="instFoot"><button type="button" class="instB" hidden>📲 Pobierz aplikację na telefon</button><p class="instOk muted" hidden>✅ „Mój dzień” jest zainstalowany na tym telefonie.</p><button type="button" class="instShare" hidden>📤 Wyślij aplikację bliskim</button></div>
 </main>
 
 <div class="toast" id="toast" role="status"><span id="toastT"></span><button type="button" id="undoB">Cofnij</button></div>
@@ -3115,12 +3115,15 @@ function instText(ua,ios){
  const site=/\.vercel\.app$|^localhost$/.test(location.hostname);
  const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
  let bip=null;
- const show=()=>document.querySelectorAll('.instB').forEach(b=>b.hidden=!site||installed());
+ const show=()=>{document.querySelectorAll('.instB').forEach(b=>b.hidden=!site||installed());const ok=site&&installed();document.querySelectorAll('.instOk,.instShare').forEach(b=>b.hidden=!ok)};
  addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;show()});
  addEventListener('appinstalled',()=>{bip=null;show();showToastPlain('Zainstalowano. Ikona „Mój dzień” jest na ekranie telefonu.')});
  show();
  if(site&&!installed()&&/iPhone|iPod|Android/.test(navigator.userAgent)&&!(()=>{try{return localStorage.getItem('mojdzien-insthint')}catch(err){return 1}})())setTimeout(()=>{if(installed())return;try{localStorage.setItem('mojdzien-insthint','1')}catch(err){}showToastPlain('📲 Możesz zainstalować „Mój dzień” jak aplikację: przycisk „Pobierz aplikację na telefon” na dole strony.')},5000);
  document.addEventListener('click',async e=>{
+  if(e.target.closest('.instShare')){const url=location.origin+'/',text='„Mój dzień”: zadania, zakupy, plan dnia. Otwórz link i na dole strony naciśnij „Pobierz aplikację na telefon”.';
+   if(navigator.share){try{await navigator.share({title:'Mój dzień',text,url})}catch(err){}return}
+   try{await navigator.clipboard.writeText(url);showToastPlain('Skopiowano link: '+url)}catch(err){showToastPlain('Wyślij bliskim ten link: '+url)}return}
   if(!e.target.closest('.instB'))return;
   if(bip){bip.prompt();try{await bip.userChoice}catch(err){}bip=null;return}
   const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);

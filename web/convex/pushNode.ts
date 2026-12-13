@@ -42,7 +42,18 @@ function warsaw(date: string, time: string): number | null {
 function todayWarsaw(now: number): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: TZ }).format(new Date(now));
 }
-function nextDate(d: { date: string; yearly: boolean }, today: string): string {
+function monDay(date: string, y: number, m: number): string {
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return y + "-" + String(m).padStart(2, "0") + "-" + String(Math.min(+date.slice(8, 10), last)).padStart(2, "0");
+}
+function nextDate(d: { date: string; yearly: boolean; monthly?: boolean }, today: string): string {
+  if (d.monthly && !d.yearly) {
+    if (d.date >= today) return d.date;
+    let y = +today.slice(0, 4), m = +today.slice(5, 7);
+    let n = monDay(d.date, y, m);
+    if (n < today) { m++; if (m > 12) { m = 1; y++; } n = monDay(d.date, y, m); }
+    return n;
+  }
   if (!d.yearly) return d.date;
   const y = +today.slice(0, 4);
   const md = d.date.slice(5);
@@ -117,7 +128,9 @@ export const tick = internalAction({
         const fire = warsaw(n, "08:00");
         if (fire === null) continue;
         const yrs = d.yearly ? +n.slice(0, 4) - +d.date.slice(0, 4) : 0;
-        msgs.push({ item: "d:" + d.id + ":" + n, fire, title: "📅 Dziś: " + d.name.slice(0, 80), body: yrs > 0 ? "Mija " + yrs + " " + (yrs === 1 ? "rok" : yrs % 10 >= 2 && yrs % 10 <= 4 && !(yrs % 100 >= 12 && yrs % 100 <= 14) ? "lata" : "lat") + ". Nie zapomnij! 🎉" : "Ważna data z kalendarza Mój dzień.", tag: "d-" + d.id, url: "/#daty" });
+        const mos = d.monthly && !d.yearly ? (+n.slice(0, 4) - +d.date.slice(0, 4)) * 12 + +n.slice(5, 7) - +d.date.slice(5, 7) : 0;
+        const pl = (k: number, a: string, b: string, c: string) => k === 1 ? a : k % 10 >= 2 && k % 10 <= 4 && !(k % 100 >= 12 && k % 100 <= 14) ? b : c;
+        msgs.push({ item: "d:" + d.id + ":" + n, fire, title: "📅 Dziś: " + d.name.slice(0, 80), body: mos > 0 ? "Mija " + mos + " " + pl(mos, "miesiąc", "miesiące", "miesięcy") + ". Nie zapomnij! 🎉" : yrs > 0 ? "Mija " + yrs + " " + (yrs === 1 ? "rok" : yrs % 10 >= 2 && yrs % 10 <= 4 && !(yrs % 100 >= 12 && yrs % 100 <= 14) ? "lata" : "lat") + ". Nie zapomnij! 🎉" : "Ważna data z kalendarza Mój dzień.", tag: "d-" + d.id, url: "/#daty" });
       }
       // wysyłamy, gdy pora minęła, ale nie dawniej niż 20 minut temu
       const due = msgs.filter((m) => m.fire <= now && m.fire > now - 20 * 60e3);

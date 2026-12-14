@@ -126,7 +126,7 @@ function launcherWord(l: string): RegExp | null {
   return null;
 }
 
-const DM_OK = new Set("pc steam epic games gog ea app origin ubisoft uplay connect battle net battlenet xbox one series x s ps4 ps5 psn playstation nintendo switch key cd account global europe eu row".split(" "));
+const DM_OK = new Set("pc steam epic games gog ea app origin ubisoft uplay connect battle net battlenet xbox one series x s ps4 ps5 psn playstation nintendo switch key cd account global europe eu row gift standard edition".split(" "));
 
 async function difmark(title: string, platform: string, launcher = "") {
   const want = slugify(title);
@@ -151,35 +151,38 @@ async function difmark(title: string, platform: string, launcher = "") {
     if (cands.some((c) => c.path === m[1])) continue;
     cands.push({ path: m[1], keys: m[2] === "buy-cheap", check: !!lw && !lw.test(rest) });
   }
-  // najpierw klucze (buy-cheap), potem konta
+  // Kamil 2026-12-14: sprawdzamy do 5 ofert naraz i bierzemy NAJTAŃSZĄ (wcześniej pierwszą znalezioną),
+  // a „Steam Gift” też się liczy (aktywuje się na Steamie; GG.deals pokazywał go jako najtańszy)
   cands.sort((a, b) => Number(b.keys) - Number(a.keys));
-  for (const c of cands.slice(0, 3)) {
-    try {
-      const page = await html("https://difmark.com" + c.path);
-      const low = /"lowPrice"\s*:\s*"?([\d.]+)/.exec(page);
-      const cur = /"priceCurrency"\s*:\s*"([A-Z]{3})"/.exec(page);
-      if (!low) continue;
-      if (c.check) {
-        // okruszki strony: „Klucze do Gier › Steam” = .../buy-game-keys/steam-games
-        const bi = page.indexOf("breadcrumbs");
-        const crumbs = bi < 0 ? "" : page.slice(bi, bi + 800);
-        const cats = [...crumbs.matchAll(/buy-game-keys\\?\/([a-z0-9-]+)/g)].map((m) => m[1]).join(" ");
-        if (!lw || !lw.test(cats.replace(/ /g, "-"))) continue;
+  const rate = await rateUsdPln();
+  const found = await Promise.all(
+    cands.slice(0, 5).map(async (c) => {
+      try {
+        const page = await html("https://difmark.com" + c.path);
+        const low = /"lowPrice"\s*:\s*"?([\d.]+)/.exec(page);
+        const cur = /"priceCurrency"\s*:\s*"([A-Z]{3})"/.exec(page);
+        if (!low) return null;
+        if (c.check) {
+          // okruszki strony: „Klucze do Gier › Steam” = .../buy-game-keys/steam-games
+          const bi = page.indexOf("breadcrumbs");
+          const crumbs = bi < 0 ? "" : page.slice(bi, bi + 800);
+          const cats = [...crumbs.matchAll(/buy-game-keys\\?\/([a-z0-9-]+)/g)].map((m) => m[1]).join(" ");
+          if (!lw || !lw.test(cats.replace(/ /g, "-"))) return null;
+        }
+        const price = Number(low[1]);
+        const currency = cur ? cur[1] : "USD";
+        const pln = currency === "PLN" ? price : currency === "USD" && rate ? Math.round(price * rate * 100) / 100 : 0;
+        if (!(price > 0)) return null;
+        return { url: "https://difmark.com" + c.path, price, currency, pln, kind: !c.keys ? "konto" : /(^|-)gift(-|$)/.test(c.path) ? "gift" : "klucz" };
+      } catch {
+        return null; /* następny kandydat */
       }
-      const price = Number(low[1]);
-      const currency = cur ? cur[1] : "USD";
-      const rate = currency === "USD" ? await rateUsdPln() : 0;
-      return {
-        url: "https://difmark.com" + c.path,
-        price,
-        currency,
-        pln: currency === "PLN" ? price : rate ? Math.round(price * rate * 100) / 100 : 0,
-        kind: c.keys ? "klucz" : "konto",
-      };
-    } catch {
-      /* następny kandydat */
-    }
-  }
+    }),
+  );
+  const ok = found.filter((x): x is NonNullable<typeof x> => !!x);
+  // klucze/gifty przed kontami, a wśród nich najtańsza oferta
+  const pick = (ok.filter((x) => x.kind !== "konto").length ? ok.filter((x) => x.kind !== "konto") : ok).sort((a, b) => (a.pln || a.price) - (b.pln || b.price))[0];
+  if (pick) return pick;
   return { url: `https://difmark.com/pl/products?name=${encodeURIComponent(title)}`, none: true };
 }
 

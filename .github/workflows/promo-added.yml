@@ -1,0 +1,37 @@
+name: Promocje - data dodania
+
+# Po każdej aktualizacji promocji dopisuje „added” (kiedy promocja pierwszy raz pojawiła się na liście),
+# żeby aplikacja mogła pokazać plakietkę „Nowa dziś”.
+on:
+  push:
+    branches: [main]
+    paths: ["web/promo.json"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: promo-added
+  cancel-in-progress: false
+
+jobs:
+  added:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          git show HEAD^:web/promo.json > /tmp/prev.json 2>/dev/null || echo '{}' > /tmp/prev.json
+          node .github/scripts/promo-added.mjs /tmp/prev.json web/promo.json
+      - run: |
+          if git diff --quiet -- web/promo.json; then echo "bez zmian"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Promocje: data dodania (added)" -- web/promo.json
+          git pull --rebase origin main
+          git push origin HEAD:main

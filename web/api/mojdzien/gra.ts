@@ -342,6 +342,15 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
   const dm = (sp.get("dm") || "").trim().slice(0, 100);
+  // tymczasowo (tylko podgląd): fragmenty strony produktu Difmarka wokół ofert/regionu
+  if (dm && sp.get("dbg") === "1" && process.env.VERCEL_ENV === "preview") {
+    const pth = (sp.get("path") || "").replace(/[^a-z0-9/-]/g, "");
+    if (!/^\/pl\/buy-cheap-[a-z0-9-]+$/.test(pth)) return json({ error: "path" }, 400);
+    const page = await html("https://difmark.com" + pth);
+    const re = new RegExp(sp.get("re") || "data_info|region", "gi");
+    const at = [...page.matchAll(re)].slice(0, 12).map((m) => m.index || 0);
+    return json({ len: page.length, n: [...page.matchAll(re)].length, snippets: at.map((i) => page.slice(Math.max(0, i - 250), i + 350).replace(/\s+/g, " ")) });
+  }
   if (dm) {
     try {
       const r = await difmark(dm, (sp.get("p") || "").slice(0, 40), (sp.get("l") || "").slice(0, 40));

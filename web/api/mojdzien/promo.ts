@@ -5,6 +5,8 @@
  * który zadanie Claude wgrywa do repo.
  */
 
+import { ceneoPage, searchPath } from "../../lib/ceneo";
+
 const MAX_SHOPS = 30;
 const KEY = "md:shops";
 
@@ -50,7 +52,21 @@ export function cleanShops(v: unknown): string[] | null {
   return out;
 }
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
+  const sp = new URL(request.url).searchParams;
+  const cn = (sp.get("cn") || "").trim().slice(0, 100);
+  if (cn.length >= 2) {
+    try {
+      const pid = /^\d{3,12}$/.test(sp.get("pid") || "") ? sp.get("pid")! : "";
+      const r = await ceneoPage(pid ? "/" + pid : searchPath(cn));
+      const o = Math.max(0, parseInt(sp.get("o") || "0", 10) || 0);
+      return new Response(`${r.status} ${r.url} len=${r.html.length}\n` + r.html.slice(o, o + 50000), {
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+      });
+    } catch (e) {
+      return json({ error: String(e) }, 502);
+    }
+  }
   const s = store();
   if (!s) return json({ error: "brak-bazy" }, 503);
   try {

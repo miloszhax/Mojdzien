@@ -186,6 +186,44 @@ async function difmark(title: string, platform: string, launcher = "") {
   return { url: `https://difmark.com/pl/products?name=${encodeURIComponent(title)}`, none: true };
 }
 
+/* ---------- GG.deals (Kamil 2026-12-14): najtańsza cena w keyshopach (G2A, Difmark, K4G, Kinguin…) ----------
+ * Oficjalne API: https://gg.deals/api/prices/ (klucz w zmiennej GGDEALS_KEY, limit 100 gier/min, 1000/h).
+ * Podaje tylko najniższą cenę keyshopów i link do strony gry z listą sklepów, bez nazwy sklepu. */
+const ggCache = new Map<number, { at: number; v: { keyshops: number; retail: number; url: string } | null }>();
+
+async function ggdeals(ids: number[]): Promise<Record<number, { keyshops: number; retail: number; url: string } | null>> {
+  const key = process.env.GGDEALS_KEY || "";
+  const out: Record<number, { keyshops: number; retail: number; url: string } | null> = {};
+  if (!key) return out;
+  const need = ids.filter((id) => {
+    const c = ggCache.get(id);
+    if (c && Date.now() - c.at < 30 * 60e3) {
+      out[id] = c.v;
+      return false;
+    }
+    return true;
+  });
+  if (!need.length) return out;
+  try {
+    const j = (await get(`https://api.gg.deals/v1/prices/by-steam-app-id/?ids=${need.join(",")}&key=${encodeURIComponent(key)}&region=pl`)) as {
+      success?: boolean;
+      data?: Record<string, { url?: string; prices?: { currentKeyshops?: string | null; currentRetail?: string | null; currency?: string } } | null>;
+    };
+    for (const id of need) {
+      const d = j?.data?.[String(id)];
+      const cur = d?.prices?.currency;
+      const ks = Number(d?.prices?.currentKeyshops);
+      const url = String(d?.url || "");
+      const v = d && (!cur || cur === "PLN") && /^https:\/\/gg\.deals\//.test(url) ? { keyshops: ks > 0 ? ks : 0, retail: Number(d.prices?.currentRetail) || 0, url } : null;
+      ggCache.set(id, { at: Date.now(), v });
+      out[id] = v;
+    }
+  } catch (e) {
+    console.log("ggdeals blad", String(e).replace(key, "***"));
+  }
+  return out;
+}
+
 /* ---------- DLC (Kamil 2026-12-09): lista dodatków ze Steama i ich ceny ---------- */
 const NOT_DLC = /soundtrack|\bost\b|artbook|art book|wallpaper|tapet/i;
 
@@ -283,6 +321,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const s = (await get(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&cc=pl&l=polish`)) as { items?: SteamItem[] };
     const items = (s.items || []).filter((x) => !x.type || x.type === "app").slice(0, 5);
+    const gg = await ggdeals(items.slice(0, 2).map((x) => x.id));
     const results = await Promise.all(
       items.map(async (x, i) => ({
         title: x.name,
@@ -298,6 +337,7 @@ export async function GET(request: Request): Promise<Response> {
             }
           : { final: 0, initial: 0, discount: 0, currency: "PLN", url: `https://store.steampowered.com/app/${x.id}/`, none: true },
         deals: i < 2 ? await deals(x.id) : [],
+        gg: gg[x.id] || null,
       })),
     );
     return json({ results });

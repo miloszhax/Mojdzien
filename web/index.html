@@ -1769,7 +1769,7 @@ function grPriceInfo(g){
  if(la==='Steam'){if(p.steam&&!p.steam.none&&u(p.steam.url))plat={store:'Steam',pln:+p.steam.final||0,url:p.steam.url,disc:+p.steam.discount||0};else if(p.steam&&p.steam.none)plat={store:'Steam',none:true}}
  else{const d=D.find(d=>d.drm===la&&/^(gog|epic games store|origin|ea app|ea store|uplay|ubisoft store|blizzard shop|microsoft store)$/i.test(String(d.store)));if(d)plat={store:la,pln:+d.pln,url:d.url,disc:+d.savings||0}}
  const offers=[];
- if(p.dm&&!p.dm.none&&+p.dm.pln>0&&u(p.dm.url))offers.push({store:'Difmark'+(p.dm.kind==='konto'?' (konto)':''),pln:+p.dm.pln,url:p.dm.url});
+ if(p.dm&&!p.dm.none&&+p.dm.pln>0&&u(p.dm.url))offers.push({store:'Difmark'+(p.dm.kind==='konto'?' (konto)':p.dm.kind==='gift'?' (Steam Gift)':''),pln:+p.dm.pln,url:p.dm.url});
  D.forEach(d=>{if(d.drm===la&&!(plat&&plat.url===d.url)&&!/^steam$/i.test(String(d.store)))offers.push({store:String(d.store),pln:+d.pln,url:d.url})});
  offers.sort((a,b)=>a.pln-b.pln);
  // Kamil 2026-12-09: gdy w sklepie launchera jest najtaniej, innych sklepów nie pokazujemy

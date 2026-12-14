@@ -85,6 +85,20 @@ async function html(url: string): Promise<string> {
   }
 }
 
+/** Kurs EUR→PLN z NBP (funkcje działają we Frankfurcie, więc Difmark podaje ceny w EUR). */
+let eurPln: { v: number; at: number } | null = null;
+async function rateEurPln(): Promise<number> {
+  if (eurPln && Date.now() - eurPln.at < 6 * 3600e3) return eurPln.v;
+  try {
+    const j = (await get("https://api.nbp.pl/api/exchangerates/rates/a/eur/?format=json")) as { rates?: { mid?: number }[] };
+    const v = Number(j?.rates?.[0]?.mid);
+    if (v > 1 && v < 10) eurPln = { v, at: Date.now() };
+  } catch {
+    /* zostaje stary kurs albo brak */
+  }
+  return eurPln?.v ?? 0;
+}
+
 /** Kurs USD→PLN z NBP (tabela A), w pamięci 6 h. */
 async function rateUsdPln(): Promise<number> {
   if (usdPln && Date.now() - usdPln.at < 6 * 3600e3) return usdPln.v;
@@ -159,23 +173,19 @@ async function difmark(title: string, platform: string, launcher = "") {
   // Kamil 2026-12-14: sprawdzamy do 5 ofert naraz i bierzemy NAJTAŃSZĄ (wcześniej pierwszą znalezioną),
   // a „Steam Gift” też się liczy (aktywuje się na Steamie; GG.deals pokazywał go jako najtańszy)
   cands.sort((a, b) => Number(b.keys) - Number(a.keys));
-  const rate = await rateUsdPln();
+  const [rate, rateEur] = await Promise.all([rateUsdPln(), rateEurPln()]);
   const found = await Promise.all(
     cands.slice(0, 5).map(async (c) => {
       try {
         const page = await html("https://difmark.com" + c.path);
-        // Kamil 2026-12-14 (BOMBANANA!: 6,43 zł zamiast 28,30 zł): lowPrice z JSON-LD bywa ofertą spoza
-        // regionu, a nie tą z kasy. Główna oferta strony to data_info.price (bez opłaty Difmarka, ok. 7,4%);
-        // kwota z kasy = data_info.price × opłata. Sprawdzone: JWE3 23,392 → 104,3 zł (kasa 104,53), BOMBANANA 6,34 → 28,3 zł (kasa 28,30).
+        // Kamil 2026-12-14 (BOMBANANA!): główna oferta strony to data_info.price, zawsze w EUR, i to jest
+        // kwota z kasy (sprawdzone: JWE3 23,392 € → 104,4 zł, kasa 104,53; BOMBANANA 6,34 € → 28,3 zł, kasa 28,30).
+        // lowPrice z JSON-LD (w walucie odwiedzającego) bywa ofertą z innego regionu, więc to tylko zapas.
         const info = /data_info\\?"\s*:\s*\{[^}]*?\\?"price\\?"\s*:\s*\\?"?([\d.]+)/.exec(page);
         const lowM = /"lowPrice"\s*:\s*"?([\d.]+)/.exec(page);
-        const base = info ? Number(info[1]) : 0;
-        const lowV = lowM ? Number(lowM[1]) : 0;
-        // opłata: z lowPrice, gdy to ta sama oferta (lowPrice 3–12% wyżej), inaczej typowe 7,43%
-        const feeK = base > 0 && lowV > base * 1.03 && lowV < base * 1.12 ? lowV / base : 1.0743;
-        const total = base > 0 ? Math.round(base * feeK * 100) / 100 : 0;
-        const low = total > 0 ? [String(total), String(total)] : lowM;
-        const cur = /"priceCurrency"\s*:\s*"([A-Z]{3})"/.exec(page);
+        const curM = /"priceCurrency"\s*:\s*"([A-Z]{3})"/.exec(page);
+        const low = info && Number(info[1]) > 0 ? info : lowM;
+        const cur = info && Number(info[1]) > 0 ? ["", "EUR"] : curM;
         if (!low) return null;
         if (c.check) {
           // okruszki strony: „Klucze do Gier › Steam” = .../buy-game-keys/steam-games
@@ -186,7 +196,8 @@ async function difmark(title: string, platform: string, launcher = "") {
         }
         const price = Number(low[1]);
         const currency = cur ? cur[1] : "USD";
-        const pln = currency === "PLN" ? price : currency === "USD" && rate ? Math.round(price * rate * 100) / 100 : 0;
+        const k = currency === "PLN" ? 1 : currency === "USD" ? rate : currency === "EUR" ? rateEur : 0;
+        const pln = k ? Math.round(price * k * 100) / 100 : 0;
         if (!(price > 0)) return null;
         return { url: "https://difmark.com" + c.path, price, currency, pln, kind: !c.keys ? "konto" : /(^|-)gift(-|$)/.test(c.path) ? "gift" : "klucz" };
       } catch {
@@ -308,7 +319,11 @@ async function dlcPrices(ids: number[], names: string[] = []) {
     const g = gg[x];
     if (g && g.keyshops > 0) cand.push({ store: "Keyshopy (GG.deals)", pln: g.keyshops, url: g.url });
     const m = dm[i];
-    if (m && "codePln" in m && m.pln > 0) {
+    // Kamil 2026-12-14 (BOMBANANA!): Difmark bywa tańszy przez ofertę z innego regionu. GG.deals liczy tylko
+    // oferty dla Polski, więc Difmark wyraźnie tańszy od najtańszego keyshopu GG.deals (albo < 25% ceny Steama) odpada.
+    const steamReg = p ? p.final / 100 / Math.max(0.01, 1 - (p.discount_percent || 0) / 100) : 0;
+    const dmOk = (pl: number) => !(g && g.keyshops > 0 && pl < g.keyshops * 0.9) && !(steamReg > 0 && pl < steamReg * 0.25);
+    if (m && "codePln" in m && m.pln > 0 && dmOk(m.pln)) {
       const withCode = m.codePln > 0 && m.codePln < m.pln;
       cand.push(withCode ? { store: "Difmark", pln: m.codePln, url: m.url, code: m.code, codePct: m.codePct, full: m.pln } : { store: "Difmark", pln: m.pln, url: m.url });
     }

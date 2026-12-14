@@ -164,7 +164,17 @@ async function difmark(title: string, platform: string, launcher = "") {
     cands.slice(0, 5).map(async (c) => {
       try {
         const page = await html("https://difmark.com" + c.path);
-        const low = /"lowPrice"\s*:\s*"?([\d.]+)/.exec(page);
+        // Kamil 2026-12-14 (BOMBANANA!: 6,43 zł zamiast 28,30 zł): lowPrice z JSON-LD bywa ofertą spoza
+        // regionu, a nie tą z kasy. Główna oferta strony to data_info.price (bez opłaty Difmarka, ok. 7,4%);
+        // kwota z kasy = data_info.price × opłata. Sprawdzone: JWE3 23,392 → 104,3 zł (kasa 104,53), BOMBANANA 6,34 → 28,3 zł (kasa 28,30).
+        const info = /data_info\\?"\s*:\s*\{[^}]*?\\?"price\\?"\s*:\s*\\?"?([\d.]+)/.exec(page);
+        const lowM = /"lowPrice"\s*:\s*"?([\d.]+)/.exec(page);
+        const base = info ? Number(info[1]) : 0;
+        const lowV = lowM ? Number(lowM[1]) : 0;
+        // opłata: z lowPrice, gdy to ta sama oferta (lowPrice 3–12% wyżej), inaczej typowe 7,43%
+        const feeK = base > 0 && lowV > base * 1.03 && lowV < base * 1.12 ? lowV / base : 1.0743;
+        const total = base > 0 ? Math.round(base * feeK * 100) / 100 : 0;
+        const low = total > 0 ? [String(total), String(total)] : lowM;
         const cur = /"priceCurrency"\s*:\s*"([A-Z]{3})"/.exec(page);
         if (!low) return null;
         if (c.check) {

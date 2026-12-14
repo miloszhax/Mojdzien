@@ -345,8 +345,10 @@ export async function GET(request: Request): Promise<Response> {
   // tymczasowo (tylko podgląd): fragmenty strony produktu Difmarka wokół ofert/regionu
   if (dm && sp.get("dbg") === "1" && process.env.VERCEL_ENV === "preview") {
     const pth = (sp.get("path") || "").replace(/[^a-z0-9/-]/g, "");
-    if (!/^\/pl\/buy-cheap-[a-z0-9-]+$/.test(pth)) return json({ error: "path" }, 400);
-    const page = await html("https://difmark.com" + pth);
+    if (!/^\/pl\/(buy-cheap-[a-z0-9-]+|products\/\d+\/offers-by-type\/\d+)$/.test(pth)) return json({ error: "path" }, 400);
+    const r0 = await fetch("https://difmark.com" + pth, { headers: { "User-Agent": BROWSER_UA, Accept: "application/json, text/html", "Accept-Language": "pl", "X-Requested-With": "XMLHttpRequest" } });
+    const page = await r0.text();
+    if (sp.get("raw") === "1") return json({ status: r0.status, ct: r0.headers.get("content-type"), len: page.length, head: page.slice(0, 6000) });
     const re = new RegExp(sp.get("re") || "data_info|region", "gi");
     const at = [...page.matchAll(re)].slice(0, 12).map((m) => m.index || 0);
     return json({ len: page.length, n: [...page.matchAll(re)].length, snippets: at.map((i) => page.slice(Math.max(0, i - 250), i + 350).replace(/\s+/g, " ")) });

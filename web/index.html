@@ -159,6 +159,7 @@ html[data-wyglad=kafelki] nav a[data-tab=jedzenie]::before{content:"🥗";backgr
 html[data-wyglad=kafelki] nav a[data-tab=szafa]::before{content:"";background:var(--swt) center/40px 40px no-repeat,linear-gradient(160deg,#eef0f2,#c3c8cc)}
 html[data-wyglad=kafelki] nav a[data-tab=lokalizacja]::before{content:"📍";background:linear-gradient(160deg,#ff8f8f,#d64545)}
 html[data-wyglad=kafelki] nav a[data-tab=dlugi]::before{content:"💸";background:linear-gradient(160deg,#a8e063,#2e9e5b)}
+html[data-wyglad=kafelki] nav a[data-tab=ceny]::before{content:"💰";background:linear-gradient(160deg,#ffd36b,#f08c00)}
 html[data-wyglad=kafelki] nav a[aria-current=page]{background:none;color:#fff;font-weight:700}
 html[data-wyglad=kafelki] nav a[aria-current=page]::before{outline:3px solid #fff;outline-offset:3px}
 html[data-wyglad=kafelki] nav a[aria-current=page]::after{content:"";width:6px;height:6px;border-radius:50%;background:#fff;margin-top:-2px}
@@ -546,6 +547,7 @@ nav a{transition:background-color .25s,color .25s}
   <a href="#loginy" data-tab="loginy">Loginy</a>
   <a href="#daty" data-tab="daty">Daty</a>
   <a href="#dlugi" data-tab="dlugi">Długi</a>
+  <a href="#ceny" data-tab="ceny">Ceny</a>
   <a href="#filmy" data-tab="filmy">Filmy</a>
   <a href="#szafa" data-tab="szafa">Szafa</a>
   <a href="#jedzenie" data-tab="jedzenie">Jedzenie</a>
@@ -854,6 +856,20 @@ nav a{transition:background-color .25s,color .25s}
   <div class="tools"><input type="search" id="flq" placeholder="Szukaj na liście" aria-label="Szukaj filmów"></div>
   <div id="flL"></div>
  </section>
+ <section id="s-ceny" hidden>
+  <form class="add" id="cnF" autocomplete="off">
+   <input type="text" id="cnName" placeholder="Jaki produkt, np. słuchawki JBL Tune 520BT" maxlength="120" aria-label="Produkt">
+   <div class="row">
+    <label class="lbl2">Najniższa cena z dostawą <input type="number" id="cnPrice" min="0" step="0.01" inputmode="decimal" placeholder="nie musisz" aria-label="Najniższa cena z dostawą w złotych"> zł</label>
+   </div>
+   <div class="row">
+    <button class="primary" type="submit" id="cnBtn">Zapisz</button>
+    <button type="button" id="cnCancel" hidden>Anuluj</button>
+   </div>
+   <p class="note">Kliknij produkt, aby otworzyć oferty w Ceneo (włącz tam „z dostawą”).</p>
+  </form>
+  <div id="cnL"></div>
+ </section>
  <section id="s-dlugi" hidden>
   <div class="dbSum" id="dbSum"></div>
   <form class="add" id="dbF" autocomplete="off">
@@ -973,8 +989,8 @@ const nice=s=>{const d=parseLocal(s);return d.getDate()+' '+MON[d.getMonth()]};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- dane i zapis ---------- */
-const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts','wardrobe','meals','games','recipes','workouts'];
-const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[],wardrobe:[],meals:[],games:[],recipes:[],workouts:[]};
+const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts','wardrobe','meals','games','recipes','workouts','prices'];
+const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[],wardrobe:[],meals:[],games:[],recipes:[],workouts:[],prices:[]};
 let mode=null,cols=null,editing=null,lastDeleted=null,toastTimer=0,soundOn=false,audioCtx=null;
 const LS='moj-dzien-v1';
 function lsWrite(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}}
@@ -1243,7 +1259,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=docum
 document.querySelectorAll('details.menu').forEach(m=>m.addEventListener('toggle',()=>{if(m.open)document.querySelectorAll('details.menu[open]').forEach(o=>{if(o!==m)o.open=false})}));
 
 /* ---------- zakładki ---------- */
-const TABS=['zadania','plan','zakupy','prezenty','kody','loginy','daty','dlugi','filmy','szafa','jedzenie','gry','przepisy','treningi','lokalizacja'];
+const TABS=['zadania','plan','zakupy','prezenty','kody','loginy','daty','dlugi','ceny','filmy','szafa','jedzenie','gry','przepisy','treningi','lokalizacja'];
 function route(){
  const t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'zadania';
  TABS.forEach(n=>{$('#s-'+n).hidden=n!==t;document.querySelector(`[data-tab=${n}]`).toggleAttribute('aria-current',n===t);
@@ -2869,6 +2885,43 @@ $('#dbL').addEventListener('click',e=>{
   $('#dbBtn').textContent='Zapisz zmiany';$('#dbCancel').hidden=false;$('#dbF').scrollIntoView({behavior:'smooth',block:'center'});$('#dbWho').focus()}
 });
 
+/* ---------- CENY (Ceneo) ----------
+   Kamil 2026-12-14: Ceneo blokuje serwer (ochrona przed robotami), więc ceny nie są pobierane automatycznie.
+   Wpis = produkt + opcjonalnie najniższa cena z dostawą wpisana ręcznie; kliknięcie otwiera wyszukiwanie w Ceneo. */
+var cnEdit=null;
+const cnUrl=n=>'https://www.ceneo.pl/;szukaj-'+encodeURIComponent(String(n||'').trim().replace(/\s+/g,' ')).replace(/%20/g,'+');
+function cnOpen(p){window.open(cnUrl(p.name),'_blank','noopener')}
+function cnResetForm(){cnEdit=null;$('#cnName').value='';$('#cnPrice').value='';$('#cnBtn').textContent='Zapisz';$('#cnCancel').hidden=true}
+$('#cnF').addEventListener('submit',e=>{
+ e.preventDefault();const name=$('#cnName').value.trim().slice(0,120),raw=String($('#cnPrice').value).replace(',','.').trim(),pr=parseFloat(raw);
+ if(!name){$('#cnName').focus();return}
+ const price=pr>0?Math.round(pr*100)/100:0;let p=cnEdit&&data.prices.find(x=>x.id===cnEdit);
+ if(p){const ch=price!==(+p.price||0);p.name=name;p.price=price;if(ch)p.pdate=price?today():''}
+ else{p={id:'w'+newId(),name,price,pdate:price?today():'',bought:false,created:Date.now()};data.prices.push(p);popId=p.id}
+ save('prices',p);cnResetForm();$('#cnName').focus();renderAll()});
+$('#cnCancel').addEventListener('click',cnResetForm);
+function renderCeny(){
+ if(!$('#cnL'))return;const P=data.prices;
+ if(!P.length){$('#cnL').innerHTML='<div class="empty"><b>Ceny</b>Wpisz produkt, który chcesz kupić. Kliknięcie otworzy go w Ceneo, gdzie zobaczysz najtańsze sklepy. Najniższą cenę z dostawą możesz wpisać, żeby pamiętać, ile kosztował.</div>';return}
+ const card=p=>`<li class="dbC${p.bought?' done':''}${fx(p.id)}" data-id="${esc(p.id)}">
+  <button class="ck" data-tog aria-label="${p.bought?'Oznacz jako niekupione':'Oznacz jako kupione'}"><span>${p.bought?'✓':''}</span></button>
+  <div class="body" data-open title="Otwórz w Ceneo"><div class="shopN">${esc(p.name)}</div><div class="when">🔎 Otwórz w Ceneo${p.price&&p.pdate?' · cena z '+new Date(p.pdate+'T12:00').toLocaleDateString('pl-PL',{day:'numeric',month:'short'}):''}</div></div>
+  ${p.price?`<div class="dbA">${zl(+p.price)}</div>`:''}
+  <button data-add data-cn aria-label="Szukaj w Ceneo">🔎 Szukaj w Ceneo</button><button data-add data-shop aria-label="Dodaj do zakupów">🛒 Dodaj do zakupów</button><button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`;
+ const byNew=(a,b)=>(b.created||0)-(a.created||0),open=P.filter(p=>!p.bought).sort(byNew),done=P.filter(p=>p.bought).sort(byNew);
+ $('#cnL').innerHTML=(open.length?`<h2>Chcę kupić <small>${open.length}</small></h2><ul>${open.map(card).join('')}</ul>`:'<p class="empty">Wszystko kupione. 🎉</p>')
+  +(done.length?`<details><summary>Kupione (${done.length})</summary><ul>${done.map(card).join('')}</ul></details>`:'');
+}
+$('#cnL').addEventListener('click',e=>{
+ const li=e.target.closest('li');if(!li)return;const p=data.prices.find(x=>x.id===li.dataset.id);if(!p)return;
+ if(e.target.closest('[data-del]')){if(cnEdit===p.id)cnResetForm();delItem('prices',p,p.name);return}
+ if(e.target.closest('[data-tog]')){p.bought=!p.bought;save('prices',p);renderAll();return}
+ if(e.target.closest('[data-shop]')){const t=p.name.slice(0,120);if(data.shop.some(s=>!s.got&&s.t.toLowerCase()===t.toLowerCase())){showToastPlain('Już jest na liście zakupów');return}
+  const it={id:'s'+newId(),t,got:false,created:Date.now()};data.shop.push(it);save('shop',it);renderAll();showToastPlain('Dodano do zakupów: '+t);return}
+ if(e.target.closest('[data-edit]')){cnEdit=p.id;$('#cnName').value=p.name;$('#cnPrice').value=p.price||'';$('#cnBtn').textContent='Zapisz zmiany';$('#cnCancel').hidden=false;$('#cnF').scrollIntoView({behavior:'smooth',block:'center'});$('#cnName').focus();return}
+ if(e.target.closest('[data-cn],[data-open]'))cnOpen(p);
+});
+
 /* ---------- PREZENTY ---------- */
 var gfEdit=null;
 /* Kolejność prezentów (Kamil 2026-12-14): domyślnie od najdroższego, bez ceny na końcu; po przeciągnięciu własna kolejność (pole ord).
@@ -3192,7 +3245,7 @@ function sweepDone(){if(!['cloud','web','local'].includes(mode)||editing)return;
   if(now-t.doneAt>=DONE_TTL){data.tasks=data.tasks.filter(x=>x!==t);remove('tasks',t.id);gone++}});
  return gone||fix}
 setInterval(()=>{sweepAt=0;if(sweepDone())renderAll()},60e3);
-function renderAll(){sweepDone();renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();renderTreningi();renderLokalizacja();
+function renderAll(){sweepDone();renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderCeny();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();renderTreningi();renderLokalizacja();
  seen=new Set();KINDS.forEach(k=>data[k].forEach(x=>seen.add(x.id)));seenReady=true;popId=null}
 
 /* ---------- cofnij usunięcie ---------- */

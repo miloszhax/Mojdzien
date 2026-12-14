@@ -271,8 +271,15 @@ async function dlcList(title: string, sid: number) {
   return { sid: id, dlc: list.filter((x) => !NOT_DLC.test(x.name)).slice(0, 60) };
 }
 
-async function dlcPrices(ids: number[]) {
-  const out: Record<string, { steam: { final: number; discount: number; url: string } | null; free?: boolean; best: { store: string; pln: number; url: string } | null }> = {};
+type BestOffer = { store: string; pln: number; url: string; code?: string; codePct?: number; full?: number };
+
+async function dlcPrices(ids: number[], names: string[] = []) {
+  const out: Record<string, { steam: { final: number; discount: number; url: string } | null; free?: boolean; best: BestOffer | null }> = {};
+  // Kamil 2026-12-14: przy DLC tak samo jak przy grach: keyshopy z GG.deals oraz Difmark z kodem rabatowym (ceny z opłatami)
+  const ggP = ggdeals(ids).catch(() => ({}) as Record<number, { keyshops: number; retail: number; url: string } | null>);
+  const dmP = Promise.all(
+    ids.map((x, i) => (i < 10 && names[i] ? difmark(names[i], "PC", "Steam").catch(() => null) : Promise.resolve(null))),
+  );
   let po: Record<string, { success?: boolean; data?: { price_overview?: { final: number; discount_percent: number } } | [] }> = {};
   try {
     po = (await get(`https://store.steampowered.com/api/appdetails?appids=${ids.join(",")}&filters=price_overview&cc=pl`)) as typeof po;
@@ -280,16 +287,26 @@ async function dlcPrices(ids: number[]) {
     /* bez cen Steama */
   }
   const dl = await Promise.all(ids.map((x, i) => (i < 20 ? deals(x) : Promise.resolve([]))));
+  const [gg, dm] = await Promise.all([ggP, dmP]);
   ids.forEach((x, i) => {
     const d = po?.[x]?.data;
     const p = d && !Array.isArray(d) ? d.price_overview : undefined;
     const best = (dl[i] as { store: string; drm: string; pln: number; url: string }[])
       .filter((o) => o.drm === "Steam" && !/^steam$/i.test(o.store) && o.pln > 0)
       .sort((a, b) => a.pln - b.pln)[0];
+    const cand: BestOffer[] = best ? [{ store: best.store, pln: best.pln, url: best.url }] : [];
+    const g = gg[x];
+    if (g && g.keyshops > 0) cand.push({ store: "Keyshopy (GG.deals)", pln: g.keyshops, url: g.url });
+    const m = dm[i];
+    if (m && "codePln" in m && m.pln > 0) {
+      const withCode = m.codePln > 0 && m.codePln < m.pln;
+      cand.push(withCode ? { store: "Difmark", pln: m.codePln, url: m.url, code: m.code, codePct: m.codePct, full: m.pln } : { store: "Difmark", pln: m.pln, url: m.url });
+    }
+    cand.sort((a, b) => a.pln - b.pln);
     out[x] = {
       steam: p ? { final: p.final / 100, discount: p.discount_percent || 0, url: `https://store.steampowered.com/app/${x}/` } : null,
       free: po?.[x]?.success === true && !p ? true : undefined,
-      best: best ? { store: best.store, pln: best.pln, url: best.url } : null,
+      best: cand[0] || null,
     };
   });
   return out;
@@ -308,7 +325,8 @@ export async function GET(request: Request): Promise<Response> {
   const dlcp = (sp.get("dlcp") || "").split(",").map((x) => parseInt(x, 10)).filter((x) => x > 0).slice(0, 40);
   if (dlcp.length) {
     try {
-      return json({ prices: await dlcPrices(dlcp) });
+      const names = (sp.get("n") || "").split("\n").map((x) => x.trim().slice(0, 100));
+      return json({ prices: await dlcPrices(dlcp, names) });
     } catch {
       return json({ error: "blad" }, 502);
     }

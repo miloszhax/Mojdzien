@@ -1802,8 +1802,8 @@ async function grDlcFill(){if(grDlcBusy||!grWeb())return;const L=data.games.filt
    if(+j.sid)g.sid=+j.sid;const old=new Map((g.dlc||[]).map(d=>[String(d.id),d]));const nw=(Array.isArray(j.dlc)?j.dlc:[]).map(d=>({id:+d.id,name:String(d.name).slice(0,120),own:old.has(String(d.id))?old.get(String(d.id)).own:0}));
    const man=(g.dlc||[]).filter(d=>String(d.id).startsWith('m'));g.dlc=[...nw,...man];g.dlcAt=Date.now();save('games',g);ch=1}catch(e){g.dlcAt=Date.now()-6*864e5}}
  grDlcBusy=false;if(ch)renderGry();setTimeout(grDlcFill,500)}
-async function grDlcPrices(g){if(!grWeb())return;const ids=(g.dlc||[]).filter(d=>!d.own&&Number.isInteger(d.id)).map(d=>d.id).slice(0,40);const c=grDlcPx[g.id];if(!ids.length||c&&Date.now()-c.ts<36e5)return;
- grDlcPx[g.id]={ts:Date.now(),map:null};try{const r=await fetch('/api/mojdzien/gra?dlcp='+ids.join(','));if(!r.ok)throw 0;const j=await r.json();grDlcPx[g.id].map=j.prices||{}}catch(e){delete grDlcPx[g.id]}grDlcSheetDraw()}
+async function grDlcPrices(g){if(!grWeb())return;const dl=(g.dlc||[]).filter(d=>!d.own&&Number.isInteger(d.id)).slice(0,40),ids=dl.map(d=>d.id),nm=dl.map(d=>String(d.name||'').replace(/\n/g,' ').slice(0,100)).join('\n');const c=grDlcPx[g.id];if(!ids.length||c&&Date.now()-c.ts<36e5)return;
+ grDlcPx[g.id]={ts:Date.now(),map:null};try{const r=await fetch('/api/mojdzien/gra?dlcp='+ids.join(',')+'&n='+encodeURIComponent(nm));if(!r.ok)throw 0;const j=await r.json();grDlcPx[g.id].map=j.prices||{}}catch(e){delete grDlcPx[g.id]}grDlcSheetDraw()}
 // Kamil 2026-12-09: na karcie tylko licznik; lista DLC w dolnym menu po przytrzymaniu kafelka („🧩 DLC”)
 function grDlcHtml(g){const L=Array.isArray(g.dlc)?g.dlc:[];if(!L.length)return'';return`<span class="grDlcB">🧩 DLC ${L.filter(d=>d.own).length}/${L.length}</span>`}
 let grDlcG=null;
@@ -1812,7 +1812,7 @@ function grDlcRows(g){const L=Array.isArray(g.dlc)?g.dlc:[];const px=grDlcPx[g.i
  return L.map(d=>{const p=M&&M[d.id];let pr='';
   if(!d.own&&Number.isInteger(d.id)){if(!M)pr=grWeb()?'<small>Sprawdzam cenę…</small>':'';else if(p){
    if(p.steam)pr+=`<a href="${esc(p.steam.url)}" target="_blank" rel="noopener" class="${p.steam.discount?'sale':''}">Steam: ${esc(grMoney(+p.steam.final,'PLN'))}${p.steam.discount?' (−'+(+p.steam.discount)+'%)':''}</a>`;else if(p.free)pr+='<small>Za darmo</small>';
-   if(p.best&&(!p.steam||+p.best.pln<+p.steam.final))pr+=`<a href="${esc(p.best.url)}" target="_blank" rel="noopener" class="sale">Taniej: ${esc(p.best.store)} ${esc(grMoney(+p.best.pln,'PLN'))}</a>`}}
+   if(p.best&&(!p.steam||+p.best.pln<+p.steam.final))pr+=`<a href="${esc(p.best.url)}" target="_blank" rel="noopener" class="sale">Taniej: ${esc(p.best.store)} ${esc(grMoney(+p.best.pln,'PLN'))}${/^[A-Z0-9_-]{2,30}$/.test(String(p.best.code||''))&&+p.best.full>0?` z kodem ${esc(p.best.code)} (−${+p.best.codePct}%, bez kodu ${esc(grMoney(+p.best.full,'PLN'))})`:''}</a>`}}
   return`<div class="grDlcR${d.own?' own':''}"><button type="button" class="grDlcCk" data-dlcown="${esc(String(d.id))}" aria-pressed="${!!d.own}" aria-label="${d.own?'Kupione':'Niekupione'}">${d.own?'✓':''}</button><div class="grDlcN">${esc(d.name)}${pr?`<div class="grPr">${pr}</div>`:''}</div>${String(d.id).startsWith('m')?`<button type="button" class="grDlcX" data-dlcdel="${esc(String(d.id))}" aria-label="Usuń">×</button>`:''}</div>`}).join('')}
 function grDlcSheetDraw(){const bg=document.querySelector('.grDlcBg'),g=bg&&data.games.find(x=>x.id===grDlcG);if(!bg||!g)return;const L=g.dlc||[];
  bg.querySelector('.lpN').textContent='🧩 DLC: '+g.title+' (kupione '+L.filter(d=>d.own).length+'/'+L.length+')';bg.querySelector('.grDlcList').innerHTML=grDlcRows(g)||'<p class="empty">Brak DLC</p>'}

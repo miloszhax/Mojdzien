@@ -85,6 +85,20 @@ async function html(url: string): Promise<string> {
   }
 }
 
+/** Kurs EUR→PLN z NBP (funkcje działają we Frankfurcie, więc Difmark podaje ceny w EUR). */
+let eurPln: { v: number; at: number } | null = null;
+async function rateEurPln(): Promise<number> {
+  if (eurPln && Date.now() - eurPln.at < 6 * 3600e3) return eurPln.v;
+  try {
+    const j = (await get("https://api.nbp.pl/api/exchangerates/rates/a/eur/?format=json")) as { rates?: { mid?: number }[] };
+    const v = Number(j?.rates?.[0]?.mid);
+    if (v > 1 && v < 10) eurPln = { v, at: Date.now() };
+  } catch {
+    /* zostaje stary kurs albo brak */
+  }
+  return eurPln?.v ?? 0;
+}
+
 /** Kurs USD→PLN z NBP (tabela A), w pamięci 6 h. */
 async function rateUsdPln(): Promise<number> {
   if (usdPln && Date.now() - usdPln.at < 6 * 3600e3) return usdPln.v;
@@ -159,7 +173,7 @@ async function difmark(title: string, platform: string, launcher = "") {
   // Kamil 2026-12-14: sprawdzamy do 5 ofert naraz i bierzemy NAJTAŃSZĄ (wcześniej pierwszą znalezioną),
   // a „Steam Gift” też się liczy (aktywuje się na Steamie; GG.deals pokazywał go jako najtańszy)
   cands.sort((a, b) => Number(b.keys) - Number(a.keys));
-  const rate = await rateUsdPln();
+  const [rate, rateEur] = await Promise.all([rateUsdPln(), rateEurPln()]);
   const found = await Promise.all(
     cands.slice(0, 5).map(async (c) => {
       try {
@@ -186,7 +200,8 @@ async function difmark(title: string, platform: string, launcher = "") {
         }
         const price = Number(low[1]);
         const currency = cur ? cur[1] : "USD";
-        const pln = currency === "PLN" ? price : currency === "USD" && rate ? Math.round(price * rate * 100) / 100 : 0;
+        const k = currency === "PLN" ? 1 : currency === "USD" ? rate : currency === "EUR" ? rateEur : 0;
+        const pln = k ? Math.round(price * k * 100) / 100 : 0;
         if (!(price > 0)) return null;
         return { url: "https://difmark.com" + c.path, price, currency, pln, kind: !c.keys ? "konto" : /(^|-)gift(-|$)/.test(c.path) ? "gift" : "klucz" };
       } catch {
@@ -308,7 +323,11 @@ async function dlcPrices(ids: number[], names: string[] = []) {
     const g = gg[x];
     if (g && g.keyshops > 0) cand.push({ store: "Keyshopy (GG.deals)", pln: g.keyshops, url: g.url });
     const m = dm[i];
-    if (m && "codePln" in m && m.pln > 0) {
+    // Kamil 2026-12-14 (BOMBANANA!): Difmark bywa tańszy przez ofertę z innego regionu. GG.deals liczy tylko
+    // oferty dla Polski, więc Difmark wyraźnie tańszy od najtańszego keyshopu GG.deals (albo < 25% ceny Steama) odpada.
+    const steamReg = p ? p.final / 100 / Math.max(0.01, 1 - (p.discount_percent || 0) / 100) : 0;
+    const dmOk = (pl: number) => !(g && g.keyshops > 0 && pl < g.keyshops * 0.9) && !(steamReg > 0 && pl < steamReg * 0.25);
+    if (m && "codePln" in m && m.pln > 0 && dmOk(m.pln)) {
       const withCode = m.codePln > 0 && m.codePln < m.pln;
       cand.push(withCode ? { store: "Difmark", pln: m.codePln, url: m.url, code: m.code, codePct: m.codePct, full: m.pln } : { store: "Difmark", pln: m.pln, url: m.url });
     }
@@ -342,17 +361,6 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
   const dm = (sp.get("dm") || "").trim().slice(0, 100);
-  // tymczasowo (tylko podgląd): fragmenty strony produktu Difmarka wokół ofert/regionu
-  if (dm && sp.get("dbg") === "1" && process.env.VERCEL_ENV === "preview") {
-    const pth = (sp.get("path") || "").replace(/[^a-z0-9/-]/g, "");
-    if (!/^\/pl\/(buy-cheap-[a-z0-9-]+|products\/\d+\/offers-by-type\/\d+)$/.test(pth)) return json({ error: "path" }, 400);
-    const r0 = await fetch("https://difmark.com" + pth, { headers: { "User-Agent": BROWSER_UA, Accept: "application/json, text/html", "Accept-Language": "pl", "X-Requested-With": "XMLHttpRequest" } });
-    const page = await r0.text();
-    if (sp.get("raw") === "1") return json({ status: r0.status, ct: r0.headers.get("content-type"), len: page.length, head: page.slice(0, 6000) });
-    const re = new RegExp(sp.get("re") || "data_info|region", "gi");
-    const at = [...page.matchAll(re)].slice(0, 12).map((m) => m.index || 0);
-    return json({ len: page.length, n: [...page.matchAll(re)].length, snippets: at.map((i) => page.slice(Math.max(0, i - 250), i + 350).replace(/\s+/g, " ")) });
-  }
   if (dm) {
     try {
       const r = await difmark(dm, (sp.get("p") || "").slice(0, 40), (sp.get("l") || "").slice(0, 40));

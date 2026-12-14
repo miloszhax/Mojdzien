@@ -126,6 +126,11 @@ function launcherWord(l: string): RegExp | null {
   return null;
 }
 
+/** Kod rabatowy Difmarka z GG.deals (Kamil 2026-12-14: kody z GG.deals pokazywać i liczyć w cenie).
+ *  GG.deals pokazuje go przy KAŻDEJ ofercie Difmarka (sprawdzone 2026-12-14). Strony GG.deals nie da się
+ *  czytać z serwera (403), więc kod jest tu wpisany na stałe: gdy przestanie działać, zmienić albo usunąć. */
+const DM_CODE = { code: "GGDEALS", pct: 16, checked: "2026-12-14" };
+
 const DM_OK = new Set("pc steam epic games gog ea app origin ubisoft uplay connect battle net battlenet xbox one series x s ps4 ps5 psn playstation nintendo switch key cd account global europe eu row gift standard edition".split(" "));
 
 async function difmark(title: string, platform: string, launcher = "") {
@@ -182,7 +187,10 @@ async function difmark(title: string, platform: string, launcher = "") {
   const ok = found.filter((x): x is NonNullable<typeof x> => !!x);
   // klucze/gifty przed kontami, a wśród nich najtańsza oferta
   const pick = (ok.filter((x) => x.kind !== "konto").length ? ok.filter((x) => x.kind !== "konto") : ok).sort((a, b) => (a.pln || a.price) - (b.pln || b.price))[0];
-  if (pick) return pick;
+  if (pick) {
+    const codePln = pick.pln ? Math.round(pick.pln * (1 - DM_CODE.pct / 100) * 100) / 100 : 0;
+    return { ...pick, code: DM_CODE.code, codePct: DM_CODE.pct, codePln };
+  }
   return { url: `https://difmark.com/pl/products?name=${encodeURIComponent(title)}`, none: true };
 }
 

@@ -1771,7 +1771,7 @@ function grPriceInfo(g){
  if(la==='Steam'){if(p.steam&&!p.steam.none&&u(p.steam.url))plat={store:'Steam',pln:+p.steam.final||0,url:p.steam.url,disc:+p.steam.discount||0};else if(p.steam&&p.steam.none)plat={store:'Steam',none:true}}
  else{const d=D.find(d=>d.drm===la&&/^(gog|epic games store|origin|ea app|ea store|uplay|ubisoft store|blizzard shop|microsoft store)$/i.test(String(d.store)));if(d)plat={store:la,pln:+d.pln,url:d.url,disc:+d.savings||0}}
  const offers=[];
- // Kamil 2026-12-14: kod rabatowy z GG.deals liczony w cenie; pokazujemy cenę po kodzie i bez kodu
+ // Kamil 2026-12-14: kod rabatowy z GG.deals liczony w cenie; pokazujemy cenę po kodzie, kod i rabat (bez ceny bez kodu)
  if(p.dm&&!p.dm.none&&+p.dm.pln>0&&u(p.dm.url)){const c=p.dm.code&&+p.dm.codePln>0&&+p.dm.codePln<+p.dm.pln;offers.push({store:'Difmark'+(p.dm.kind==='konto'?' (konto)':p.dm.kind==='gift'?' (Steam Gift)':''),pln:c?+p.dm.codePln:+p.dm.pln,url:p.dm.url,code:c?p.dm.code:'',codePct:c?+p.dm.codePct:0,full:c?+p.dm.pln:0})}
  if(la==='Steam'&&p.gg&&+p.gg.pln>0&&u(p.gg.url))offers.push({store:'Keyshopy (GG.deals)',pln:+p.gg.pln,url:p.gg.url});
  D.forEach(d=>{if(d.drm===la&&!(plat&&plat.url===d.url)&&!/^steam$/i.test(String(d.store)))offers.push({store:String(d.store),pln:+d.pln,url:d.url})});
@@ -1787,7 +1787,7 @@ function grPriceInfo(g){
 function grPriceHtml(g){
  const p=g.price,i=grPriceInfo(g);let h='<div class="grPr">';
  if(i.plat)h+=i.plat.none?`<span>${esc(i.plat.store)}: bez ceny</span>`:`<a href="${esc(i.plat.url)}" target="_blank" rel="noopener" class="${i.plat.disc?'sale':''}">${esc(i.plat.store)}: ${esc(grMoney(i.plat.pln,'PLN'))}${i.plat.disc?' (−'+i.plat.disc+'%)':''}</a>`;
- if(i.best)h+=`<a href="${esc(i.best.url)}" target="_blank" rel="noopener" class="${i.plat&&i.plat.pln>i.best.pln?'sale':''}">Najtaniej: ${esc(i.best.store)} ${esc(grMoney(i.best.pln,'PLN'))}${i.best.code?` z kodem ${esc(i.best.code)} (−${i.best.codePct}%, bez kodu ${esc(grMoney(i.best.full,'PLN'))})`:''}</a>`;
+ if(i.best)h+=`<a href="${esc(i.best.url)}" target="_blank" rel="noopener" class="${i.plat&&i.plat.pln>i.best.pln?'sale':''}">Najtaniej: ${esc(i.best.store)} ${esc(grMoney(i.best.pln,'PLN'))}${i.best.code?` z kodem ${esc(i.best.code)} (−${i.best.codePct}%)`:''}</a>`;
  if(p&&!p.none&&!i.plat&&!i.best)h+=`<span>Brak ofert na ${esc(grLaunch(g))}</span>`;
  if(p&&p.none)h+='<span>Nie znalazłem tej gry w sklepach na PC</span>';
  if(!p&&grWeb())h+='<span>Sprawdzam ceny…</span>';
@@ -1812,7 +1812,7 @@ function grDlcRows(g){const L=Array.isArray(g.dlc)?g.dlc:[];const px=grDlcPx[g.i
  return L.map(d=>{const p=M&&M[d.id];let pr='';
   if(!d.own&&Number.isInteger(d.id)){if(!M)pr=grWeb()?'<small>Sprawdzam cenę…</small>':'';else if(p){
    if(p.steam)pr+=`<a href="${esc(p.steam.url)}" target="_blank" rel="noopener" class="${p.steam.discount?'sale':''}">Steam: ${esc(grMoney(+p.steam.final,'PLN'))}${p.steam.discount?' (−'+(+p.steam.discount)+'%)':''}</a>`;else if(p.free)pr+='<small>Za darmo</small>';
-   if(p.best&&(!p.steam||+p.best.pln<+p.steam.final))pr+=`<a href="${esc(p.best.url)}" target="_blank" rel="noopener" class="sale">Taniej: ${esc(p.best.store)} ${esc(grMoney(+p.best.pln,'PLN'))}${/^[A-Z0-9_-]{2,30}$/.test(String(p.best.code||''))&&+p.best.full>0?` z kodem ${esc(p.best.code)} (−${+p.best.codePct}%, bez kodu ${esc(grMoney(+p.best.full,'PLN'))})`:''}</a>`}}
+   if(p.best&&(!p.steam||+p.best.pln<+p.steam.final))pr+=`<a href="${esc(p.best.url)}" target="_blank" rel="noopener" class="sale">Taniej: ${esc(p.best.store)} ${esc(grMoney(+p.best.pln,'PLN'))}${/^[A-Z0-9_-]{2,30}$/.test(String(p.best.code||''))?` z kodem ${esc(p.best.code)} (−${+p.best.codePct}%)`:''}</a>`}}
   return`<div class="grDlcR${d.own?' own':''}"><button type="button" class="grDlcCk" data-dlcown="${esc(String(d.id))}" aria-pressed="${!!d.own}" aria-label="${d.own?'Kupione':'Niekupione'}">${d.own?'✓':''}</button><div class="grDlcN">${esc(d.name)}${pr?`<div class="grPr">${pr}</div>`:''}</div>${String(d.id).startsWith('m')?`<button type="button" class="grDlcX" data-dlcdel="${esc(String(d.id))}" aria-label="Usuń">×</button>`:''}</div>`}).join('')}
 function grDlcSheetDraw(){const bg=document.querySelector('.grDlcBg'),g=bg&&data.games.find(x=>x.id===grDlcG);if(!bg||!g)return;const L=g.dlc||[];
  bg.querySelector('.lpN').textContent='🧩 DLC: '+g.title+' (kupione '+L.filter(d=>d.own).length+'/'+L.length+')';bg.querySelector('.grDlcList').innerHTML=grDlcRows(g)||'<p class="empty">Brak DLC</p>'}

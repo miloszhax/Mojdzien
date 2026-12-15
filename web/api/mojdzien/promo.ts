@@ -240,17 +240,33 @@ async function serp(params: string, ms: number): Promise<{ ok: boolean; j: any; 
   return { ...last, limit: true };
 }
 
+/* Kamil 2026-12-15 („iFixit (EU145475-1)” skopiowane z Ceneo = „Nic nie znalazłem”): kod w nawiasie to zwykle
+ * kod sklepu/producenta, którego nie ma w tytułach ofert. Filtrujemy po nazwie bez nawiasów, a gdy nic nie ma,
+ * szukamy jeszcze samym kodem i samą nazwą (każda próba to jedno wyszukiwanie SerpApi). */
+export function cenyQueries(q: string): { tries: string[]; fq: string } {
+  const codes = [...q.matchAll(/[(\[]([^)\]]*)[)\]]/g)].map((m) => m[1].trim()).filter((c) => /\d/.test(c) && c.length >= 4);
+  const fq = q.replace(/[(\[][^)\]]*[)\]]/g, " ").replace(/\s+/g, " ").trim() || q;
+  const tries = [q, ...codes, fq].filter((x, i, a) => x && a.indexOf(x) === i);
+  return { tries: tries.slice(0, 3), fq };
+}
+
 async function ceny(q: string): Promise<Response> {
   if (!serpKeys().length) return json({ error: "brak-klucza" }, 503);
   try {
-    const r = await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(q), 20_000);
-    if (r.limit) return json({ error: "limit" }, 429);
-    const j = r.j as { shopping_results?: unknown[]; error?: string };
-    const res = { ok: r.ok };
-    if (!res.ok && !j.shopping_results) return json({ error: "blad" }, 502);
-    const raw = Array.isArray(j.shopping_results) ? j.shopping_results : [];
-    const offers = pickOffers(q, raw).map(({ k: _k, ...o }) => o);
-    const products = pickOffers(q, raw, "search");
+    const { tries, fq } = cenyQueries(q);
+    let offers: Offer[] = [], products: Offer[] = [], ok = false;
+    for (const t of tries) {
+      const r = await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(t), 20_000);
+      if (r.limit) { if (ok) break; return json({ error: "limit" }, 429); }
+      const j = r.j as { shopping_results?: unknown[]; error?: string };
+      if (!r.ok && !j.shopping_results) continue;
+      ok = true;
+      const raw = Array.isArray(j.shopping_results) ? j.shopping_results : [];
+      offers = pickOffers(fq, raw).map(({ k: _k, ...o }) => o);
+      products = pickOffers(fq, raw, "search");
+      if (products.length) break;
+    }
+    if (!ok) return json({ error: "blad" }, 502);
     return Response.json(
       { offers, products, checked: Date.now() },
       { headers: { "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },

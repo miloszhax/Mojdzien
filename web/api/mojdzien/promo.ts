@@ -57,7 +57,7 @@ export function cleanShops(v: unknown): string[] | null {
  * GET ?ceny=<produkt> zwraca {offers:[{t,s,p,d,u,img}]}: t tytuł, s sklep, p cena, d dostawa
  * (0 = darmowa, null = nieznana), u link. Wynik trzyma CDN Vercela 12 h, żeby oszczędzać limit.
  */
-type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string };
+type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string };
 
 const fold = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 
@@ -92,7 +92,8 @@ export function isAccessory(q: string, title: string): boolean {
 }
 
 /** Odrzuca wyniki, które nie pasują do wpisanej nazwy (np. etui zamiast telefonu, gdy Google doda „podobne”). */
-export function pickOffers(q: string, raw: unknown[]): Offer[] {
+/** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
+export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" = "price"): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
   const out: (Offer & { sc: number })[] = [];
   for (const r of raw) {
@@ -106,12 +107,26 @@ export function pickOffers(q: string, raw: unknown[]): Offer[] {
     const ft = fold(t);
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
     const img = typeof o.thumbnail === "string" && /^https:\/\//.test(o.thumbnail) ? o.thumbnail : "";
-    out.push({ t, s: typeof o.source === "string" ? o.source.slice(0, 60) : "", p, d: parseDelivery(o.delivery), u, img, sc });
+    const k = typeof o.immersive_product_page_token === "string" && o.immersive_product_page_token.length < 4000 ? o.immersive_product_page_token : "";
+    out.push({ t, s: typeof o.source === "string" ? o.source.slice(0, 60) : "", p, d: parseDelivery(o.delivery), u, img, sc, ...(k ? { k } : {}) });
   }
   const best = out.length ? Math.max(...out.map((o) => o.sc)) : 0;
   const min = Math.min(best, 0.6);
-  return out
-    .filter((o) => o.sc >= min)
+  const ok = out.filter((o) => o.sc >= min);
+  if (mode === "search") {
+    // ten sam produkt z kilku sklepów (catalogid w linku Google) pokazujemy raz
+    const seen = new Set<string>();
+    return ok
+      .filter((o) => {
+        const c = (o.u.match(/catalogid:(\d+)/) || [])[1] || fold(o.t);
+        if (seen.has(c)) return false;
+        seen.add(c);
+        return true;
+      })
+      .slice(0, 12)
+      .map(({ sc: _sc, ...o }) => o);
+  }
+  return ok
     .sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0)))
     .slice(0, 8)
     .map(({ sc: _sc, ...o }) => o);
@@ -130,9 +145,61 @@ async function ceny(q: string): Promise<Response> {
     const j = (await res.json().catch(() => ({}))) as { shopping_results?: unknown[]; error?: string };
     if (j.error && /run out|limit|exceed/i.test(j.error)) return json({ error: "limit" }, 429);
     if (!res.ok && !j.shopping_results) return json({ error: "blad" }, 502);
-    const offers = pickOffers(q, Array.isArray(j.shopping_results) ? j.shopping_results : []);
+    const raw = Array.isArray(j.shopping_results) ? j.shopping_results : [];
+    const offers = pickOffers(q, raw).map(({ k: _k, ...o }) => o);
+    const products = pickOffers(q, raw, "search");
     return Response.json(
-      { offers, checked: Date.now() },
+      { offers, products, checked: Date.now() },
+      { headers: { "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },
+    );
+  } catch {
+    return json({ error: "blad" }, 502);
+  }
+}
+
+/** Sklepy dla jednego produktu (Kamil 2026-12-15: po kliknięciu 10 najtańszych sklepów). Google Immersive Product przez SerpApi. */
+export function pickStores(raw: unknown[]): Offer[] {
+  const out: Offer[] = [];
+  for (const r of raw) {
+    if (!r || typeof r !== "object") continue;
+    const o = r as Record<string, unknown>;
+    const s = typeof o.name === "string" ? o.name.slice(0, 60) : "";
+    const p = typeof o.extracted_price === "number" ? o.extracted_price : NaN;
+    const u = typeof o.link === "string" ? o.link : "";
+    if (!s || !(p > 0) || !/^https:\/\//.test(u)) continue;
+    const det = (Array.isArray(o.details_and_offers) ? o.details_and_offers : []).filter((x) => typeof x === "string").join(" · ");
+    const tags = (Array.isArray(o.tags) ? o.tags : []).filter((x) => typeof x === "string").join(" ");
+    if (isUsed({ source: s, title: det + " " + tags }) || /[\u3040-\u9fff\uac00-\ud7af]/.test(s)) continue;
+    const tot = typeof o.extracted_total === "number" && o.extracted_total >= p ? o.extracted_total : NaN;
+    const d = Number.isFinite(tot) ? Math.round((tot - p) * 100) / 100 : parseDelivery(o.shipping) ?? parseDelivery(det);
+    out.push({ t: det.slice(0, 120), s, p, d, u, img: "" });
+  }
+  // jeden wpis na sklep (najtańszy), od najtańszej ceny z dostawą
+  const best = new Map<string, Offer>();
+  for (const o of out) {
+    const k = fold(o.s);
+    const cur = best.get(k);
+    if (!cur || o.p + (o.d ?? 0) < cur.p + (cur.d ?? 0)) best.set(k, o);
+  }
+  return [...best.values()].sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0))).slice(0, 10);
+}
+
+async function sklepy(tok: string): Promise<Response> {
+  const key = (process.env.SERPAPI_KEY || "").trim();
+  if (!key) return json({ error: "brak-klucza" }, 503);
+  const url =
+    "https://serpapi.com/search.json?engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" +
+    encodeURIComponent(tok) +
+    "&api_key=" +
+    encodeURIComponent(key);
+  try {
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(25_000) });
+    const j = (await res.json().catch(() => ({}))) as { product_results?: { stores?: unknown[] }; error?: string };
+    if (j.error && /run out|limit|exceed/i.test(j.error)) return json({ error: "limit" }, 429);
+    const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : null;
+    if (!raw) return json({ error: "blad" }, 502);
+    return Response.json(
+      { stores: pickStores(raw), checked: Date.now() },
       { headers: { "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },
     );
   } catch {
@@ -141,6 +208,11 @@ async function ceny(q: string): Promise<Response> {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  const tok = new URL(request.url).searchParams.get("sklepy");
+  if (tok !== null) {
+    if (!tok || tok.length > 4000 || /[\s<>"]/.test(tok)) return json({ error: "zle-dane" }, 400);
+    return sklepy(tok);
+  }
   const cq = new URL(request.url).searchParams.get("ceny");
   if (cq !== null) {
     const q = cq.normalize("NFC").trim().replace(/\s+/g, " ");

@@ -83,7 +83,7 @@ export function isUsed(o: Record<string, unknown>): boolean {
 }
 
 /** Akcesoria (etui, nauszniki „do …”, kable) i oferty pasujące do wielu modeli naraz, chyba że ktoś ich szuka. */
-const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|zestaw\w*|do|for)\b/;
+const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|zestaw\w*|cable|usb|mesh|do|for)\b/;
 export function isAccessory(q: string, title: string): boolean {
   const fq = fold(q), ft = fold(title);
   if ((title.match(/\//g) || []).length >= 3) return true;
@@ -131,13 +131,13 @@ export function modelKey(q: string, title: string): { base: string; color: strin
 
 /* Kamil 2026-12-15: „ta myszka nie jest warta 900 zł”, „Aerox 3 USB-C za 80 zł” (akcesorium).
  * Przy 4+ ofertach odrzucamy ceny poniżej 40% i powyżej 250% mediany. */
-export function dropOutliers<T extends { p: number; d?: number | null }>(list: T[]): T[] {
+export function dropOutliers<T extends { p: number; d?: number | null }>(list: T[], low = 0.4): T[] {
   if (list.length < 4) return list;
   const v = list.map((o) => o.p + (o.d ?? 0)).sort((a, b) => a - b);
   const med = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
   return list.filter((o) => {
     const t = o.p + (o.d ?? 0);
-    return t >= med * 0.4 && t <= med * 2.5;
+    return t >= med * low && t <= med * 2.5;
   });
 }
 
@@ -191,7 +191,8 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
         return true;
       })
       .map(({ sc: _sc, ...o }) => o);
-    return dedupeModels(q, dropOutliers(uniq)).slice(0, 12);
+    // w wynikach tylko górny próg: tanie akcesoria odpadają po słowach (ACC), a dolny próg wycinał prawdziwe promocje
+    return dedupeModels(q, dropOutliers(uniq, 0)).slice(0, 12);
   }
   return ok
     .sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0)))

@@ -83,12 +83,18 @@ export function isUsed(o: Record<string, unknown>): boolean {
 }
 
 /** Akcesoria (etui, nauszniki „do …”, kable) i oferty pasujące do wielu modeli naraz, chyba że ktoś ich szuka. */
-const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|zestaw\w*|cable|usb|mesh|grip\w*|corepad|skin\w*|naklejk\w*|feet|slizgacz\w*|glide\w*|do|for)\b/;
+const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|cable|usb|mesh|grip\w*|corepad|skin\w*|naklejk\w*|feet|slizgacz\w*|glide\w*)\b/;
+/* „do”, „for”, „zestaw” i 3+ ukośniki odrzucamy tylko przy sprzęcie z numerem modelu (etui „do Aerox 3”).
+ * Kamil 2026-12-15: szukanie wszystkiego (biżuteria, ubrania, suplementy, płyny): „krem do twarzy”, „zestaw kolczyków” zostają. */
+const ACC_WEAK = /\b(zestaw\w*|do|for)\b/;
 export function isAccessory(q: string, title: string): boolean {
   const fq = fold(q), ft = fold(title);
-  if ((title.match(/\//g) || []).length >= 3) return true;
+  const model = /\d/.test(fq.replace(/\b\d+\s?(m|cm|mm|ml|l|g|kg|szt|kaps|tabl|caps|tabs)\b|\bspf\s?\d+|\b\d+\s?(k|ct|karat\w*)\b|\b(585|750|925|333|375)\b/g, " "));
+  const elec = model && /\b(mysz\w*|sluchawk\w*|klawiatur\w*|monitor\w*|telefon\w*|smartfon\w*|laptop\w*|tablet\w*|kontroler\w*|pad|konsol\w*|aparat\w*|glosnik\w*|zegarek|smartwatch|router|dysk\w*|karta|kabel|ladowark\w*|tv|telewizor\w*|iphone|galaxy|xbox|playstation|ps5|switch)\b/.test(fq + " " + ft);
+  if (model && (title.match(/\//g) || []).length >= 3) return true;
   if (ACC.test(fq)) return false;
-  return ACC.test(ft);
+  if (elec && !ACC_WEAK.test(fq) && ACC_WEAK.test(ft)) return true;
+  return (model || elec) && ACC.test(ft);
 }
 
 /** Odrzuca wyniki, które nie pasują do wpisanej nazwy (np. etui zamiast telefonu, gdy Google doda „podobne”). */
@@ -114,9 +120,18 @@ export function mtok(x: string): string[] {
   return fold(x)
     .replace(/\b\d+[.,]\d+\b/g, " ")
     .replace(/\b\d+\s?x\s?\d+\b/g, " ")
-    .replace(/\b(\d+)\s+(m|cm|mm|k|gb|tb|w|hz)\b/g, "$1$2")
+    .replace(/\b(\d+)\s+(m|cm|mm|ml|l|g|kg|k|gb|tb|w|hz|szt|kaps|tabl)\b/g, "$1$2")
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
+}
+/* Parametr z jednostką (5m, 500g, 1l, 128gb) wymagamy tylko, gdy oferta podaje tę samą jednostkę:
+ * „Hama Kabel HDMI Ultra High Speed” bez długości w tytule zostaje, „… 3m” odpada. */
+const UNIT = /^\d+(m|cm|mm|ml|l|g|kg|k|gb|tb|mah|w|szt|kaps|tabl)$/;
+export function unitOk(w: string, tset: Set<string>): boolean {
+  const u = UNIT.exec(w);
+  if (!u) return tset.has(w);
+  if (tset.has(w)) return true;
+  return ![...tset].some((t) => UNIT.exec(t)?.[1] === u[1]);
 }
 export function strongCodes(q: string): string[] {
   return fold(q)
@@ -198,7 +213,7 @@ export function hasModel(q: string, title: string): boolean {
     ? [...sc, ...qw.filter((w) => VARW.test(w))]
     : // wariant (wireless, pro…) wymagany tylko przy modelu z numerem (Aerox 3 Wireless); „kontroler Xbox bezprzewodowy” to nie wariant
       qw.filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || (VARW.test(w) && qw.some((x) => /\d/.test(x))));
-  return need.every((w) => tset.has(w));
+  return need.every((w) => unitOk(w, tset));
 }
 
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
@@ -333,7 +348,7 @@ export function sameModel(q: string, title: string): boolean {
   const tset = new Set(tw);
   // każdy numer modelu z nazwy (np. 3, 520bt) musi być w ofercie
   const strong = strongCodes(q).length > 0;
-  if (!strong && qw.filter((w) => /\d/.test(w)).some((w) => !tset.has(w))) return false;
+  if (!strong && qw.filter((w) => /\d/.test(w)).some((w) => !unitOk(w, tset))) return false;
   // a jeśli oferta ma kolor, musi to być kolor z nazwy
   // kolory porównujemy po grupie (czarny = black = onyx), inne po początku słowa
   const cg = (w: string) => (COLOR_GROUPS.find(([re]) => re.test(w)) || [null, w.slice(0, 4)])[1];

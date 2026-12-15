@@ -152,9 +152,11 @@ export function dedupeModels(q: string, list: Offer[]): Offer[] {
   // Google wrzuca do „Wireless” przewodową za 149,99 zł: przy 3+ ofertach modelu cena poniżej
   // 60% mediany modelu to inny wariant, więc jej nie bierzemy
   const tot = (o: Offer) => o.p + (o.d ?? 0);
-  return [...groups.values()].map((g) => {
+  // tylko w grupach wariantu (wireless, pro, Gen 2…); zwykła wersja bywa naprawdę dużo tańsza
+  const VAR = /(^| )(wireless|pro|max|mini|plus|ultra|lite|se|xl|xxl|gen\d+)( |$)/;
+  return [...groups.entries()].map(([k, g]) => {
     const l = [...g].sort((a, b) => tot(a) - tot(b));
-    if (l.length < 3) return l[0];
+    if (l.length < 3 || !VAR.test(k)) return l[0];
     const med = tot(l[Math.floor(l.length / 2)]);
     return l.find((o) => tot(o) >= 0.6 * med) || l[0];
   });

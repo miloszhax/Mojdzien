@@ -82,6 +82,15 @@ export function isUsed(o: Record<string, unknown>): boolean {
   return USED_WORDS.test(txt);
 }
 
+/** Akcesoria (etui, nauszniki „do …”, kable) i oferty pasujące do wielu modeli naraz, chyba że ktoś ich szuka. */
+const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|do|for)\b/;
+export function isAccessory(q: string, title: string): boolean {
+  const fq = fold(q), ft = fold(title);
+  if ((title.match(/\//g) || []).length >= 3) return true;
+  if (ACC.test(fq)) return false;
+  return ACC.test(ft);
+}
+
 /** Odrzuca wyniki, które nie pasują do wpisanej nazwy (np. etui zamiast telefonu, gdy Google doda „podobne”). */
 export function pickOffers(q: string, raw: unknown[]): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
@@ -92,7 +101,8 @@ export function pickOffers(q: string, raw: unknown[]): Offer[] {
     const t = typeof o.title === "string" ? o.title.slice(0, 160) : "";
     const p = typeof o.extracted_price === "number" ? o.extracted_price : NaN;
     const u = typeof o.product_link === "string" ? o.product_link : typeof o.link === "string" ? o.link : "";
-    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o)) continue;
+    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t)) continue;
+    if (typeof o.source === "string" && /[\u3040-\u9fff\uac00-\ud7af]/.test(o.source)) continue; // sklepy z Azji
     const ft = fold(t);
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
     const img = typeof o.thumbnail === "string" && /^https:\/\//.test(o.thumbnail) ? o.thumbnail : "";

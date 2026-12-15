@@ -107,6 +107,12 @@ const COLOR_GROUPS: [RegExp, string][] = [
   [/^(zlot\w*|gold)$/, "gold"],
   [/^(fioletow\w*|purple)$/, "purple"],
 ];
+/** Kody modelu z zapytania (litery + cyfry, min. 5 znaków, np. AW2725DF, WH1000XM5): one same wyznaczają produkt. */
+export function strongCodes(q: string): string[] {
+  return fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 5 && /[a-z]/.test(w) && /\d/.test(w));
+}
+const VARW = /^(wireless|pro|max|mini|plus|ultra|lite|se|xl|xxl)$/;
+
 export function modelKey(q: string, title: string): { base: string; color: string } {
   const clean = (x: string) =>
     fold(x)
@@ -116,9 +122,15 @@ export function modelKey(q: string, title: string): { base: string; color: strin
   const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
   const tw = clean(title).split(/[^a-z0-9]+/).filter(Boolean).map(syn);
   const parts = new Set<string>();
+  const codes = strongCodes(q).filter((c) => tw.includes(c));
+  const strong = codes.length > 0;
+  codes.forEach((c) => parts.add(c));
   let color = "";
   tw.forEach((w, i) => {
-    if (qset.has(w)) parts.add(w);
+    if (strong) {
+      if (w === "gen" && /^\d+$/.test(tw[i + 1] || "")) parts.add("gen" + tw[i + 1]);
+      else if (VARW.test(w)) parts.add(w);
+    } else if (qset.has(w)) parts.add(w);
     else if (w === "gen" && /^\d+$/.test(tw[i + 1] || "")) parts.add("gen" + tw[i + 1]);
     else if (/^(pro|max|mini|plus|ultra|lite|se|xl|xxl|wireless)$/.test(w)) parts.add(w);
     else if (/[a-z]/.test(w) && /\d/.test(w) && w.length <= 10) parts.add(w);
@@ -167,7 +179,10 @@ export function hasModel(q: string, title: string): boolean {
   const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
   const qw = fold(q).split(/[^a-z0-9]+/).filter(Boolean).map(syn);
   const tset = new Set(fold(title).split(/[^a-z0-9]+/).filter(Boolean).map(syn));
-  const need = qw.filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || /^(wireless|pro|max|mini|plus|ultra|lite|se)$/.test(w));
+  const sc = strongCodes(q);
+  const need = sc.length
+    ? [...sc, ...qw.filter((w) => VARW.test(w))]
+    : qw.filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || VARW.test(w));
   return need.every((w) => tset.has(w));
 }
 
@@ -264,7 +279,8 @@ export function sameModel(q: string, title: string): boolean {
   const tw = fold(title).split(/[^a-z0-9]+/).filter(Boolean);
   const tset = new Set(tw);
   // każdy numer modelu z nazwy (np. 3, 520bt) musi być w ofercie
-  if (qw.filter((w) => /\d/.test(w)).some((w) => !tset.has(w))) return false;
+  const strong = strongCodes(q).length > 0;
+  if (!strong && qw.filter((w) => /\d/.test(w)).some((w) => !tset.has(w))) return false;
   // a jeśli oferta ma kolor, musi to być kolor z nazwy
   const qc = qw.filter((w) => COLORS.test(w)).map((w) => w.slice(0, 4));
   const tc = tw.filter((w) => COLORS.test(w)).map((w) => w.slice(0, 4));
@@ -274,6 +290,7 @@ export function sameModel(q: string, title: string): boolean {
   // a oferta nie może mieć dodatkowego oznaczenia modelu (Gen 2, Pro, inny numer)
   const qb = new Set(modelKey(q, q).base.split(" "));
   if (modelKey(q, title).base.split(" ").some((w) => w && !qb.has(w))) return false;
+  if (strong) return true;
   const long = qw.filter((w) => w.length >= 3);
   return !long.length || long.filter((w) => tset.has(w)).length / long.length >= 0.5;
 }

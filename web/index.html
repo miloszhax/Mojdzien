@@ -159,6 +159,7 @@ html[data-wyglad=kafelki] nav a[data-tab=jedzenie]::before{content:"🥗";backgr
 html[data-wyglad=kafelki] nav a[data-tab=szafa]::before{content:"";background:var(--swt) center/40px 40px no-repeat,linear-gradient(160deg,#eef0f2,#c3c8cc)}
 html[data-wyglad=kafelki] nav a[data-tab=lokalizacja]::before{content:"📍";background:linear-gradient(160deg,#ff8f8f,#d64545)}
 html[data-wyglad=kafelki] nav a[data-tab=dlugi]::before{content:"💸";background:linear-gradient(160deg,#a8e063,#2e9e5b)}
+html[data-wyglad=kafelki] nav a[data-tab=ceny]::before{content:"💰";background:linear-gradient(160deg,#ffd36b,#f08c00)}
 html[data-wyglad=kafelki] nav a[aria-current=page]{background:none;color:#fff;font-weight:700}
 html[data-wyglad=kafelki] nav a[aria-current=page]::before{outline:3px solid #fff;outline-offset:3px}
 html[data-wyglad=kafelki] nav a[aria-current=page]::after{content:"";width:6px;height:6px;border-radius:50%;background:#fff;margin-top:-2px}
@@ -429,6 +430,11 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .dbPlus{color:#1f9d55}.dbMinus{color:#d64545}
 .dbA{flex:none;font-weight:700;white-space:nowrap;align-self:center}
 .dbC .body{cursor:pointer}
+#cnL li{flex-wrap:wrap}#cnL .body{flex:1;min-width:0}#cnL .when{white-space:normal}.cnOs{flex-basis:100%;display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.cnO{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}
+.cnO img{width:40px;height:40px;object-fit:contain;border-radius:6px;background:#fff;flex:none}
+.cnOT{flex:1;min-width:0;display:flex;flex-direction:column}.cnOT small{opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cnOP{display:flex;flex-direction:column;align-items:flex-end;text-align:right;flex:none}.cnOP small{opacity:.7;font-size:.75em}
 .main li.dbG{align-items:center;border-bottom:0}.dbG .body{flex:1;min-width:0}.dbG .when{white-space:normal}
 .dbAdd{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:inherit}
 .main li.dbSub{margin-left:22px}.dbSub .shopN{font-weight:500}
@@ -541,8 +547,9 @@ nav a{transition:background-color .25s,color .25s}
   <a href="#zadania" data-tab="zadania">Zadania</a>
   <a href="#plan" data-tab="plan">Plan dnia</a>
   <a href="#zakupy" data-tab="zakupy">Zakupy</a>
-  <a href="#prezenty" data-tab="prezenty">Prezenty</a>
   <a href="#kody" data-tab="kody">Kody</a>
+  <a href="#ceny" data-tab="ceny">Ceny</a>
+  <a href="#prezenty" data-tab="prezenty">Prezenty</a>
   <a href="#loginy" data-tab="loginy">Loginy</a>
   <a href="#daty" data-tab="daty">Daty</a>
   <a href="#dlugi" data-tab="dlugi">Długi</a>
@@ -854,6 +861,17 @@ nav a{transition:background-color .25s,color .25s}
   <div class="tools"><input type="search" id="flq" placeholder="Szukaj na liście" aria-label="Szukaj filmów"></div>
   <div id="flL"></div>
  </section>
+ <section id="s-ceny" hidden>
+  <form class="add" id="cnF" autocomplete="off">
+   <input type="text" id="cnName" placeholder="Jaki produkt, np. słuchawki JBL Tune 520BT" maxlength="120" aria-label="Produkt">
+   <div class="row">
+    <button class="primary" type="submit" id="cnBtn">Szukaj cen</button>
+    <button type="button" id="cnCancel" hidden>Anuluj</button>
+   </div>
+   <p class="note">Ceny nowych produktów ze sklepów z Google Zakupów, od najtańszej (z dostawą, gdy sklep ją podaje). Kliknij produkt, aby zobaczyć oferty.</p>
+  </form>
+  <div id="cnL"></div>
+ </section>
  <section id="s-dlugi" hidden>
   <div class="dbSum" id="dbSum"></div>
   <form class="add" id="dbF" autocomplete="off">
@@ -973,8 +991,8 @@ const nice=s=>{const d=parseLocal(s);return d.getDate()+' '+MON[d.getMonth()]};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- dane i zapis ---------- */
-const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts','wardrobe','meals','games','recipes','workouts'];
-const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[],wardrobe:[],meals:[],games:[],recipes:[],workouts:[]};
+const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts','wardrobe','meals','games','recipes','workouts','prices'];
+const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[],wardrobe:[],meals:[],games:[],recipes:[],workouts:[],prices:[]};
 let mode=null,cols=null,editing=null,lastDeleted=null,toastTimer=0,soundOn=false,audioCtx=null;
 const LS='moj-dzien-v1';
 function lsWrite(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}}
@@ -1243,7 +1261,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=docum
 document.querySelectorAll('details.menu').forEach(m=>m.addEventListener('toggle',()=>{if(m.open)document.querySelectorAll('details.menu[open]').forEach(o=>{if(o!==m)o.open=false})}));
 
 /* ---------- zakładki ---------- */
-const TABS=['zadania','plan','zakupy','prezenty','kody','loginy','daty','dlugi','filmy','szafa','jedzenie','gry','przepisy','treningi','lokalizacja'];
+const TABS=['zadania','plan','zakupy','kody','ceny','prezenty','loginy','daty','dlugi','filmy','szafa','jedzenie','gry','przepisy','treningi','lokalizacja'];
 function route(){
  const t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'zadania';
  TABS.forEach(n=>{$('#s-'+n).hidden=n!==t;document.querySelector(`[data-tab=${n}]`).toggleAttribute('aria-current',n===t);
@@ -2872,6 +2890,61 @@ $('#dbL').addEventListener('click',e=>{
   $('#dbBtn').textContent='Zapisz zmiany';$('#dbCancel').hidden=false;$('#dbF').scrollIntoView({behavior:'smooth',block:'center'});$('#dbWho').focus()}
 });
 
+/* ---------- CENY ----------
+   Kamil 2026-12-15: prawdziwe ceny ze sklepów w aplikacji. Ceneo/Skąpiec blokują roboty, więc ceny idą z Google Zakupów
+   przez /api/mojdzien/promo?ceny= (SerpApi, darmowy limit 250 wyszukiwań/mies.). Wpis {name,offers[{t,s,p,d,u,img}],chk,bought}.
+   Oszczędzanie limitu: odświeżanie tylko niekupionych, najwyżej raz na dobę i 5 naraz; ręcznie z menu przytrzymania. */
+var cnEdit=null,cnOpenId=null,cnBusy=new Set(),cnErr='';
+const CN_DAY=864e5;
+function cnTot(o){return o.p+(o.d||0)}
+function cnBest(p){return(p.offers||[])[0]||null}
+async function cnFetch(p,force){
+ if(!API||cnBusy.has(p.id))return;cnBusy.add(p.id);renderCeny();
+ try{const r=await fetch(API+'/promo?ceny='+encodeURIComponent(p.name)+(force?'&f='+Date.now():''));const j=await r.json().catch(()=>({}));
+  if(!r.ok){cnErr=j.error==='brak-klucza'?'Ceny włączą się po dodaniu klucza wyszukiwarki.':j.error==='limit'?'Skończył się miesięczny limit wyszukiwań. Ceny wrócą w przyszłym miesiącu.':'Nie udało się pobrać cen. Spróbuj później.';throw 0}
+  cnErr='';const x=data.prices.find(q=>q.id===p.id);if(x){x.offers=Array.isArray(j.offers)?j.offers.slice(0,8):[];x.chk=Date.now();save('prices',x)}
+ }catch(e){}finally{cnBusy.delete(p.id);renderCeny()}}
+async function cnStale(){if(!API)return;const L=data.prices.filter(p=>!p.bought&&!(Date.now()-(p.chk||0)<CN_DAY)).slice(0,5);for(const p of L)await cnFetch(p,false)}
+addEventListener('hashchange',()=>{if(location.hash==='#ceny')cnStale()});
+setTimeout(()=>{if(location.hash==='#ceny')cnStale()},3000);
+function cnResetForm(){cnEdit=null;$('#cnName').value='';$('#cnBtn').textContent='Szukaj cen';$('#cnCancel').hidden=true}
+$('#cnF').addEventListener('submit',e=>{
+ e.preventDefault();const name=$('#cnName').value.trim().replace(/\s+/g,' ').slice(0,120);
+ if(name.length<2){$('#cnName').focus();return}
+ let p=cnEdit&&data.prices.find(x=>x.id===cnEdit),ch=true;
+ if(p){ch=p.name!==name;p.name=name;if(ch){p.offers=[];p.chk=0}}
+ else{p={id:'w'+newId(),name,offers:[],chk:0,bought:false,created:Date.now()};data.prices.push(p);popId=p.id}
+ save('prices',p);cnResetForm();cnOpenId=p.id;renderAll();if(ch)cnFetch(p,false)});
+$('#cnCancel').addEventListener('click',cnResetForm);
+function renderCeny(){
+ if(!$('#cnL'))return;const P=data.prices;
+ if(!P.length){$('#cnL').innerHTML='<div class="empty"><b>Ceny</b>Wpisz produkt, który chcesz kupić, a aplikacja pokaże, ile kosztuje w różnych sklepach, od najtańszego.</div>';return}
+ const dl=o=>o.d===0?'z darmową dostawą':o.d>0?'z dostawą ('+zl(o.d)+')':'+ dostawa';
+ const offer=o=>`<a class="cnO" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}<span class="cnOT"><b>${esc(o.s||'Sklep')}</b><small>${esc(o.t)}</small></span><span class="cnOP"><b>${zl(cnTot(o))}</b><small>${dl(o)}</small></span></a>`;
+ const card=p=>{const b=cnBest(p),busy=cnBusy.has(p.id),op=cnOpenId===p.id&&(p.offers||[]).length;
+  const sub=busy?'⏳ Szukam cen…':b?`🏷️ Najtaniej: ${esc(b.s||'sklep')} · ${dl(b)}${p.chk?' · '+new Date(p.chk).toLocaleDateString('pl-PL',{day:'numeric',month:'short'}):''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
+  return`<li class="dbC${p.bought?' done':''}${fx(p.id)}" data-id="${esc(p.id)}">
+  <button class="ck" data-tog aria-label="${p.bought?'Oznacz jako niekupione':'Oznacz jako kupione'}"><span>${p.bought?'✓':''}</span></button>
+  <div class="body" data-open><div class="shopN">${esc(p.name)}</div><div class="when">${sub}</div></div>
+  ${b?`<div class="dbA">${zl(cnTot(b))}</div>`:''}
+  <button data-add data-ref aria-label="Odśwież ceny">🔄 Odśwież ceny</button><button data-add data-shop aria-label="Dodaj do zakupów">🛒 Dodaj do zakupów</button><button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button>
+  ${op?`<div class="cnOs">${p.offers.map(offer).join('')}</div>`:''}</li>`};
+ const byNew=(a,b)=>(b.created||0)-(a.created||0),open=P.filter(p=>!p.bought).sort(byNew),done=P.filter(p=>p.bought).sort(byNew);
+ $('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+(open.length?`<h2>Chcę kupić <small>${open.length}</small></h2><ul>${open.map(card).join('')}</ul>`:'<p class="empty">Wszystko kupione. 🎉</p>')
+  +(done.length?`<details><summary>Kupione (${done.length})</summary><ul>${done.map(card).join('')}</ul></details>`:'');
+}
+$('#cnL').addEventListener('click',e=>{
+ if(e.target.closest('a.cnO'))return;
+ const li=e.target.closest('li');if(!li)return;const p=data.prices.find(x=>x.id===li.dataset.id);if(!p)return;
+ if(e.target.closest('[data-del]')){if(cnEdit===p.id)cnResetForm();delItem('prices',p,p.name);return}
+ if(e.target.closest('[data-tog]')){p.bought=!p.bought;save('prices',p);renderAll();return}
+ if(e.target.closest('[data-ref]')){cnOpenId=p.id;cnFetch(p,true);return}
+ if(e.target.closest('[data-shop]')){const t=p.name.slice(0,120);if(data.shop.some(s=>!s.got&&s.t.toLowerCase()===t.toLowerCase())){showToastPlain('Już jest na liście zakupów');return}
+  const it={id:'s'+newId(),t,got:false,created:Date.now()};data.shop.push(it);save('shop',it);renderAll();showToastPlain('Dodano do zakupów: '+t);return}
+ if(e.target.closest('[data-edit]')){cnEdit=p.id;$('#cnName').value=p.name;$('#cnBtn').textContent='Zapisz zmiany';$('#cnCancel').hidden=false;$('#cnF').scrollIntoView({behavior:'smooth',block:'center'});$('#cnName').focus();return}
+ if(e.target.closest('[data-open]')){if(!(p.offers||[]).length){if(!p.chk)cnFetch(p,false);return}cnOpenId=cnOpenId===p.id?null:p.id;renderCeny()}
+});
+
 /* ---------- PREZENTY ---------- */
 var gfEdit=null;
 /* Kolejność prezentów (Kamil 2026-12-14): domyślnie od najdroższego, bez ceny na końcu; po przeciągnięciu własna kolejność (pole ord).
@@ -3195,7 +3268,7 @@ function sweepDone(){if(!['cloud','web','local'].includes(mode)||editing)return;
   if(now-t.doneAt>=DONE_TTL){data.tasks=data.tasks.filter(x=>x!==t);remove('tasks',t.id);gone++}});
  return gone||fix}
 setInterval(()=>{sweepAt=0;if(sweepDone())renderAll()},60e3);
-function renderAll(){sweepDone();renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();renderTreningi();renderLokalizacja();
+function renderAll(){sweepDone();renderHead();renderProfiles();renderTasks();renderPlan();renderShop();renderHabits();renderCodes();renderLogins();renderDates();renderDebts();renderCeny();renderFilms();renderGifts();renderSzafa();renderJedzenie();renderGry();renderPrzepisy();renderTreningi();renderLokalizacja();
  seen=new Set();KINDS.forEach(k=>data[k].forEach(x=>seen.add(x.id)));seenReady=true;popId=null}
 
 /* ---------- cofnij usunięcie ---------- */

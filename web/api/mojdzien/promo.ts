@@ -92,6 +92,61 @@ export function isAccessory(q: string, title: string): boolean {
 }
 
 /** Odrzuca wyniki, które nie pasują do wpisanej nazwy (np. etui zamiast telefonu, gdy Google doda „podobne”). */
+/* Kamil 2026-12-15: ten sam model nie może być w wynikach kilka razy z różnymi cenami.
+ * Klucz modelu = słowa z wyszukiwania obecne w tytule + znaczniki wariantu (gen 2, kolor, pro/max…, kody typu hd9876),
+ * bez parametrów technicznych (dpi, ms, W, GB…) i reszty opisu. */
+const COLOR_GROUPS: [RegExp, string][] = [
+  [/^(czarn\w*|black|onyx)$/, "black"],
+  [/^(bia[l]\w*|bial\w*|white|snow|ghost)$/, "white"],
+  [/^(niebiesk\w*|blue|granat\w*)$/, "blue"],
+  [/^(czerwon\w*|red)$/, "red"],
+  [/^(rozow\w*|pink)$/, "pink"],
+  [/^(zielon\w*|green)$/, "green"],
+  [/^(szar\w*|grey|gray|grafit\w*)$/, "grey"],
+  [/^(srebrn\w*|silver)$/, "silver"],
+  [/^(zlot\w*|gold)$/, "gold"],
+  [/^(fioletow\w*|purple)$/, "purple"],
+];
+export function modelKey(q: string, title: string): { base: string; color: string } {
+  const clean = (x: string) =>
+    fold(x)
+      .replace(/\d+[.,]\d+/g, " ")
+      .replace(/\b\d+\s?(dpi|ms|hz|w|mah|gb|tb|mb|l|mm|cm|m|h|cali|")\b/g, " ");
+  const qset = new Set(clean(q).split(/[^a-z0-9]+/).filter(Boolean).map((w) => (/^bezprzewodow/.test(w) ? "wireless" : w)));
+  const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
+  const tw = clean(title).split(/[^a-z0-9]+/).filter(Boolean).map(syn);
+  const parts = new Set<string>();
+  let color = "";
+  tw.forEach((w, i) => {
+    if (qset.has(w)) parts.add(w);
+    else if (w === "gen" && /^\d+$/.test(tw[i + 1] || "")) parts.add("gen" + tw[i + 1]);
+    else if (/^(pro|max|mini|plus|ultra|lite|se|xl|xxl)$/.test(w)) parts.add(w);
+    else if (/[a-z]/.test(w) && /\d/.test(w) && w.length <= 10) parts.add(w);
+    else if (/^\d{1,2}$/.test(w) && tw[i - 1] !== "gen") parts.add(w);
+    const c = COLOR_GROUPS.find(([re]) => re.test(w));
+    if (c && !color) color = c[1];
+  });
+  return { base: [...parts].sort().join(" "), color };
+}
+
+export function dedupeModels(q: string, list: Offer[]): Offer[] {
+  const keyed = list.map((o) => ({ o, ...modelKey(q, o.t) }));
+  // bez koloru = ten sam produkt co jedyny kolorowy wariant tego modelu
+  const colorsOf = new Map<string, Set<string>>();
+  for (const x of keyed) if (x.color) (colorsOf.get(x.base) || colorsOf.set(x.base, new Set()).get(x.base)!).add(x.color);
+  const best = new Map<string, Offer>();
+  const order: string[] = [];
+  for (const x of keyed) {
+    const cs = colorsOf.get(x.base);
+    const color = x.color || (cs && cs.size === 1 ? [...cs][0] : "");
+    const k = x.base + "|" + color;
+    const cur = best.get(k);
+    if (!cur) order.push(k);
+    if (!cur || x.o.p + (x.o.d ?? 0) < cur.p + (cur.d ?? 0)) best.set(k, x.o);
+  }
+  return order.map((k) => best.get(k)!);
+}
+
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
 export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" = "price", limit = 8): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
@@ -116,15 +171,15 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
   if (mode === "search") {
     // ten sam produkt z kilku sklepów (catalogid w linku Google) pokazujemy raz
     const seen = new Set<string>();
-    return ok
+    const uniq = ok
       .filter((o) => {
         const c = (o.u.match(/catalogid:(\d+)/) || [])[1] || fold(o.t);
         if (seen.has(c)) return false;
         seen.add(c);
         return true;
       })
-      .slice(0, 12)
       .map(({ sc: _sc, ...o }) => o);
+    return dedupeModels(q, uniq).slice(0, 12);
   }
   return ok
     .sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0)))

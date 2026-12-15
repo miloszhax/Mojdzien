@@ -83,7 +83,7 @@ export function isUsed(o: Record<string, unknown>): boolean {
 }
 
 /** Akcesoria (etui, nauszniki „do …”, kable) i oferty pasujące do wielu modeli naraz, chyba że ktoś ich szuka. */
-const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|do|for)\b/;
+const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|zestaw\w*|do|for)\b/;
 export function isAccessory(q: string, title: string): boolean {
   const fq = fold(q), ft = fold(title);
   if ((title.match(/\//g) || []).length >= 3) return true;

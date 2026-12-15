@@ -129,6 +129,18 @@ export function modelKey(q: string, title: string): { base: string; color: strin
   return { base: [...parts].sort().join(" "), color };
 }
 
+/* Kamil 2026-12-15: „ta myszka nie jest warta 900 zł”, „Aerox 3 USB-C za 80 zł” (akcesorium).
+ * Przy 4+ ofertach odrzucamy ceny poniżej 40% i powyżej 300% mediany. */
+export function dropOutliers<T extends { p: number; d?: number | null }>(list: T[]): T[] {
+  if (list.length < 4) return list;
+  const v = list.map((o) => o.p + (o.d ?? 0)).sort((a, b) => a - b);
+  const med = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+  return list.filter((o) => {
+    const t = o.p + (o.d ?? 0);
+    return t >= med * 0.4 && t <= med * 3;
+  });
+}
+
 export function dedupeModels(q: string, list: Offer[]): Offer[] {
   const keyed = list.map((o) => ({ o, ...modelKey(q, o.t) }));
   // bez koloru = ten sam produkt co jedyny kolorowy wariant tego modelu
@@ -179,7 +191,7 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
         return true;
       })
       .map(({ sc: _sc, ...o }) => o);
-    return dedupeModels(q, uniq).slice(0, 12);
+    return dedupeModels(q, dropOutliers(uniq)).slice(0, 12);
   }
   return ok
     .sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0)))
@@ -236,7 +248,7 @@ export function pickStores(raw: unknown[]): Offer[] {
     const cur = best.get(k);
     if (!cur || o.p + (o.d ?? 0) < cur.p + (cur.d ?? 0)) best.set(k, o);
   }
-  return [...best.values()].sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0))).slice(0, 10);
+  return dropOutliers([...best.values()]).sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0))).slice(0, 10);
 }
 
 /* Kamil 2026-12-15 (myszka Aerox 3 czarna: 1 sklep, choć jest w wielu): gdy Google nie zgrupował ofert w jeden produkt,
@@ -289,7 +301,7 @@ export function mergeStores(stores: Offer[], extra: Offer[]): Offer[] {
     const cur = best.get(k);
     if (!cur || o.p + (o.d ?? 0) < cur.p + (cur.d ?? 0)) best.set(k, o);
   }
-  return [...best.values()].sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0))).slice(0, 10);
+  return dropOutliers([...best.values()]).sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0))).slice(0, 10);
 }
 
 async function sklepy(tok: string, name: string): Promise<Response> {

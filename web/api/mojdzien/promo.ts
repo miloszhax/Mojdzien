@@ -108,10 +108,20 @@ const COLOR_GROUPS: [RegExp, string][] = [
   [/^(fioletow\w*|purple)$/, "purple"],
 ];
 /** Kody modelu z zapytania (litery + cyfry, min. 5 znaków, np. AW2725DF, WH1000XM5): one same wyznaczają produkt. */
+/* Słowa do porównywania modeli (Kamil 2026-12-15, kabel Hama HDMI 2.1 8K 5m: 1 sklep zamiast wielu):
+ * „5 m” = „5m”, wersje z kropką (HDMI 2.1, Bluetooth 5.3) i rozdzielczości (7680x4320) to parametry, nie model. */
+export function mtok(x: string): string[] {
+  return fold(x)
+    .replace(/\b\d+[.,]\d+\b/g, " ")
+    .replace(/\b\d+\s?x\s?\d+\b/g, " ")
+    .replace(/\b(\d+)\s+(m|cm|mm|k|gb|tb|w|hz)\b/g, "$1$2")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
 export function strongCodes(q: string): string[] {
   return fold(q)
     .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 5 && /[a-z]/.test(w) && /\d/.test(w) && !/^\d+(hz|ms|gb|tb|mb|w|mah|dpi|mm|cm|fps|k|p|cali)$/.test(w));
+    .filter((w) => w.length >= 5 && /[a-z]/.test(w) && /\d/.test(w) && !/^\d+(hz|ms|gb|tb|mb|w|mah|dpi|mm|cm|m|fps|k|p|cali|gbps|gbit|mbps)$/.test(w) && !/^\d+x\d+$/.test(w)); // 7680x4320 to rozdzielczość, nie model (Kamil 2026-12-15, kabel Hama: 1 sklep)
 }
 const VARW = /^(wireless|pro|max|mini|plus|ultra|lite|se|xl|xxl)$/;
 
@@ -119,7 +129,8 @@ export function modelKey(q: string, title: string): { base: string; color: strin
   const clean = (x: string) =>
     fold(x)
       .replace(/\d+[.,]\d+/g, " ")
-      .replace(/\b\d+\s?(dpi|ms|hz|w|mah|gb|tb|mb|l|mm|cm|m|h|cali|")\b/g, " ");
+      .replace(/\b\d+\s?x\s?\d+\b/g, " ")
+      .replace(/\b\d+\s?(dpi|ms|hz|w|mah|gb|tb|mb|l|mm|cm|m|h|cali|gbit|gbps|mbps|")\b/g, " ");
   const qset = new Set(clean(q).split(/[^a-z0-9]+/).filter(Boolean).map((w) => (/^bezprzewodow/.test(w) ? "wireless" : w)));
   const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
   const tw = clean(title).split(/[^a-z0-9]+/).filter(Boolean).map(syn);
@@ -180,8 +191,8 @@ export function dedupeModels(q: string, list: Offer[]): Offer[] {
 /** Nazwa modelu (słowo przed numerem), numer i wariant z zapytania (wireless, pro…) są w tytule. */
 export function hasModel(q: string, title: string): boolean {
   const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
-  const qw = fold(q).split(/[^a-z0-9]+/).filter(Boolean).map(syn);
-  const tset = new Set(fold(title).split(/[^a-z0-9]+/).filter(Boolean).map(syn));
+  const qw = mtok(q).map(syn);
+  const tset = new Set(mtok(title).map(syn));
   const sc = strongCodes(q);
   const need = sc.length
     ? [...sc, ...qw.filter((w) => VARW.test(w))]
@@ -317,8 +328,8 @@ export function pickStores(raw: unknown[]): Offer[] {
  * dokładamy oferty z wyszukania pełnej nazwy, ale tylko tego samego modelu i koloru. */
 const COLORS = /^(czarn|bial|snow|onyx|ghost|niebiesk|granat|czerwon|rozow|ziel|szar|srebr|zlot|fiolet|pomarancz|zolt|black|white|blue|red|pink|green|grey|gray|silver|gold|purple)/;
 export function sameModel(q: string, title: string): boolean {
-  const qw = fold(q).split(/[^a-z0-9]+/).filter(Boolean);
-  const tw = fold(title).split(/[^a-z0-9]+/).filter(Boolean);
+  const qw = mtok(q);
+  const tw = mtok(title);
   const tset = new Set(tw);
   // każdy numer modelu z nazwy (np. 3, 520bt) musi być w ofercie
   const strong = strongCodes(q).length > 0;

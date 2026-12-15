@@ -71,6 +71,17 @@ export function parseDelivery(v: unknown): number | null {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
 }
 
+/** Używane i z lombardów/komisów pomijamy (Kamil chce cen nowych produktów; lombardy zaniżały ceny o 2/3). */
+const USED_SHOPS = /loombard|lombard|komis|cex|olx|vinted|sprzedajemy|second ?hand/;
+const USED_WORDS = /uzywan|odnowion|refurb|powystawow|poleasing|outlet|second|b\/u|po zwrocie|uszkodzon/;
+export function isUsed(o: Record<string, unknown>): boolean {
+  if (o.second_hand_condition) return true;
+  const src = fold(typeof o.source === "string" ? o.source : "");
+  if (USED_SHOPS.test(src)) return true;
+  const txt = fold([o.title, o.tag, o.snippet, ...(Array.isArray(o.extensions) ? o.extensions : [])].filter((x) => typeof x === "string").join(" "));
+  return USED_WORDS.test(txt);
+}
+
 /** Odrzuca wyniki, które nie pasują do wpisanej nazwy (np. etui zamiast telefonu, gdy Google doda „podobne”). */
 export function pickOffers(q: string, raw: unknown[]): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
@@ -81,7 +92,7 @@ export function pickOffers(q: string, raw: unknown[]): Offer[] {
     const t = typeof o.title === "string" ? o.title.slice(0, 160) : "";
     const p = typeof o.extracted_price === "number" ? o.extracted_price : NaN;
     const u = typeof o.product_link === "string" ? o.product_link : typeof o.link === "string" ? o.link : "";
-    if (!t || !(p > 0) || !/^https:\/\//.test(u)) continue;
+    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o)) continue;
     const ft = fold(t);
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
     const img = typeof o.thumbnail === "string" && /^https:\/\//.test(o.thumbnail) ? o.thumbnail : "";

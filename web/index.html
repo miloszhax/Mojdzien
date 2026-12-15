@@ -2900,14 +2900,14 @@ function cnTot(o){return o.p+(o.d||0)}
 function cnBest(p){return(p.offers||[]).slice().sort((a,b)=>cnTot(a)-cnTot(b))[0]||null}
 async function cnGet(q){const r=await fetch(API+'/promo?'+q);const j=await r.json().catch(()=>({}));if(!r.ok)throw j.error||'blad';return j}
 const cnSrch=name=>cnGet('ceny='+encodeURIComponent(name));
-async function cnStores(k,force){const c=cnSt[k];if(c&&!force)return c;const j=await cnGet('sklepy='+encodeURIComponent(k)+(force?'&f='+Date.now():''));return cnSt[k]=(Array.isArray(j.stores)?j.stores:[]).slice(0,10)}
+async function cnStores(k,force,name){const c=cnSt[k];if(c&&!force)return c;const j=await cnGet('sklepy='+encodeURIComponent(k)+(name?'&q='+encodeURIComponent(name.slice(0,160)):'')+(force?'&f='+Date.now():''));return cnSt[k]=(Array.isArray(j.stores)?j.stores:[]).slice(0,10)}
 const cnWatched=x=>data.prices.find(p=>(x.k&&p.k===x.k)||p.name.toLowerCase()===x.t.slice(0,120).toLowerCase());
 async function cnFetch(p,force){
  if(!API||cnBusy.has(p.id))return;cnBusy.add(p.id);renderCeny();
  try{let L=null;
-  if(p.k){try{L=await cnStores(p.k,force)}catch(e){if(e==='limit'||e==='brak-klucza')throw e}}
+  if(p.k){try{L=await cnStores(p.k,force,p.name)}catch(e){if(e==='limit'||e==='brak-klucza')throw e}}
   if(!L||!L.length){const j=await cnSrch(p.name),x=(j.products||[])[0];
-   if(x&&x.k){try{L=await cnStores(x.k,force);p.k=x.k;if(!p.img)p.img=x.img||''}catch(e){if(e==='limit')throw e}}
+   if(x&&x.k){try{L=await cnStores(x.k,force,x.t);p.k=x.k;if(!p.img)p.img=x.img||''}catch(e){if(e==='limit')throw e}}
    if(!L||!L.length)L=Array.isArray(j.offers)?j.offers:[]}
   cnErr='';const y=data.prices.find(q=>q.id===p.id);if(y){y.offers=L.slice(0,10);y.chk=Date.now();if(p.k)y.k=p.k;if(p.img)y.img=p.img;save('prices',y)}
  }catch(e){cnErr=cnErrTxt(e)}finally{cnBusy.delete(p.id);renderCeny()}}
@@ -2928,11 +2928,11 @@ async function cnSearch(){
  cnPicks()}
 function cnPicks(){const busy=cnSel>=0&&cnFound[cnSel]&&cnFound[cnSel].k&&cnSt[cnFound[cnSel].k]===undefined;
  $('#cnHint').innerHTML='<div class="flPick">'+cnFound.map((x,i)=>{const w=cnWatched(x),st=x.k&&cnSt[x.k],op=i===cnSel;
- return`<div class="flRow"><div class="flPos">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'🛍️'}</div><div class="flRowB"><button type="button" data-cpick="${i}" aria-expanded="${op}">${esc(x.t)} <small>od ${zl(cnTot(x))} · ${esc(x.s||'')}</small></button>
+ return`<div class="flRow"><div class="flPos">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'🛍️'}</div><div class="flRowB"><button type="button" data-cpick="${i}" aria-expanded="${op}">${esc(x.t)} <small>${st&&st.length?'od '+zl(Math.min(...st.map(cnTot)))+' · '+st.length+' sklep'+(st.length===1?'':st.length<5?'y':'ów'):zl(cnTot(x))+' w '+esc(x.s||'sklepie')}</small></button>
  <div class="flTo"><button type="button" data-cpick="${i}">${op?'▲ Zwiń':'🏪 10 najtańszych sklepów'}</button><button type="button" data-cwatch="${i}" aria-pressed="${!!w}">${w?'✔ Obserwujesz':'👁️ Obserwuj'}</button></div>
  ${op?`<div class="cnOs">${!x.k?cnOffer(x):busy?'<p class="note">⏳ Szukam sklepów…</p>':st&&st.length?cnOffers(st):st&&st.err?`<p class="note">${esc(st.err)}</p>`:cnOffer(x)}</div>`:''}</div></div>`}).join('')+'</div>'}
 async function cnOpenPick(i){const x=cnFound[i];if(!x)return;cnSel=cnSel===i?-1:i;cnPicks();if(cnSel!==i||!x.k||cnSt[x.k])return;
- try{await cnStores(x.k,false)}catch(e){cnSt[x.k]=Object.assign([],{err:cnErrTxt(e)})}cnPicks()}
+ try{await cnStores(x.k,false,x.t)}catch(e){cnSt[x.k]=Object.assign([],{err:cnErrTxt(e)})}cnPicks()}
 function cnWatch(x){let p=cnWatched(x);if(p){showToastPlain('Już obserwujesz „'+p.name+'”');return}
  const st=x.k&&Array.isArray(cnSt[x.k])&&cnSt[x.k].length?cnSt[x.k]:null;
  p={id:'w'+newId(),name:x.t.slice(0,120),img:x.img||'',k:x.k||'',offers:(st||[x]).slice(0,10).map(o=>({t:o.t||'',s:o.s,p:o.p,d:o.d,u:o.u})),chk:st?Date.now():0,bought:false,created:Date.now()};

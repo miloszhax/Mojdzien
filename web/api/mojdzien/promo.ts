@@ -263,6 +263,14 @@ export function sameModel(q: string, title: string): boolean {
   const qc = qw.filter((w) => COLORS.test(w)).map((w) => w.slice(0, 4));
   const tc = tw.filter((w) => COLORS.test(w)).map((w) => w.slice(0, 4));
   if (qc.length && tc.some((c) => !qc.includes(c))) return false;
+  // nazwa modelu (słowo przed numerem, np. „aerox 3”) i wariant z nazwy (wireless, pro…) muszą być w ofercie
+  const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
+  const tsyn = new Set(tw.map(syn));
+  const need = qw.map(syn).filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || /^(wireless|pro|max|mini|plus|ultra|lite|se)$/.test(w));
+  if (need.some((w) => !/\d/.test(w) && w.length >= 2 && !tsyn.has(w))) return false;
+  // a oferta nie może mieć dodatkowego oznaczenia modelu (Gen 2, Pro, inny numer)
+  const qb = new Set(modelKey(q, q).base.split(" "));
+  if (modelKey(q, title).base.split(" ").some((w) => w && !qb.has(w))) return false;
   const long = qw.filter((w) => w.length >= 3);
   return !long.length || long.filter((w) => tset.has(w)).length / long.length >= 0.5;
 }

@@ -157,6 +157,13 @@ export const setPrices = internalMutation({
     const best = (L: any[]) => (Array.isArray(L) ? [...L].sort((a, b) => tot(a) - tot(b))[0] : null) || null;
     const old = best(P[i].offers);
     const p = { ...P[i], chk: Date.now(), ...(offers && offers.length ? { offers: offers.slice(0, 10) } : {}) };
+    // historia najniższej ceny, jeden wpis na dzień (do „Taniej niż zwykle”)
+    const nb = best(p.offers);
+    if (nb) {
+      const day = new Date().toLocaleDateString("sv", { timeZone: "Europe/Warsaw" });
+      const h = (Array.isArray(p.h) ? p.h : []).filter((e: any) => Array.isArray(e) && e[0] !== day);
+      p.h = [...h, [day, Math.round(tot(nb) * 100) / 100]].slice(-60);
+    }
     const next = [...P];
     next[i] = p;
     await ctx.db.patch(d._id, { data: { ...data, prices: next }, updated: Date.now() });

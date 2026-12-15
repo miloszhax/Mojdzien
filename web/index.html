@@ -430,7 +430,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .dbPlus{color:#1f9d55}.dbMinus{color:#d64545}
 .dbA{flex:none;font-weight:700;white-space:nowrap;align-self:center}
 .dbC .body{cursor:pointer}
-#cnL li{flex-wrap:wrap}.cnImg{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;flex:none}#cnHint .cnOs{margin-top:6px}#cnL .body{flex:1 1 0;min-width:0}#cnL .cnN{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal}#cnL .cnPr{font-weight:700;margin:2px 0}#cnL .when{white-space:normal;display:flex;flex-direction:column;gap:2px}#cnL .when span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cnOs{flex-basis:100%;display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#cnL li{flex-wrap:wrap}.cnImg{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;flex:none}#cnHint .cnOs{margin-top:6px}#cnL .body{flex:1 1 0;min-width:0}#cnL .cnN{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal}#cnL .cnPr{font-weight:700;margin:2px 0}#cnL .when{white-space:normal;display:flex;flex-direction:column;gap:2px}#cnL .when span{overflow-wrap:anywhere}.cnOs{flex-basis:100%;display:flex;flex-direction:column;gap:6px;margin-top:8px}
 #cnL ul{align-items:start}#cnZoom{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}#cnZoom.on{display:flex}#cnZoom img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:12px;min-width:min(80vw,420px)}#cnZoom span{position:absolute;top:14px;right:18px;color:#fff;font-size:26px}#cnL .cnImg,#cnHint .flPos img{cursor:zoom-in}.cnMore{border:0;background:none;color:var(--hlink,inherit);font:inherit;font-weight:600;padding:6px;cursor:pointer}.cnO{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}
 .cnO img{width:40px;height:40px;object-fit:contain;border-radius:6px;background:#fff;flex:none}
 .cnOT{flex:1;min-width:0;display:flex;flex-direction:column}.cnOT small{opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2955,7 +2955,7 @@ function renderCeny(){
  if(!$('#cnL'))return;const P=data.prices;
  if(!P.length){$('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+'<div class="empty"><b>Obserwowane</b>Wyszukaj produkt i kliknij 👁️ Obserwuj, a tutaj zobaczysz jego najniższą cenę i 10 najtańszych sklepów.</div>';return}
  const card=p=>{const b=cnBest(p),busy=cnBusy.has(p.id),op=cnOpen.has(p.id)&&(p.offers||[]).length;
-  const dl=b?(b.d===0?'darmowa dostawa':b.d>0?'w tym dostawa '+zl(b.d):'+ dostawa'):'';
+  const dl=b?(b.d===0?'darmowa':b.d>0?'+'+zl(b.d):'+ dostawa'):'';
   const sub=busy?'⏳ Szukam cen…':b?`<span>🏷️ ${esc(b.s||'sklep')}</span><span>🚚 ${dl}</span>`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
   return`<li class="dbC${p.bought?' done':''}${fx(p.id)}" data-id="${esc(p.id)}">
   <button class="ck" data-tog aria-label="${p.bought?'Oznacz jako niekupione':'Oznacz jako kupione'}"><span>${p.bought?'✓':''}</span></button>

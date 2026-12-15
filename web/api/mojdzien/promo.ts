@@ -133,6 +133,11 @@ export function unitOk(w: string, tset: Set<string>): boolean {
   if (tset.has(w)) return true;
   return ![...tset].some((t) => UNIT.exec(t)?.[1] === u[1]);
 }
+/** Zapytanie bez numeru modelu (same słowa i parametry typu 500g, 5l, srebro 925, SPF 50). */
+export function isGeneric(q: string): boolean {
+  const f = fold(q).replace(/\bspf\s?\d+|\b(585|750|925|333|375)\b|\b\d+\s?(k|ct|karat\w*)\b/g, " ");
+  return !mtok(f).some((w) => /\d/.test(w) && !UNIT.test(w));
+}
 export function strongCodes(q: string): string[] {
   return fold(q)
     .split(/[^a-z0-9]+/)
@@ -185,9 +190,12 @@ export function dropOutliers<T extends { p: number; d?: number | null }>(list: T
 export function dedupeModels(q: string, list: Offer[]): Offer[] {
   // Kamil 2026-12-15: „aerox 3 wireless” ma dać zwykłą wersję i Gen 2, nie 10 pozycji: kolory to ten sam model
   const groups = new Map<string, Offer[]>();
+  const generic = isGeneric(q);
   for (const o of list) {
     if (!hasModel(q, o.t)) continue;
-    const k = modelKey(q, o.t).base;
+    // ogólne zapytanie („kreatyna monohydrat 500g”, „naszyjnik srebrny 925”) = różne marki i wzory,
+    // więc łączymy tylko ten sam produkt Google (catalogid) albo ten sam tytuł (Kamil 2026-12-15: szukanie wszystkich rodzajów produktów)
+    const k = generic ? (/catalogid:(\d+)/.exec(o.u)?.[1] || mtok(o.t).sort().join(" ")) : modelKey(q, o.t).base;
     (groups.get(k) || groups.set(k, []).get(k)!).push(o);
   }
   // Google wrzuca do „Wireless” przewodową za 149,99 zł: przy 3+ ofertach modelu cena poniżej

@@ -153,19 +153,26 @@ export const tick = internalAction({
 });
 
 // Kamil 2026-12-15: codziennie o 10:00 (Warszawa, razem z kodami) sprawdzamy obserwowane produkty.
-// Darmowy limit wyszukiwań to 250 na miesiąc, więc najwyżej PRICE_DAY produktów dziennie (najdawniej sprawdzane
-// najpierw; przy większej liczbie każdy co kilka dni). Gdy zmieni się najtańszy sklep albo cena, powiadomienie „Ceny”.
-const PRICE_DAY = 5;
+// Kamil 2026-12-15: bez dziennego limitu, wszystkie obserwowane (niekupione) produkty; kilka kont SerpApi w Vercelu.
+// Partiami po PRICE_BATCH (czas jednej akcji Convex jest ograniczony), następna partia od razu po poprzedniej.
+// Gdy zmieni się najtańszy sklep albo cena, powiadomienie „Ceny”.
+const PRICE_BATCH = 8;
 const zl = (n: number) => n.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
 export const pricesTick = internalAction({
   args: {},
-  handler: async (ctx) => {
+  handler: async (ctx): Promise<void> => {
     const now = Date.now();
     const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(now));
     const day = todayWarsaw(now);
     if (hour !== 10 || (await ctx.runQuery(internal.push.getConfig, { name: "pricesDay" })) === day) return;
     await ctx.runMutation(internal.push.setConfig, { name: "pricesDay", value: day });
-    const todo = await ctx.runQuery(internal.push.stalePrices, { max: PRICE_DAY });
+    await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, {});
+  },
+});
+export const pricesBatch = internalAction({
+  args: {},
+  handler: async (ctx): Promise<void> => {
+    const todo = await ctx.runQuery(internal.push.stalePrices, { max: PRICE_BATCH });
     for (const it of todo) {
       let stores: any[] = [];
       try {
@@ -191,5 +198,6 @@ export const pricesTick = internalAction({
       for (const s of subs) await send(ctx, keys, s, { title, body, tag: "c-" + it.id, url: "/#ceny" });
       console.log("ceny push", it.key, it.id);
     }
+    if (todo.length >= PRICE_BATCH) await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, {});
   },
 });

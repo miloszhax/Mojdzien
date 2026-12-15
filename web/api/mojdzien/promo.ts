@@ -53,7 +53,7 @@ export function cleanShops(v: unknown): string[] | null {
 /* ---------- Ceny produktów (zakładka 💰 Ceny) ----------
  * Kamil 2026-12-15: prawdziwe ceny ze sklepów w aplikacji. Ceneo i Skąpiec blokują roboty,
  * Nokaut jest zamknięty, Allegro nie daje wyszukiwarki ofert zwykłym aplikacjom, więc ceny
- * idą z Google Zakupów przez SerpApi (klucz w zmiennej SERPAPI_KEY, darmowo 250 wyszukiwań/mies.).
+ * idą z Google Zakupów przez SerpApi (klucze w SERPAPI_KEY, SERPAPI_KEY2, SERPAPI_KEY3; darmowo 250 wyszukiwań/mies. na konto).
  * GET ?ceny=<produkt> zwraca {offers:[{t,s,p,d,u,img}]}: t tytuł, s sklep, p cena, d dostawa
  * (0 = darmowa, null = nieznana), u link. Wynik trzyma CDN Vercela 12 h, żeby oszczędzać limit.
  */
@@ -222,18 +222,31 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     .map(({ sc: _sc, ...o }) => o);
 }
 
+/* Kamil 2026-12-15: kilka kont SerpApi (SERPAPI_KEY, SERPAPI_KEY2, SERPAPI_KEY3…). Gdy na jednym skończy się
+ * miesięczny limit, bierzemy następny. Zwraca odpowiedź SerpApi albo { limit: true }, gdy wszystkie są wyczerpane. */
+function serpKeys(): string[] {
+  return [process.env.SERPAPI_KEY, process.env.SERPAPI_KEY2, process.env.SERPAPI_KEY3, process.env.SERPAPI_KEY4, process.env.SERPAPI_KEY5]
+    .map((k) => (k || "").trim())
+    .filter(Boolean);
+}
+async function serp(params: string, ms: number): Promise<{ ok: boolean; j: any; limit?: boolean }> {
+  let last: { ok: boolean; j: any } = { ok: false, j: {} };
+  for (const key of serpKeys()) {
+    const res = await fetch("https://serpapi.com/search.json?" + params + "&api_key=" + encodeURIComponent(key), { cache: "no-store", signal: AbortSignal.timeout(ms) });
+    const j = (await res.json().catch(() => ({}))) as any;
+    if (j && typeof j.error === "string" && /run out|limit|exceed/i.test(j.error)) continue;
+    return { ok: res.ok, j };
+  }
+  return { ...last, limit: true };
+}
+
 async function ceny(q: string): Promise<Response> {
-  const key = (process.env.SERPAPI_KEY || "").trim();
-  if (!key) return json({ error: "brak-klucza" }, 503);
-  const url =
-    "https://serpapi.com/search.json?engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" +
-    encodeURIComponent(q) +
-    "&api_key=" +
-    encodeURIComponent(key);
+  if (!serpKeys().length) return json({ error: "brak-klucza" }, 503);
   try {
-    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20_000) });
-    const j = (await res.json().catch(() => ({}))) as { shopping_results?: unknown[]; error?: string };
-    if (j.error && /run out|limit|exceed/i.test(j.error)) return json({ error: "limit" }, 429);
+    const r = await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(q), 20_000);
+    if (r.limit) return json({ error: "limit" }, 429);
+    const j = r.j as { shopping_results?: unknown[]; error?: string };
+    const res = { ok: r.ok };
     if (!res.ok && !j.shopping_results) return json({ error: "blad" }, 502);
     const raw = Array.isArray(j.shopping_results) ? j.shopping_results : [];
     const offers = pickOffers(q, raw).map(({ k: _k, ...o }) => o);
@@ -341,17 +354,11 @@ export function mergeStores(stores: Offer[], extra: Offer[]): Offer[] {
 }
 
 async function sklepy(tok: string, name: string): Promise<Response> {
-  const key = (process.env.SERPAPI_KEY || "").trim();
-  if (!key) return json({ error: "brak-klucza" }, 503);
-  const url =
-    "https://serpapi.com/search.json?engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" +
-    encodeURIComponent(tok) +
-    "&api_key=" +
-    encodeURIComponent(key);
+  if (!serpKeys().length) return json({ error: "brak-klucza" }, 503);
   try {
-    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(25_000) });
-    const j = (await res.json().catch(() => ({}))) as { product_results?: { stores?: unknown[] }; error?: string };
-    if (j.error && /run out|limit|exceed/i.test(j.error)) return json({ error: "limit" }, 429);
+    const r = await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(tok), 25_000);
+    if (r.limit) return json({ error: "limit" }, 429);
+    const j = r.j as { product_results?: { stores?: unknown[] }; error?: string };
     const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : null;
     if (!raw) return json({ error: "blad" }, 502);
     // Kamil 2026-12-15: „Aerox 3 (2022) Snow” od SteelSeries to nie Wireless, a Gen 2 to inny model:
@@ -361,14 +368,9 @@ async function sklepy(tok: string, name: string): Promise<Response> {
     let stores = name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && (!named(o.t) || sameModel(name, o.t))) : pickStores(raw);
     if (stores.length < 5 && name) {
       try {
-        const r2 = await fetch(
-          "https://serpapi.com/search.json?engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" +
-            encodeURIComponent(name) +
-            "&api_key=" +
-            encodeURIComponent(key),
-          { cache: "no-store", signal: AbortSignal.timeout(20_000) },
-        );
-        const j2 = (await r2.json().catch(() => ({}))) as { shopping_results?: unknown[] };
+        const j2 = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(name), 20_000)).j as {
+          shopping_results?: unknown[];
+        };
         const extra = pickOffers(name, Array.isArray(j2.shopping_results) ? j2.shopping_results : [], "price", 30)
           .filter((o) => sameModel(name, o.t))
           .map(({ k: _k, img: _i, ...o }) => ({ ...o, img: "" }));

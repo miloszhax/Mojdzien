@@ -2930,11 +2930,14 @@ async function cnSearch(){
 function cnPicks(){const busy=cnSel>=0&&cnFound[cnSel]&&cnFound[cnSel].k&&cnSt[cnFound[cnSel].k]===undefined;
  $('#cnHint').innerHTML='<div class="flPick">'+cnFound.map((x,i)=>{const w=cnWatched(x),st=x.k&&cnSt[x.k],op=i===cnSel;
  return`<div class="flRow"><div class="flPos">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'🛍️'}</div><div class="flRowB"><button type="button" data-cpick="${i}" aria-expanded="${op}">${esc(x.t)} <small>${st&&st.length?'od '+zl(Math.min(...st.map(cnTot)))+' · '+st.length+' sklep'+(st.length===1?'':st.length<5?'y':'ów'):zl(cnTot(x))+' w '+esc(x.s||'sklepie')}</small></button>
- <div class="flTo"><button type="button" data-cpick="${i}">${op?'▲ Zwiń':'🏪 10 najtańszych sklepów'}</button><button type="button" data-cwatch="${i}" aria-pressed="${!!w}">${w?'✔ Obserwujesz':'👁️ Obserwuj'}</button></div>
+ <div class="flTo"><button type="button" data-cpick="${i}">${op?'▲ Zwiń':'🏪 10 najtańszych sklepów'}</button><button type="button" data-cwatch="${i}" aria-pressed="${!!w}">${w?(w.bought?'✔ Kupione · obserwuj znowu':'✔ Obserwujesz'):'👁️ Obserwuj'}</button></div>
  ${op?`<div class="cnOs">${!x.k?cnOffer(x):busy?'<p class="note">⏳ Szukam sklepów…</p>':st&&st.length?cnOffers(st):st&&st.err?`<p class="note">${esc(st.err)}</p>`:cnOffer(x)}</div>`:''}</div></div>`}).join('')+'</div>'}
 async function cnOpenPick(i){const x=cnFound[i];if(!x)return;cnSel=cnSel===i?-1:i;cnPicks();if(cnSel!==i||!x.k||cnSt[x.k])return;
  try{await cnStores(x.k,false,x.t)}catch(e){cnSt[x.k]=Object.assign([],{err:cnErrTxt(e)})}cnPicks()}
-function cnWatch(x){let p=cnWatched(x);if(p){showToastPlain('Już obserwujesz „'+p.name+'”');return}
+function cnWatch(x){let p=cnWatched(x);
+ // Kamil 2026-12-15: „✔ Obserwujesz” = przestań obserwować; kupiony wraca do Obserwowanych
+ if(p&&p.bought){p.bought=false;save('prices',p);renderAll();cnPicks();showToastPlain('↩️ „'+p.name+'” znowu w Obserwowanych');return}
+ if(p){delNow('prices',p,'„'+p.name+'” z obserwowanych');cnPicks();return}
  const st=x.k&&Array.isArray(cnSt[x.k])&&cnSt[x.k].length?cnSt[x.k]:null;
  p={id:'w'+newId(),name:x.t.slice(0,120),img:x.img||'',k:x.k||'',offers:(st||[x]).slice(0,10).map(o=>({t:o.t||'',s:o.s,p:o.p,d:o.d,u:o.u})),chk:st?Date.now():0,bought:false,created:Date.now()};
  data.prices.push(p);popId=p.id;save('prices',p);renderAll();cnPicks();showToastPlain('Obserwujesz „'+p.name+'”');if(!st)cnFetch(p,false)}
@@ -2955,14 +2958,16 @@ function renderCeny(){
   ${p.bought?'<button data-add data-unbuy aria-label="Niekupione, obserwuj dalej">↩️ Niekupione, obserwuj dalej</button>':''}<button data-add data-ref aria-label="Odśwież ceny">🔄 Odśwież ceny</button><button data-add data-shop aria-label="Dodaj do zakupów">🛒 Dodaj do zakupów</button><button class="x" data-del aria-label="Przestań obserwować">×</button>
   ${op?`<div class="cnOs">${cnOffers(p.offers)}</div>`:''}</li>`};
  const byNew=(a,b)=>(b.created||0)-(a.created||0),open=P.filter(p=>!p.bought).sort(byNew),done=P.filter(p=>p.bought).sort(byNew);
- $('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+(open.length?`<h2>👁️ Obserwowane <small>${open.length}</small></h2><ul>${open.map(card).join('')}</ul>`:'<p class="empty">Wszystko kupione. 🎉</p>')
+ $('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+(open.length?`<h2>👁️ Obserwowane <small>${open.length}</small></h2><p class="note">${open.length>5?`⚠️ Codziennie o 10:00 sprawdzam 5 produktów (darmowy limit wyszukiwań), więc każdy z ${open.length} co ok. ${Math.ceil(open.length/5)} dni. Kupione nie są sprawdzane.`:'🔔 Ceny sprawdzam codziennie o 10:00 i dam znać, gdy zmieni się cena albo najtańszy sklep.'}</p><ul>${open.map(card).join('')}</ul>`:'<p class="empty">Wszystko kupione. 🎉</p>')
   +(done.length?`<details><summary>Kupione (${done.length})</summary><ul>${done.map(card).join('')}</ul></details>`:'');
+ if(cnFound.length&&$('#cnHint .flPick'))cnPicks();
 }
 $('#cnL').addEventListener('click',e=>{
  if(e.target.closest('a.cnO'))return;
  const li=e.target.closest('li');if(!li)return;const p=data.prices.find(x=>x.id===li.dataset.id);if(!p)return;
  if(e.target.closest('[data-del]')){delItem('prices',p,p.name);if(cnFound.length)setTimeout(cnPicks,0);return}
- if(e.target.closest('[data-tog],[data-unbuy]')){p.bought=!p.bought;save('prices',p);renderAll();if(!p.bought)showToastPlain('↩️ Wróciło do „Obserwowane”');return}
+ if(e.target.closest('[data-tog],[data-unbuy]')){p.bought=!p.bought;save('prices',p);renderAll();if(cnFound.length)cnPicks();
+  if(!p.bought)showToastPlain('↩️ Wróciło do „Obserwowane”');else{showToast('✓ Kupione: „'+p.name.slice(0,40)+'” (na dole w „Kupione”)');lastDeleted={undo:()=>{p.bought=false;save('prices',p)}}}return}
  if(e.target.closest('[data-ref]')){cnOpenId=p.id;cnFetch(p,true);return}
  if(e.target.closest('[data-shop]')){const t=p.name.slice(0,120);if(data.shop.some(s=>!s.got&&s.t.toLowerCase()===t.toLowerCase())){showToastPlain('Już jest na liście zakupów');return}
   const it={id:'s'+newId(),t,got:false,created:Date.now()};data.shop.push(it);save('shop',it);renderAll();showToastPlain('Dodano do zakupów: '+t);return}

@@ -83,12 +83,18 @@ export function isUsed(o: Record<string, unknown>): boolean {
 }
 
 /** Akcesoria (etui, nauszniki „do …”, kable) i oferty pasujące do wielu modeli naraz, chyba że ktoś ich szuka. */
-const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|zestaw\w*|cable|usb|mesh|grip\w*|corepad|skin\w*|naklejk\w*|feet|slizgacz\w*|glide\w*|do|for)\b/;
+const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|cable|usb|mesh|grip\w*|corepad|skin\w*|naklejk\w*|feet|slizgacz\w*|glide\w*)\b/;
+/* „do”, „for”, „zestaw” i 3+ ukośniki odrzucamy tylko przy sprzęcie z numerem modelu (etui „do Aerox 3”).
+ * Kamil 2026-12-15: szukanie wszystkiego (biżuteria, ubrania, suplementy, płyny): „krem do twarzy”, „zestaw kolczyków” zostają. */
+const ACC_WEAK = /\b(zestaw\w*|do|for)\b/;
 export function isAccessory(q: string, title: string): boolean {
   const fq = fold(q), ft = fold(title);
-  if ((title.match(/\//g) || []).length >= 3) return true;
+  const model = /\d/.test(fq.replace(/\b\d+\s?(m|cm|mm|ml|l|g|kg|szt|kaps|tabl|caps|tabs)\b|\bspf\s?\d+|\b\d+\s?(k|ct|karat\w*)\b|\b(585|750|925|333|375)\b/g, " "));
+  const elec = model && /\b(mysz\w*|sluchawk\w*|klawiatur\w*|monitor\w*|telefon\w*|smartfon\w*|laptop\w*|tablet\w*|kontroler\w*|pad|konsol\w*|aparat\w*|glosnik\w*|zegarek|smartwatch|router|dysk\w*|karta|kabel|ladowark\w*|tv|telewizor\w*|iphone|galaxy|xbox|playstation|ps5|switch)\b/.test(fq + " " + ft);
+  if (model && (title.match(/\//g) || []).length >= 3) return true;
   if (ACC.test(fq)) return false;
-  return ACC.test(ft);
+  if (elec && !ACC_WEAK.test(fq) && ACC_WEAK.test(ft)) return true;
+  return (model || elec) && ACC.test(ft);
 }
 
 /** Odrzuca wyniki, które nie pasują do wpisanej nazwy (np. etui zamiast telefonu, gdy Google doda „podobne”). */
@@ -108,10 +114,34 @@ const COLOR_GROUPS: [RegExp, string][] = [
   [/^(fioletow\w*|purple)$/, "purple"],
 ];
 /** Kody modelu z zapytania (litery + cyfry, min. 5 znaków, np. AW2725DF, WH1000XM5): one same wyznaczają produkt. */
+/* Słowa do porównywania modeli (Kamil 2026-12-15, kabel Hama HDMI 2.1 8K 5m: 1 sklep zamiast wielu):
+ * „5 m” = „5m”, wersje z kropką (HDMI 2.1, Bluetooth 5.3) i rozdzielczości (7680x4320) to parametry, nie model. */
+export function mtok(x: string): string[] {
+  return fold(x)
+    .replace(/\b\d+[.,]\d+\b/g, " ")
+    .replace(/\b\d+\s?x\s?\d+\b/g, " ")
+    .replace(/\b(\d+)\s+(m|cm|mm|ml|l|g|kg|k|gb|tb|w|hz|szt|kaps|tabl)\b/g, "$1$2")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+/* Parametr z jednostką (5m, 500g, 1l, 128gb) wymagamy tylko, gdy oferta podaje tę samą jednostkę:
+ * „Hama Kabel HDMI Ultra High Speed” bez długości w tytule zostaje, „… 3m” odpada. */
+const UNIT = /^\d+(m|cm|mm|ml|l|g|kg|k|gb|tb|mah|w|szt|kaps|tabl)$/;
+export function unitOk(w: string, tset: Set<string>): boolean {
+  const u = UNIT.exec(w);
+  if (!u) return tset.has(w);
+  if (tset.has(w)) return true;
+  return ![...tset].some((t) => UNIT.exec(t)?.[1] === u[1]);
+}
+/** Zapytanie bez numeru modelu (same słowa i parametry typu 500g, 5l, srebro 925, SPF 50). */
+export function isGeneric(q: string): boolean {
+  const f = fold(q).replace(/\bspf\s?\d+|\b(585|750|925|333|375)\b|\b\d+\s?(k|ct|karat\w*)\b/g, " ");
+  return !mtok(f).some((w) => /\d/.test(w) && !UNIT.test(w));
+}
 export function strongCodes(q: string): string[] {
   return fold(q)
     .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 5 && /[a-z]/.test(w) && /\d/.test(w) && !/^\d+(hz|ms|gb|tb|mb|w|mah|dpi|mm|cm|fps|k|p|cali)$/.test(w));
+    .filter((w) => w.length >= 5 && /[a-z]/.test(w) && /\d/.test(w) && !/^\d+(hz|ms|gb|tb|mb|w|mah|dpi|mm|cm|m|fps|k|p|cali|gbps|gbit|mbps)$/.test(w) && !/^\d+x\d+$/.test(w)); // 7680x4320 to rozdzielczość, nie model (Kamil 2026-12-15, kabel Hama: 1 sklep)
 }
 const VARW = /^(wireless|pro|max|mini|plus|ultra|lite|se|xl|xxl)$/;
 
@@ -119,7 +149,8 @@ export function modelKey(q: string, title: string): { base: string; color: strin
   const clean = (x: string) =>
     fold(x)
       .replace(/\d+[.,]\d+/g, " ")
-      .replace(/\b\d+\s?(dpi|ms|hz|w|mah|gb|tb|mb|l|mm|cm|m|h|cali|")\b/g, " ");
+      .replace(/\b\d+\s?x\s?\d+\b/g, " ")
+      .replace(/\b\d+\s?(dpi|ms|hz|w|mah|gb|tb|mb|l|mm|cm|m|h|cali|gbit|gbps|mbps|")\b/g, " ");
   const qset = new Set(clean(q).split(/[^a-z0-9]+/).filter(Boolean).map((w) => (/^bezprzewodow/.test(w) ? "wireless" : w)));
   const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
   const tw = clean(title).split(/[^a-z0-9]+/).filter(Boolean).map(syn);
@@ -159,9 +190,12 @@ export function dropOutliers<T extends { p: number; d?: number | null }>(list: T
 export function dedupeModels(q: string, list: Offer[]): Offer[] {
   // Kamil 2026-12-15: „aerox 3 wireless” ma dać zwykłą wersję i Gen 2, nie 10 pozycji: kolory to ten sam model
   const groups = new Map<string, Offer[]>();
+  const generic = isGeneric(q);
   for (const o of list) {
     if (!hasModel(q, o.t)) continue;
-    const k = modelKey(q, o.t).base;
+    // ogólne zapytanie („kreatyna monohydrat 500g”, „naszyjnik srebrny 925”) = różne marki i wzory,
+    // więc łączymy tylko ten sam produkt Google (catalogid) albo ten sam tytuł (Kamil 2026-12-15: szukanie wszystkich rodzajów produktów)
+    const k = generic ? (/catalogid:(\d+)/.exec(o.u)?.[1] || mtok(o.t).sort().join(" ")) : modelKey(q, o.t).base;
     (groups.get(k) || groups.set(k, []).get(k)!).push(o);
   }
   // Google wrzuca do „Wireless” przewodową za 149,99 zł: przy 3+ ofertach modelu cena poniżej
@@ -180,14 +214,14 @@ export function dedupeModels(q: string, list: Offer[]): Offer[] {
 /** Nazwa modelu (słowo przed numerem), numer i wariant z zapytania (wireless, pro…) są w tytule. */
 export function hasModel(q: string, title: string): boolean {
   const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
-  const qw = fold(q).split(/[^a-z0-9]+/).filter(Boolean).map(syn);
-  const tset = new Set(fold(title).split(/[^a-z0-9]+/).filter(Boolean).map(syn));
+  const qw = mtok(q).map(syn);
+  const tset = new Set(mtok(title).map(syn));
   const sc = strongCodes(q);
   const need = sc.length
     ? [...sc, ...qw.filter((w) => VARW.test(w))]
     : // wariant (wireless, pro…) wymagany tylko przy modelu z numerem (Aerox 3 Wireless); „kontroler Xbox bezprzewodowy” to nie wariant
       qw.filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || (VARW.test(w) && qw.some((x) => /\d/.test(x))));
-  return need.every((w) => tset.has(w));
+  return need.every((w) => unitOk(w, tset));
 }
 
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
@@ -317,12 +351,12 @@ export function pickStores(raw: unknown[]): Offer[] {
  * dokładamy oferty z wyszukania pełnej nazwy, ale tylko tego samego modelu i koloru. */
 const COLORS = /^(czarn|bial|snow|onyx|ghost|niebiesk|granat|czerwon|rozow|ziel|szar|srebr|zlot|fiolet|pomarancz|zolt|black|white|blue|red|pink|green|grey|gray|silver|gold|purple)/;
 export function sameModel(q: string, title: string): boolean {
-  const qw = fold(q).split(/[^a-z0-9]+/).filter(Boolean);
-  const tw = fold(title).split(/[^a-z0-9]+/).filter(Boolean);
+  const qw = mtok(q);
+  const tw = mtok(title);
   const tset = new Set(tw);
   // każdy numer modelu z nazwy (np. 3, 520bt) musi być w ofercie
   const strong = strongCodes(q).length > 0;
-  if (!strong && qw.filter((w) => /\d/.test(w)).some((w) => !tset.has(w))) return false;
+  if (!strong && qw.filter((w) => /\d/.test(w)).some((w) => !unitOk(w, tset))) return false;
   // a jeśli oferta ma kolor, musi to być kolor z nazwy
   // kolory porównujemy po grupie (czarny = black = onyx), inne po początku słowa
   const cg = (w: string) => (COLOR_GROUPS.find(([re]) => re.test(w)) || [null, w.slice(0, 4)])[1];

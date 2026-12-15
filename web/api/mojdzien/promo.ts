@@ -83,7 +83,7 @@ export function isUsed(o: Record<string, unknown>): boolean {
 }
 
 /** Akcesoria (etui, nauszniki „do …”, kable) i oferty pasujące do wielu modeli naraz, chyba że ktoś ich szuka. */
-const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|zestaw\w*|cable|usb|mesh|do|for)\b/;
+const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|zestaw\w*|cable|usb|mesh|grip\w*|corepad|skin\w*|naklejk\w*|feet|slizgacz\w*|glide\w*|do|for)\b/;
 export function isAccessory(q: string, title: string): boolean {
   const fq = fold(q), ft = fold(title);
   if ((title.match(/\//g) || []).length >= 3) return true;
@@ -143,16 +143,21 @@ export function dropOutliers<T extends { p: number; d?: number | null }>(list: T
 
 export function dedupeModels(q: string, list: Offer[]): Offer[] {
   // Kamil 2026-12-15: „aerox 3 wireless” ma dać zwykłą wersję i Gen 2, nie 10 pozycji: kolory to ten sam model
-  const best = new Map<string, Offer>();
-  const order: string[] = [];
+  const groups = new Map<string, Offer[]>();
   for (const o of list) {
     if (!hasModel(q, o.t)) continue;
     const k = modelKey(q, o.t).base;
-    const cur = best.get(k);
-    if (!cur) order.push(k);
-    if (!cur || o.p + (o.d ?? 0) < cur.p + (cur.d ?? 0)) best.set(k, o);
+    (groups.get(k) || groups.set(k, []).get(k)!).push(o);
   }
-  return order.map((k) => best.get(k)!);
+  // Google wrzuca do „Wireless” przewodową za 149,99 zł: przy 3+ ofertach modelu cena poniżej
+  // 60% mediany modelu to inny wariant, więc jej nie bierzemy
+  const tot = (o: Offer) => o.p + (o.d ?? 0);
+  return [...groups.values()].map((g) => {
+    const l = [...g].sort((a, b) => tot(a) - tot(b));
+    if (l.length < 3) return l[0];
+    const med = tot(l[Math.floor(l.length / 2)]);
+    return l.find((o) => tot(o) >= 0.6 * med) || l[0];
+  });
 }
 
 /** Nazwa modelu (słowo przed numerem), numer i wariant z zapytania (wireless, pro…) są w tytule. */
@@ -186,22 +191,9 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
   const min = limit > 8 ? 0 : Math.min(best, 0.6); // przy dokładaniu sklepów filtruje sameModel
   const ok = out.filter((o) => o.sc >= min);
   if (mode === "search") {
-    // ten sam produkt Google (catalogid): miejsce pierwszego wyniku, cena najtańszej oferty
-    const byCat = new Map<string, Offer[]>();
-    for (const { sc: _sc, ...o } of ok) {
-      const c = (o.u.match(/catalogid:(\d+)/) || [])[1] || fold(o.t);
-      (byCat.get(c) || byCat.set(c, []).get(c)!).push(o);
-    }
-    // Kamil 2026-12-15: Google wrzuca do „Wireless” przewodową za 149,99 zł; cena dużo niższa niż reszta
-    // ofert tego samego produktu (< 60% następnej) to inny wariant, więc jej nie bierzemy
-    const tot = (o: Offer) => o.p + (o.d ?? 0);
-    const uniq = [...byCat.values()].map((list) => {
-      const l = [...list].sort((a, b) => tot(a) - tot(b));
-      while (l.length > 1 && tot(l[0]) < 0.6 * tot(l[1])) l.shift();
-      return l[0];
-    });
+    // grupujemy po modelu z tytułu (catalogid Google bywa wspólny dla przewodowej i Wireless)
     // w wynikach tylko górny próg: tanie akcesoria odpadają po słowach (ACC), a dolny próg wycinał prawdziwe promocje
-    return dedupeModels(q, dropOutliers(uniq, 0)).slice(0, 12);
+    return dedupeModels(q, dropOutliers(ok.map(({ sc: _sc, ...o }) => o), 0)).slice(0, 12);
   }
   return ok
     .sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0)))

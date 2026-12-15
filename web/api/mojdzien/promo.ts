@@ -241,12 +241,12 @@ async function serp(params: string, ms: number): Promise<{ ok: boolean; j: any; 
 }
 
 /* Kamil 2026-12-15 („iFixit (EU145475-1)” skopiowane z Ceneo = „Nic nie znalazłem”): kod w nawiasie to zwykle
- * kod sklepu/producenta, którego nie ma w tytułach ofert. Filtrujemy po nazwie bez nawiasów, a gdy nic nie ma,
- * szukamy jeszcze samym kodem i samą nazwą (każda próba to jedno wyszukiwanie SerpApi). */
+ * kod producenta (MPN), po którym Google znajduje dokładnie ten produkt. Najpierw szukamy samym kodem, filtrujemy po nazwie bez nawiasów,
+ * a gdy nic nie ma, całą nazwą i nazwą bez nawiasu (każda próba to jedno wyszukiwanie SerpApi). */
 export function cenyQueries(q: string): { tries: string[]; fq: string } {
   const codes = [...q.matchAll(/[(\[]([^)\]]*)[)\]]/g)].map((m) => m[1].trim()).filter((c) => /\d/.test(c) && /[a-z]/i.test(c) && c.length >= 5);
   const fq = q.replace(/[(\[][^)\]]*[)\]]/g, " ").replace(/\s+/g, " ").trim() || q;
-  const tries = [q, ...codes, fq].filter((x, i, a) => x && a.indexOf(x) === i);
+  const tries = [...codes, q, fq].filter((x, i, a) => x && a.indexOf(x) === i);
   return { tries: tries.slice(0, 3), fq };
 }
 

@@ -181,16 +181,14 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
   const min = limit > 8 ? 0 : Math.min(best, 0.6); // przy dokładaniu sklepów filtruje sameModel
   const ok = out.filter((o) => o.sc >= min);
   if (mode === "search") {
-    // ten sam produkt z kilku sklepów (catalogid w linku Google) pokazujemy raz
-    const seen = new Set<string>();
-    const uniq = ok
-      .filter((o) => {
-        const c = (o.u.match(/catalogid:(\d+)/) || [])[1] || fold(o.t);
-        if (seen.has(c)) return false;
-        seen.add(c);
-        return true;
-      })
-      .map(({ sc: _sc, ...o }) => o);
+    // ten sam produkt Google (catalogid): miejsce pierwszego wyniku, cena najtańszej oferty
+    const byCat = new Map<string, Offer>();
+    for (const { sc: _sc, ...o } of ok) {
+      const c = (o.u.match(/catalogid:(\d+)/) || [])[1] || fold(o.t);
+      const cur = byCat.get(c);
+      if (!cur || o.p + (o.d ?? 0) < cur.p + (cur.d ?? 0)) byCat.set(c, o);
+    }
+    const uniq = [...byCat.values()];
     // w wynikach tylko górny próg: tanie akcesoria odpadają po słowach (ACC), a dolny próg wycinał prawdziwe promocje
     return dedupeModels(q, dropOutliers(uniq, 0)).slice(0, 12);
   }

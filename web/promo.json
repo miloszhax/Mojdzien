@@ -1,85 +1,94 @@
 {
-  "updated": "2026-12-15",
-  "checked": {
-    "Pandora": "2026-12-15",
-    "Etam": "2026-12-15",
-    "Allegro": "2026-12-15",
-    "Zalando": "2026-12-15",
-    "x-kom": "2026-12-15",
-    "Media Expert": "2026-12-15",
-    "RTV Euro AGD": "2026-12-15",
-    "Rossmann": "2026-12-15",
-    "Empik": "2026-12-15",
-    "Decathlon": "2026-12-15",
-    "IKEA": "2026-12-15",
-    "Komputronik": "2026-12-15",
-    "Reserved": "2026-12-15",
-    "H&M": "2026-12-15",
-    "Smyk": "2026-12-15",
-    "AliExpress": "2026-12-15",
-    "Temu": "2026-12-15",
-    "Instant gaming": "2026-12-15",
-    "McDonald's": "2026-12-15",
-    "Amazon": "2026-12-15",
-    "Ceneo": "2026-12-15"
+ "updated": "2026-12-15",
+ "checked": {
+  "Pandora": "2026-12-15",
+  "Etam": "2026-12-15",
+  "Allegro": "2026-12-15",
+  "Zalando": "2026-12-15",
+  "x-kom": "2026-12-15",
+  "Media Expert": "2026-12-15",
+  "RTV Euro AGD": "2026-12-15",
+  "Rossmann": "2026-12-15",
+  "Empik": "2026-12-15",
+  "Decathlon": "2026-12-15",
+  "IKEA": "2026-12-15",
+  "Komputronik": "2026-12-15",
+  "Reserved": "2026-12-15",
+  "H&M": "2026-12-15",
+  "Smyk": "2026-12-15",
+  "AliExpress": "2026-12-15",
+  "Temu": "2026-12-15",
+  "Instant gaming": "2026-12-15",
+  "McDonald's": "2026-12-15",
+  "Amazon": "2026-12-15",
+  "Ceneo": "2026-12-15"
+ },
+ "items": [
+  {
+   "shop": "x-kom",
+   "what": "20 zł rabatu na całą ofertę za zapis do newslettera",
+   "exp": "2027-03-31",
+   "url": "https://www.x-kom.pl/promocje?akcja=mikolajki",
+   "added": "2026-12-15"
   },
-  "items": [
-    {
-      "shop": "x-kom",
-      "what": "20 zł rabatu na całą ofertę za zapis do newslettera",
-      "exp": "2027-03-31",
-      "url": "https://www.x-kom.pl/promocje?akcja=mikolajki"
-    },
-    {
-      "shop": "Media Expert",
-      "what": "20% rabatu na pierwszy zakup w aplikacji (produkty promocyjne od 499 zł)",
-      "exp": "2027-01-14",
-      "url": "https://www.mediaexpert.pl/lp,k-5312-rabat-20proc-tylko-w-apce"
-    },
-    {
-      "shop": "Allegro",
-      "what": "Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)",
-      "exp": "2026-12-31",
-      "url": "https://allegro.pl/regulaminy/regulamin-promocji-kupon-75-zl-za-zalozenie-karty-allegro-pay-w-okresie-01-12-2026-r-31-12-2026-r-GRXGvkYq7FM"
-    },
-    {
-      "shop": "RTV Euro AGD",
-      "what": "Midea Days: drugi (tańszy) produkt Midea 45% taniej",
-      "code": "RKMIDEADAYSDRUGI45PR",
-      "exp": "2026-12-21",
-      "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_Drugi_45pr_taniej.pdf"
-    },
-    {
-      "shop": "RTV Euro AGD",
-      "what": "Midea Days: okap za 1 zł przy zakupie piekarnika i płyty Midea",
-      "code": "RKMIDEADAYSOKAPZA1ZL",
-      "exp": "2026-12-21",
-      "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_piekarnik_plyta_okap_za_1zl.pdf"
-    },
-    {
-      "shop": "RTV Euro AGD",
-      "what": "Płyn czyszczący Hillmann do golarki za 9,99 zł przy zakupie golarki",
-      "code": "RKCZYHILTANI",
-      "exp": "2026-12-31",
-      "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin-srodek-do-czyszczenia-taniej-1226.pdf"
-    },
-    {
-      "shop": "IKEA",
-      "what": "IKEA Family: -15% na zastawę, sztućce i szkło przy zakupach od 100 zł",
-      "exp": "2026-12-31",
-      "url": "https://www.ikea.com/pl/pl/offers/"
-    },
-    {
-      "shop": "IKEA",
-      "what": "IKEA Family: niższe ceny na produkty świąteczne (do wyczerpania)",
-      "exp": "2026-12-31",
-      "url": "https://www.ikea.com/pl/pl/offers/"
-    },
-    {
-      "shop": "IKEA",
-      "what": "Oddaj i Zyskaj: 75 zł rabatu za oddanie używanych mebli (zakupy od 300 zł)",
-      "exp": "2027-01-31",
-      "url": "https://www.ikea.com/pl/pl/offers/"
-    }
-  ]
+  {
+   "shop": "Media Expert",
+   "what": "20% rabatu na pierwszy zakup w aplikacji (produkty promocyjne od 499 zł)",
+   "exp": "2027-01-14",
+   "url": "https://www.mediaexpert.pl/lp,k-5312-rabat-20proc-tylko-w-apce",
+   "added": "2026-12-14"
+  },
+  {
+   "shop": "Allegro",
+   "what": "Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)",
+   "exp": "2026-12-31",
+   "url": "https://allegro.pl/regulaminy/regulamin-promocji-kupon-75-zl-za-zalozenie-karty-allegro-pay-w-okresie-01-12-2026-r-31-12-2026-r-GRXGvkYq7FM",
+   "added": "2026-12-14"
+  },
+  {
+   "shop": "RTV Euro AGD",
+   "what": "Midea Days: drugi (tańszy) produkt Midea 45% taniej",
+   "code": "RKMIDEADAYSDRUGI45PR",
+   "exp": "2026-12-21",
+   "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_Drugi_45pr_taniej.pdf",
+   "added": "2026-12-14"
+  },
+  {
+   "shop": "RTV Euro AGD",
+   "what": "Midea Days: okap za 1 zł przy zakupie piekarnika i płyty Midea",
+   "code": "RKMIDEADAYSOKAPZA1ZL",
+   "exp": "2026-12-21",
+   "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_piekarnik_plyta_okap_za_1zl.pdf",
+   "added": "2026-12-14"
+  },
+  {
+   "shop": "RTV Euro AGD",
+   "what": "Płyn czyszczący Hillmann do golarki za 9,99 zł przy zakupie golarki",
+   "code": "RKCZYHILTANI",
+   "exp": "2026-12-31",
+   "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin-srodek-do-czyszczenia-taniej-1226.pdf",
+   "added": "2026-12-14"
+  },
+  {
+   "shop": "IKEA",
+   "what": "IKEA Family: -15% na zastawę, sztućce i szkło przy zakupach od 100 zł",
+   "exp": "2026-12-31",
+   "url": "https://www.ikea.com/pl/pl/offers/",
+   "added": "2026-12-14"
+  },
+  {
+   "shop": "IKEA",
+   "what": "IKEA Family: niższe ceny na produkty świąteczne (do wyczerpania)",
+   "exp": "2026-12-31",
+   "url": "https://www.ikea.com/pl/pl/offers/",
+   "added": "2026-12-14"
+  },
+  {
+   "shop": "IKEA",
+   "what": "Oddaj i Zyskaj: 75 zł rabatu za oddanie używanych mebli (zakupy od 300 zł)",
+   "exp": "2027-01-31",
+   "url": "https://www.ikea.com/pl/pl/offers/",
+   "added": "2026-12-14"
+  }
+ ]
 }

@@ -120,3 +120,46 @@ export const dropSub = internalMutation({
     for (const o of old) await ctx.db.delete(o._id);
   },
 });
+
+// Ceny (Kamil 2026-12-15): serwer sam odświeża obserwowane produkty i daje znać o nowej najniższej cenie / sklepie.
+const PRICE_EVERY = 3 * 864e5; // jak w aplikacji (CN_EVERY), żeby zmieścić się w darmowym limicie wyszukiwań
+export const stalePrices = internalQuery({
+  args: { max: v.number() },
+  handler: async (ctx, { max }) => {
+    const docs = await ctx.db.query("data").collect();
+    const now = Date.now();
+    const out: { key: string; id: string; name: string; k: string; chk: number }[] = [];
+    for (const d of docs) {
+      const P = (d.data as any)?.prices;
+      if (!Array.isArray(P)) continue;
+      for (const p of P)
+        if (p && !p.bought && typeof p.k === "string" && p.k && typeof p.name === "string" && now - (+p.chk || 0) >= PRICE_EVERY)
+          out.push({ key: d.key, id: String(p.id), name: p.name.slice(0, 160), k: p.k, chk: +p.chk || 0 });
+    }
+    return out.sort((a, b) => a.chk - b.chk).slice(0, max);
+  },
+});
+export const subsFor = internalQuery({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) =>
+    (await ctx.db.query("pushSubs").withIndex("by_key", (q) => q.eq("key", key)).collect()).map((s) => ({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth })),
+});
+// Zapisuje nowe oferty i zwraca poprzednią najtańszą (do porównania).
+export const setPrices = internalMutation({
+  args: { key: v.string(), id: v.string(), offers: v.optional(v.array(v.any())) },
+  handler: async (ctx, { key, id, offers }) => {
+    const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    const data = (d?.data || {}) as any;
+    const P = Array.isArray(data.prices) ? data.prices : [];
+    const i = P.findIndex((p: any) => p && String(p.id) === id);
+    if (!d || i < 0) return null;
+    const tot = (o: any) => (+o.p || 0) + (+o.d || 0);
+    const best = (L: any[]) => (Array.isArray(L) ? [...L].sort((a, b) => tot(a) - tot(b))[0] : null) || null;
+    const old = best(P[i].offers);
+    const p = { ...P[i], chk: Date.now(), ...(offers && offers.length ? { offers: offers.slice(0, 10) } : {}) };
+    const next = [...P];
+    next[i] = p;
+    await ctx.db.patch(d._id, { data: { ...data, prices: next }, updated: Date.now() });
+    return { old: old ? { s: String(old.s || ""), t: tot(old) } : null, name: String(p.name || "") };
+  },
+});

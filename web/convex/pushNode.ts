@@ -145,3 +145,38 @@ export const tick = internalAction({
     }
   },
 });
+
+// Co 3 godziny: najwyżej 1 obserwowany produkt (najdawniej sprawdzany, raz na 3 dni) -> nowe ceny ze sklepów.
+// Gdy zmieni się najtańszy sklep albo cena, powiadomienie na telefon.
+const zl = (n: number) => n.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
+export const pricesTick = internalAction({
+  args: {},
+  handler: async (ctx) => {
+    const todo = await ctx.runQuery(internal.push.stalePrices, { max: 1 });
+    for (const it of todo) {
+      let stores: any[] = [];
+      try {
+        const r = await fetch(SUBJECT + "/api/mojdzien/promo?sklepy=" + encodeURIComponent(it.k) + "&q=" + encodeURIComponent(it.name), { signal: AbortSignal.timeout(60_000) });
+        const j: any = await r.json().catch(() => ({}));
+        if (j.error === "limit") { console.log("ceny: limit wyszukiwan"); return; }
+        stores = Array.isArray(j.stores) ? j.stores.filter((o: any) => o && typeof o.p === "number" && typeof o.u === "string") : [];
+      } catch (e) {
+        console.log("ceny blad", String(e).slice(0, 120));
+      }
+      const res = await ctx.runMutation(internal.push.setPrices, { key: it.key, id: it.id, offers: stores.length ? stores : undefined });
+      if (!res || !stores.length) continue;
+      const tot = (o: any) => o.p + (o.d || 0);
+      const nb = [...stores].sort((a, b) => tot(a) - tot(b))[0];
+      const o = res.old;
+      if (!o || (o.s === String(nb.s || "") && Math.abs(o.t - tot(nb)) < 1)) continue;
+      const subs = await ctx.runQuery(internal.push.subsFor, { key: it.key });
+      if (!subs.length) continue;
+      const keys = await vapid(ctx);
+      const down = tot(nb) < o.t - 0.5;
+      const title = (down ? "📉 Taniej: " : "💰 Zmiana ceny: ") + res.name.slice(0, 60);
+      const body = zl(tot(nb)) + " w " + (nb.s || "sklepie") + " (było " + zl(o.t) + (o.s && o.s !== nb.s ? " w " + o.s : "") + ")";
+      for (const s of subs) await send(ctx, keys, s, { title, body, tag: "c-" + it.id, url: "/#ceny" });
+      console.log("ceny push", it.key, it.id);
+    }
+  },
+});

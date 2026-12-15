@@ -57,7 +57,7 @@ export function cleanShops(v: unknown): string[] | null {
  * GET ?ceny=<produkt> zwraca {offers:[{t,s,p,d,u,img}]}: t tytuł, s sklep, p cena, d dostawa
  * (0 = darmowa, null = nieznana), u link. Wynik trzyma CDN Vercela 12 h, żeby oszczędzać limit.
  */
-type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string };
+type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string; op?: number };
 
 const fold = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 
@@ -276,7 +276,9 @@ export function pickStores(raw: unknown[]): Offer[] {
     const tot = typeof o.extracted_total === "number" && o.extracted_total >= p ? o.extracted_total : NaN;
     const d = Number.isFinite(tot) ? Math.round((tot - p) * 100) / 100 : parseDelivery(o.shipping) ?? parseDelivery(det);
     const title = typeof o.title === "string" ? o.title : "";
-    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "" });
+    // cena przed promocją, gdy sklep ją podaje (Kamil 2026-12-15: pokazywać promocje)
+    const op = typeof o.extracted_original_price === "number" && o.extracted_original_price > p * 1.01 && o.extracted_original_price < p * 5 ? o.extracted_original_price : undefined;
+    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "", ...(op ? { op } : {}) });
   }
   // jeden wpis na sklep (najtańszy), od najtańszej ceny z dostawą
   const best = new Map<string, Offer>();

@@ -83,7 +83,7 @@ export function isUsed(o: Record<string, unknown>): boolean {
 }
 
 /** Akcesoria (etui, nauszniki „do …”, kable) i oferty pasujące do wielu modeli naraz, chyba że ktoś ich szuka. */
-const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|do|for)\b/;
+const ACC = /\b(etui|pokrowi\w*|case|nausznik\w*|gabk\w*|poduszk\w*|pady?|kabel|kable|ladowark\w*|folia|szklo|uchwyt|stojak|zamiennik|dongle|accessory|akcesori\w*|odbiornik\w*|zestaw\w*|do|for)\b/;
 export function isAccessory(q: string, title: string): boolean {
   const fq = fold(q), ft = fold(title);
   if ((title.match(/\//g) || []).length >= 3) return true;
@@ -93,7 +93,7 @@ export function isAccessory(q: string, title: string): boolean {
 
 /** Odrzuca wyniki, które nie pasują do wpisanej nazwy (np. etui zamiast telefonu, gdy Google doda „podobne”). */
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
-export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" = "price"): Offer[] {
+export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" = "price", limit = 8): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
   const out: (Offer & { sc: number })[] = [];
   for (const r of raw) {
@@ -111,7 +111,7 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     out.push({ t, s: typeof o.source === "string" ? o.source.slice(0, 60) : "", p, d: parseDelivery(o.delivery), u, img, sc, ...(k ? { k } : {}) });
   }
   const best = out.length ? Math.max(...out.map((o) => o.sc)) : 0;
-  const min = Math.min(best, 0.6);
+  const min = limit > 8 ? 0 : Math.min(best, 0.6); // przy dokładaniu sklepów filtruje sameModel
   const ok = out.filter((o) => o.sc >= min);
   if (mode === "search") {
     // ten sam produkt z kilku sklepów (catalogid w linku Google) pokazujemy raz
@@ -128,7 +128,7 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
   }
   return ok
     .sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0)))
-    .slice(0, 8)
+    .slice(0, limit)
     .map(({ sc: _sc, ...o }) => o);
 }
 
@@ -184,7 +184,60 @@ export function pickStores(raw: unknown[]): Offer[] {
   return [...best.values()].sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0))).slice(0, 10);
 }
 
-async function sklepy(tok: string): Promise<Response> {
+/* Kamil 2026-12-15 (myszka Aerox 3 czarna: 1 sklep, choć jest w wielu): gdy Google nie zgrupował ofert w jeden produkt,
+ * dokładamy oferty z wyszukania pełnej nazwy, ale tylko tego samego modelu i koloru. */
+const COLORS = /^(czarn|bial|snow|onyx|ghost|niebiesk|granat|czerwon|rozow|ziel|szar|srebr|zlot|fiolet|pomarancz|zolt|black|white|blue|red|pink|green|grey|gray|silver|gold|purple)/;
+export function sameModel(q: string, title: string): boolean {
+  const qw = fold(q).split(/[^a-z0-9]+/).filter(Boolean);
+  const tw = fold(title).split(/[^a-z0-9]+/).filter(Boolean);
+  const tset = new Set(tw);
+  // każdy numer modelu z nazwy (np. 3, 520bt) musi być w ofercie
+  if (qw.filter((w) => /\d/.test(w)).some((w) => !tset.has(w))) return false;
+  // a jeśli oferta ma kolor, musi to być kolor z nazwy
+  const qc = qw.filter((w) => COLORS.test(w)).map((w) => w.slice(0, 4));
+  const tc = tw.filter((w) => COLORS.test(w)).map((w) => w.slice(0, 4));
+  if (qc.length && tc.some((c) => !qc.includes(c))) return false;
+  const long = qw.filter((w) => w.length >= 3);
+  return !long.length || long.filter((w) => tset.has(w)).length / long.length >= 0.5;
+}
+
+/* Kamil 2026-12-15 (Aerox 3 Wireless „od 119,99 zł”): Google potrafi wrzucić do jednego produktu wersję przewodową
+ * i bezprzewodową. Gdy adres oferty opisuje produkt (ma słowo modelu z nazwy), a brakuje w nim słowa wariantu
+ * z nazwy (wireless, pro, max…), to oferta jest innego wariantu i ją pomijamy. */
+const VARIANTS: [RegExp, RegExp][] = [
+  [/^(wireless|bezprzewodow\w*)$/, /wireless|bezprzewod|-wl\b|bluetooth|-bt\b/],
+  [/^pro$/, /(^|[^a-z])pro([^a-z]|$)/],
+  [/^max$/, /(^|[^a-z])max([^a-z]|$)/],
+  [/^mini$/, /(^|[^a-z])mini([^a-z]|$)/],
+  [/^plus$/, /(^|[^a-z])plus([^a-z]|$)|\+/],
+  [/^ultra$/, /(^|[^a-z])ultra([^a-z]|$)/],
+  [/^lite$/, /(^|[^a-z])lite([^a-z]|$)/],
+];
+export function sameVariant(name: string, url: string): boolean {
+  const nw = fold(name).split(/[^a-z0-9]+/).filter(Boolean);
+  let path = "";
+  try {
+    path = fold(decodeURIComponent(new URL(url).pathname));
+  } catch {
+    return true;
+  }
+  const model = nw.filter((w) => w.length >= 4 && !/^(mysz|myszka|sluchawki|bezprzewodow\w*|wireless|gamingowa|czarna|biala)$/.test(w));
+  if (!model.some((w) => path.includes(w))) return true; // adres nic nie mówi o produkcie
+  return VARIANTS.every(([inName, inUrl]) => !nw.some((w) => inName.test(w)) || inUrl.test(path));
+}
+
+export function mergeStores(stores: Offer[], extra: Offer[]): Offer[] {
+  const all = [...stores, ...extra];
+  const best = new Map<string, Offer>();
+  for (const o of all) {
+    const k = fold(o.s).replace(/\.(pl|com)\b.*$/, "").trim();
+    const cur = best.get(k);
+    if (!cur || o.p + (o.d ?? 0) < cur.p + (cur.d ?? 0)) best.set(k, o);
+  }
+  return [...best.values()].sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0))).slice(0, 10);
+}
+
+async function sklepy(tok: string, name: string): Promise<Response> {
   const key = (process.env.SERPAPI_KEY || "").trim();
   if (!key) return json({ error: "brak-klucza" }, 503);
   const url =
@@ -198,8 +251,27 @@ async function sklepy(tok: string): Promise<Response> {
     if (j.error && /run out|limit|exceed/i.test(j.error)) return json({ error: "limit" }, 429);
     const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : null;
     if (!raw) return json({ error: "blad" }, 502);
+    let stores = name ? pickStores(raw).filter((o) => sameVariant(name, o.u)) : pickStores(raw);
+    if (stores.length < 5 && name) {
+      try {
+        const r2 = await fetch(
+          "https://serpapi.com/search.json?engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" +
+            encodeURIComponent(name) +
+            "&api_key=" +
+            encodeURIComponent(key),
+          { cache: "no-store", signal: AbortSignal.timeout(20_000) },
+        );
+        const j2 = (await r2.json().catch(() => ({}))) as { shopping_results?: unknown[] };
+        const extra = pickOffers(name, Array.isArray(j2.shopping_results) ? j2.shopping_results : [], "price", 30)
+          .filter((o) => sameModel(name, o.t))
+          .map(({ k: _k, img: _i, ...o }) => ({ ...o, img: "" }));
+        stores = mergeStores(stores, extra);
+      } catch {
+        /* zostają sklepy z Google */
+      }
+    }
     return Response.json(
-      { stores: pickStores(raw), checked: Date.now() },
+      { stores, checked: Date.now() },
       { headers: { "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },
     );
   } catch {
@@ -211,7 +283,8 @@ export async function GET(request: Request): Promise<Response> {
   const tok = new URL(request.url).searchParams.get("sklepy");
   if (tok !== null) {
     if (!tok || tok.length > 4000 || /[\s<>"]/.test(tok)) return json({ error: "zle-dane" }, 400);
-    return sklepy(tok);
+    const name = (new URL(request.url).searchParams.get("q") || "").normalize("NFC").trim().replace(/\s+/g, " ").slice(0, 160);
+    return sklepy(tok, name);
   }
   const cq = new URL(request.url).searchParams.get("ceny");
   if (cq !== null) {

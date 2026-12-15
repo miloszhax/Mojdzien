@@ -1,5 +1,5 @@
 // Mój dzień: działanie bez internetu. Strona: najpierw sieć, w razie braku kopia.
-const CACHE = "mojdzien-v119";
+const CACHE = "mojdzien-v120";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

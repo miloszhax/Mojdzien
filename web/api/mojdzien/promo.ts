@@ -187,13 +187,19 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
   const ok = out.filter((o) => o.sc >= min);
   if (mode === "search") {
     // ten sam produkt Google (catalogid): miejsce pierwszego wyniku, cena najtańszej oferty
-    const byCat = new Map<string, Offer>();
+    const byCat = new Map<string, Offer[]>();
     for (const { sc: _sc, ...o } of ok) {
       const c = (o.u.match(/catalogid:(\d+)/) || [])[1] || fold(o.t);
-      const cur = byCat.get(c);
-      if (!cur || o.p + (o.d ?? 0) < cur.p + (cur.d ?? 0)) byCat.set(c, o);
+      (byCat.get(c) || byCat.set(c, []).get(c)!).push(o);
     }
-    const uniq = [...byCat.values()];
+    // Kamil 2026-12-15: Google wrzuca do „Wireless” przewodową za 149,99 zł; cena dużo niższa niż reszta
+    // ofert tego samego produktu (< 60% następnej) to inny wariant, więc jej nie bierzemy
+    const tot = (o: Offer) => o.p + (o.d ?? 0);
+    const uniq = [...byCat.values()].map((list) => {
+      const l = [...list].sort((a, b) => tot(a) - tot(b));
+      while (l.length > 1 && tot(l[0]) < 0.6 * tot(l[1])) l.shift();
+      return l[0];
+    });
     // w wynikach tylko górny próg: tanie akcesoria odpadają po słowach (ACC), a dolny próg wycinał prawdziwe promocje
     return dedupeModels(q, dropOutliers(uniq, 0)).slice(0, 12);
   }

@@ -240,17 +240,40 @@ async function serp(params: string, ms: number): Promise<{ ok: boolean; j: any; 
   return { ...last, limit: true };
 }
 
+/* Kamil 2026-12-15 („iFixit (EU145475-1)” skopiowane z Ceneo = „Nic nie znalazłem”): kod w nawiasie to kod
+ * sklepu/producenta, którego nie ma w tytułach ofert (samym kodem Google znajduje przypadkowe rzeczy, sprawdzone).
+ * Filtrujemy więc po nazwie bez nawiasu, a gdy nic nie ma, szukamy jeszcze samą nazwą (drugie wyszukiwanie SerpApi). */
+/** Tytuł musi mieć choć jedno dłuższe słowo z zapytania (bez tego „iFixit” przepuszczał żarówki i zegarki). */
+export function hasWord(q: string, title: string): boolean {
+  const qw = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  if (!qw.length) return true;
+  const t = fold(title);
+  return qw.some((w) => t.includes(w));
+}
+export function cenyQueries(q: string): { tries: string[]; fq: string } {
+  const fq = q.replace(/[(\[][^)\]]*[)\]]/g, " ").replace(/\s+/g, " ").trim() || q;
+  const tries = [q, fq].filter((x, i, a) => x && a.indexOf(x) === i);
+  return { tries, fq };
+}
+
 async function ceny(q: string): Promise<Response> {
   if (!serpKeys().length) return json({ error: "brak-klucza" }, 503);
   try {
-    const r = await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(q), 20_000);
-    if (r.limit) return json({ error: "limit" }, 429);
-    const j = r.j as { shopping_results?: unknown[]; error?: string };
-    const res = { ok: r.ok };
-    if (!res.ok && !j.shopping_results) return json({ error: "blad" }, 502);
-    const raw = Array.isArray(j.shopping_results) ? j.shopping_results : [];
-    const offers = pickOffers(q, raw).map(({ k: _k, ...o }) => o);
-    const products = pickOffers(q, raw, "search");
+    const { tries, fq } = cenyQueries(q);
+    let offers: Offer[] = [], products: Offer[] = [], ok = false;
+    for (const t of tries) {
+      const r = await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(t), 20_000);
+      if (r.limit) { if (ok) break; return json({ error: "limit" }, 429); }
+      const j = r.j as { shopping_results?: unknown[]; error?: string };
+      if (!r.ok && !j.shopping_results) continue;
+      ok = true;
+      const raw = Array.isArray(j.shopping_results) ? j.shopping_results : [];
+      offers = pickOffers(fq, raw).map(({ k: _k, ...o }) => o);
+      products = pickOffers(fq, raw, "search").filter((o) => hasWord(fq, o.t));
+      offers = offers.filter((o) => hasWord(fq, o.t));
+      if (products.length) break;
+    }
+    if (!ok) return json({ error: "blad" }, 502);
     return Response.json(
       { offers, products, checked: Date.now() },
       { headers: { "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },

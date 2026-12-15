@@ -120,7 +120,7 @@ export function modelKey(q: string, title: string): { base: string; color: strin
   tw.forEach((w, i) => {
     if (qset.has(w)) parts.add(w);
     else if (w === "gen" && /^\d+$/.test(tw[i + 1] || "")) parts.add("gen" + tw[i + 1]);
-    else if (/^(pro|max|mini|plus|ultra|lite|se|xl|xxl)$/.test(w)) parts.add(w);
+    else if (/^(pro|max|mini|plus|ultra|lite|se|xl|xxl|wireless)$/.test(w)) parts.add(w);
     else if (/[a-z]/.test(w) && /\d/.test(w) && w.length <= 10) parts.add(w);
     else if (/^\d{1,2}$/.test(w) && tw[i - 1] !== "gen") parts.add(w);
     const c = COLOR_GROUPS.find(([re]) => re.test(w));
@@ -142,21 +142,26 @@ export function dropOutliers<T extends { p: number; d?: number | null }>(list: T
 }
 
 export function dedupeModels(q: string, list: Offer[]): Offer[] {
-  const keyed = list.map((o) => ({ o, ...modelKey(q, o.t) }));
-  // bez koloru = ten sam produkt co jedyny kolorowy wariant tego modelu
-  const colorsOf = new Map<string, Set<string>>();
-  for (const x of keyed) if (x.color) (colorsOf.get(x.base) || colorsOf.set(x.base, new Set()).get(x.base)!).add(x.color);
+  // Kamil 2026-12-15: „aerox 3 wireless” ma dać zwykłą wersję i Gen 2, nie 10 pozycji: kolory to ten sam model
   const best = new Map<string, Offer>();
   const order: string[] = [];
-  for (const x of keyed) {
-    const cs = colorsOf.get(x.base);
-    const color = x.color || (cs && cs.size === 1 ? [...cs][0] : "");
-    const k = x.base + "|" + color;
+  for (const o of list) {
+    if (!hasModel(q, o.t)) continue;
+    const k = modelKey(q, o.t).base;
     const cur = best.get(k);
     if (!cur) order.push(k);
-    if (!cur || x.o.p + (x.o.d ?? 0) < cur.p + (cur.d ?? 0)) best.set(k, x.o);
+    if (!cur || o.p + (o.d ?? 0) < cur.p + (cur.d ?? 0)) best.set(k, o);
   }
   return order.map((k) => best.get(k)!);
+}
+
+/** Nazwa modelu (słowo przed numerem), numer i wariant z zapytania (wireless, pro…) są w tytule. */
+export function hasModel(q: string, title: string): boolean {
+  const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
+  const qw = fold(q).split(/[^a-z0-9]+/).filter(Boolean).map(syn);
+  const tset = new Set(fold(title).split(/[^a-z0-9]+/).filter(Boolean).map(syn));
+  const need = qw.filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || /^(wireless|pro|max|mini|plus|ultra|lite|se)$/.test(w));
+  return need.every((w) => tset.has(w));
 }
 
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
@@ -238,7 +243,8 @@ export function pickStores(raw: unknown[]): Offer[] {
     if (isUsed({ source: s, title: det + " " + tags }) || /[\u3040-\u9fff\uac00-\ud7af]/.test(s)) continue;
     const tot = typeof o.extracted_total === "number" && o.extracted_total >= p ? o.extracted_total : NaN;
     const d = Number.isFinite(tot) ? Math.round((tot - p) * 100) / 100 : parseDelivery(o.shipping) ?? parseDelivery(det);
-    out.push({ t: det.slice(0, 120), s, p, d, u, img: "" });
+    const title = typeof o.title === "string" ? o.title : "";
+    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "" });
   }
   // jeden wpis na sklep (najtańszy), od najtańszej ceny z dostawą
   const best = new Map<string, Offer>();
@@ -264,10 +270,7 @@ export function sameModel(q: string, title: string): boolean {
   const tc = tw.filter((w) => COLORS.test(w)).map((w) => w.slice(0, 4));
   if (qc.length && tc.some((c) => !qc.includes(c))) return false;
   // nazwa modelu (słowo przed numerem, np. „aerox 3”) i wariant z nazwy (wireless, pro…) muszą być w ofercie
-  const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
-  const tsyn = new Set(tw.map(syn));
-  const need = qw.map(syn).filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || /^(wireless|pro|max|mini|plus|ultra|lite|se)$/.test(w));
-  if (need.some((w) => !/\d/.test(w) && w.length >= 2 && !tsyn.has(w))) return false;
+  if (!hasModel(q, title)) return false;
   // a oferta nie może mieć dodatkowego oznaczenia modelu (Gen 2, Pro, inny numer)
   const qb = new Set(modelKey(q, q).base.split(" "));
   if (modelKey(q, title).base.split(" ").some((w) => w && !qb.has(w))) return false;
@@ -325,7 +328,11 @@ async function sklepy(tok: string, name: string): Promise<Response> {
     if (j.error && /run out|limit|exceed/i.test(j.error)) return json({ error: "limit" }, 429);
     const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : null;
     if (!raw) return json({ error: "blad" }, 502);
-    let stores = name ? pickStores(raw).filter((o) => sameVariant(name, o.u)) : pickStores(raw);
+    // Kamil 2026-12-15: „Aerox 3 (2022) Snow” od SteelSeries to nie Wireless, a Gen 2 to inny model:
+    // gdy oferta ma nazwę produktu (słowo modelu z nazwy), musi to być ten sam model i wariant
+    const mw = fold(name).split(/[^a-z0-9]+/).filter((w, i, a) => /\d/.test(a[i + 1] || "") && /[a-z]{3,}/.test(w));
+    const named = (t: string) => mw.some((w) => fold(t).split(/[^a-z0-9]+/).includes(w));
+    let stores = name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && (!named(o.t) || sameModel(name, o.t))) : pickStores(raw);
     if (stores.length < 5 && name) {
       try {
         const r2 = await fetch(

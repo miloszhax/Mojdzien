@@ -431,7 +431,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .dbA{flex:none;font-weight:700;white-space:nowrap;align-self:center}
 .dbC .body{cursor:pointer}
 #cnL li{flex-wrap:wrap}.cnImg{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;flex:none}#cnHint .cnOs{margin-top:6px}#cnL .body{flex:1 1 0;min-width:0}#cnL .cnN{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal}#cnL .cnPr{font-weight:700;margin:2px 0}#cnL .when{white-space:normal}.cnOs{flex-basis:100%;display:flex;flex-direction:column;gap:6px;margin-top:8px}
-.cnO{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}
+#cnL ul{align-items:start}.cnMore{border:0;background:none;color:var(--hlink,inherit);font:inherit;font-weight:600;padding:6px;cursor:pointer}.cnO{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}
 .cnO img{width:40px;height:40px;object-fit:contain;border-radius:6px;background:#fff;flex:none}
 .cnOT{flex:1;min-width:0;display:flex;flex-direction:column}.cnOT small{opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cnOP{display:flex;flex-direction:column;align-items:flex-end;text-align:right;flex:none}.cnOP small{opacity:.7;font-size:.75em}
@@ -2894,7 +2894,7 @@ $('#dbL').addEventListener('click',e=>{
    Darmowy limit 250 wyszukiwań/mies. na całą aplikację, więc: szukanie tylko po kliknięciu „Szukaj”, wyniki zapamiętane,
    obserwowane odświeżane co 3 dni (najwyżej 3 przy wejściu w zakładkę) albo ręcznie z menu przytrzymania.
    Obserwowany wpis (kind prices): {name,img,k(token produktu),offers[{t,s,p,d,u}],chk,bought}. */
-var cnOpenId=null,cnBusy=new Set(),cnErr='',cnFound=[],cnSel=-1,cnSt={},cnSeq=0;
+var cnOpen=new Set(),cnAll=new Set(),cnBusy=new Set(),cnErr='',cnFound=[],cnSel=-1,cnSt={},cnSeq=0;
 const CN_EVERY=3*864e5;
 const cnErrTxt=e=>e==='brak-klucza'?'Ceny włączą się po dodaniu klucza wyszukiwarki.':e==='limit'?'Skończył się miesięczny limit wyszukiwań. Ceny wrócą w przyszłym miesiącu.':'Nie udało się pobrać cen. Spróbuj później.';
 function cnTot(o){return o.p+(o.d||0)}
@@ -2917,7 +2917,7 @@ addEventListener('hashchange',()=>{if(location.hash==='#ceny')cnStale()});
 setTimeout(()=>{if(location.hash==='#ceny')cnStale()},3000);
 const cnDl=o=>o.d===0?'z darmową dostawą':o.d>0?'z dostawą ('+zl(o.d)+')':'+ dostawa';
 const cnOffer=o=>`<a class="cnO" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}<span class="cnOT"><b>${esc(o.s||'Sklep')}</b>${o.t?`<small>${esc(o.t)}</small>`:''}</span><span class="cnOP"><b>${zl(cnTot(o))}</b><small>${cnDl(o)}</small></span></a>`;
-const cnOffers=L=>L.slice().sort((a,b)=>cnTot(a)-cnTot(b)).map((o,i)=>cnOffer({...o,s:(i+1)+'. '+(o.s||'Sklep')})).join('');
+const cnOffers=(L,n=99)=>L.slice().sort((a,b)=>cnTot(a)-cnTot(b)).slice(0,n).map((o,i)=>cnOffer({...o,s:(i+1)+'. '+(o.s||'Sklep')})).join('');
 /* wyszukiwarka */
 async function cnSearch(){
  const q=$('#cnName').value.trim().replace(/\s+/g,' ');if(q.length<2){$('#cnName').focus();return}
@@ -2949,14 +2949,14 @@ $('#cnHint').addEventListener('click',e=>{if(e.target.closest('a.cnO'))return;
 function renderCeny(){
  if(!$('#cnL'))return;const P=data.prices;
  if(!P.length){$('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+'<div class="empty"><b>Obserwowane</b>Wyszukaj produkt i kliknij 👁️ Obserwuj, a tutaj zobaczysz jego najniższą cenę i 10 najtańszych sklepów.</div>';return}
- const card=p=>{const b=cnBest(p),busy=cnBusy.has(p.id),op=cnOpenId===p.id&&(p.offers||[]).length;
+ const card=p=>{const b=cnBest(p),busy=cnBusy.has(p.id),op=cnOpen.has(p.id)&&(p.offers||[]).length;
   const sub=busy?'⏳ Szukam cen…':b?`🏷️ Najtaniej: ${esc(b.s||'sklep')} · ${cnDl(b)}${p.chk?' · '+new Date(p.chk).toLocaleDateString('pl-PL',{day:'numeric',month:'short'}):''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
   return`<li class="dbC${p.bought?' done':''}${fx(p.id)}" data-id="${esc(p.id)}">
   <button class="ck" data-tog aria-label="${p.bought?'Oznacz jako niekupione':'Oznacz jako kupione'}"><span>${p.bought?'✓':''}</span></button>
   ${p.img?`<img class="cnImg" src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}
   <div class="body" data-open><div class="shopN cnN">${esc(p.name)}</div>${b?`<div class="cnPr">${zl(cnTot(b))}</div>`:''}<div class="when">${sub}</div></div>
   ${p.bought?'<button data-add data-unbuy aria-label="Niekupione, obserwuj dalej">↩️ Niekupione, obserwuj dalej</button>':''}<button data-add data-ref aria-label="Odśwież ceny">🔄 Odśwież ceny</button><button data-add data-shop aria-label="Dodaj do zakupów">🛒 Dodaj do zakupów</button><button class="x" data-del aria-label="Przestań obserwować">×</button>
-  ${op?`<div class="cnOs">${cnOffers(p.offers)}</div>`:''}</li>`};
+  ${op?`<div class="cnOs">${cnOffers(p.offers,cnAll.has(p.id)?99:3)}${p.offers.length>3?`<button type="button" class="cnMore" data-more>${cnAll.has(p.id)?'▲ Pokaż mniej':'▼ Pokaż wszystkie ('+p.offers.length+')'}</button>`:''}<button type="button" class="cnMore" data-fold>▲ Zwiń sklepy</button></div>`:''}</li>`};
  const byNew=(a,b)=>(b.created||0)-(a.created||0),open=P.filter(p=>!p.bought).sort(byNew),done=P.filter(p=>p.bought).sort(byNew);
  $('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+(open.length?`<h2>👁️ Obserwowane <small>${open.length}</small></h2><p class="note">${open.length>5?`⚠️ Codziennie o 10:00 sprawdzam 5 produktów (darmowy limit wyszukiwań), więc każdy z ${open.length} co ok. ${Math.ceil(open.length/5)} dni. Kupione nie są sprawdzane.`:'🔔 Ceny sprawdzam codziennie o 10:00 i dam znać, gdy zmieni się cena albo najtańszy sklep.'}</p><ul>${open.map(card).join('')}</ul>`:'<p class="empty">Wszystko kupione. 🎉</p>')
   +(done.length?`<details><summary>Kupione (${done.length})</summary><ul>${done.map(card).join('')}</ul></details>`:'');
@@ -2968,10 +2968,12 @@ $('#cnL').addEventListener('click',e=>{
  if(e.target.closest('[data-del]')){delItem('prices',p,p.name);if(cnFound.length)setTimeout(cnPicks,0);return}
  if(e.target.closest('[data-tog],[data-unbuy]')){p.bought=!p.bought;save('prices',p);renderAll();if(cnFound.length)cnPicks();
   if(!p.bought)showToastPlain('↩️ Wróciło do „Obserwowane”');else{showToast('✓ Kupione: „'+p.name.slice(0,40)+'” (na dole w „Kupione”)');lastDeleted={undo:()=>{p.bought=false;save('prices',p)}}}return}
- if(e.target.closest('[data-ref]')){cnOpenId=p.id;cnFetch(p,true);return}
+ if(e.target.closest('[data-more]')){cnAll.has(p.id)?cnAll.delete(p.id):cnAll.add(p.id);renderCeny();return}
+ if(e.target.closest('[data-fold]')){cnOpen.delete(p.id);renderCeny();return}
+ if(e.target.closest('[data-ref]')){cnOpen.add(p.id);cnFetch(p,true);return}
  if(e.target.closest('[data-shop]')){const t=p.name.slice(0,120);if(data.shop.some(s=>!s.got&&s.t.toLowerCase()===t.toLowerCase())){showToastPlain('Już jest na liście zakupów');return}
   const it={id:'s'+newId(),t,got:false,created:Date.now()};data.shop.push(it);save('shop',it);renderAll();showToastPlain('Dodano do zakupów: '+t);return}
- if(e.target.closest('[data-open],.cnImg')){if(!(p.offers||[]).length){if(!p.chk)cnFetch(p,false);return}cnOpenId=cnOpenId===p.id?null:p.id;renderCeny()}
+ if(e.target.closest('[data-open],.cnImg')){if(!(p.offers||[]).length){if(!p.chk)cnFetch(p,false);return}cnOpen.has(p.id)?cnOpen.delete(p.id):cnOpen.add(p.id);renderCeny()}
 });
 
 /* ---------- PREZENTY ---------- */

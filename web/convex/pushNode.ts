@@ -152,13 +152,20 @@ export const tick = internalAction({
   },
 });
 
-// Co 3 godziny: najwyżej 1 obserwowany produkt (najdawniej sprawdzany, raz na 3 dni) -> nowe ceny ze sklepów.
-// Gdy zmieni się najtańszy sklep albo cena, powiadomienie na telefon.
+// Kamil 2026-12-15: codziennie o 10:00 (Warszawa, razem z kodami) sprawdzamy obserwowane produkty.
+// Darmowy limit wyszukiwań to 250 na miesiąc, więc najwyżej PRICE_DAY produktów dziennie (najdawniej sprawdzane
+// najpierw; przy większej liczbie każdy co kilka dni). Gdy zmieni się najtańszy sklep albo cena, powiadomienie „Ceny”.
+const PRICE_DAY = 5;
 const zl = (n: number) => n.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
 export const pricesTick = internalAction({
   args: {},
   handler: async (ctx) => {
-    const todo = await ctx.runQuery(internal.push.stalePrices, { max: 1 });
+    const now = Date.now();
+    const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(now));
+    const day = todayWarsaw(now);
+    if (hour !== 10 || (await ctx.runQuery(internal.push.getConfig, { name: "pricesDay" })) === day) return;
+    await ctx.runMutation(internal.push.setConfig, { name: "pricesDay", value: day });
+    const todo = await ctx.runQuery(internal.push.stalePrices, { max: PRICE_DAY });
     for (const it of todo) {
       let stores: any[] = [];
       try {
@@ -179,7 +186,7 @@ export const pricesTick = internalAction({
       if (!subs.length) continue;
       const keys = await vapid(ctx);
       const down = tot(nb) < o.t - 0.5;
-      const title = (down ? "📉 Taniej: " : "💰 Zmiana ceny: ") + res.name.slice(0, 60);
+      const title = "💰 Ceny: " + (down ? "taniej " : "zmiana ") + res.name.slice(0, 60);
       const body = zl(tot(nb)) + " w " + (nb.s || "sklepie") + " (było " + zl(o.t) + (o.s && o.s !== nb.s ? " w " + o.s : "") + ")";
       for (const s of subs) await send(ctx, keys, s, { title, body, tag: "c-" + it.id, url: "/#ceny" });
       console.log("ceny push", it.key, it.id);

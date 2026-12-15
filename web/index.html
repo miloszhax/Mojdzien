@@ -2958,7 +2958,7 @@ function renderCeny(){
   ${p.bought?'<button data-add data-unbuy aria-label="Niekupione, obserwuj dalej">↩️ Niekupione, obserwuj dalej</button>':''}<button data-add data-ref aria-label="Odśwież ceny">🔄 Odśwież ceny</button><button data-add data-shop aria-label="Dodaj do zakupów">🛒 Dodaj do zakupów</button><button class="x" data-del aria-label="Przestań obserwować">×</button>
   ${op?`<div class="cnOs">${cnOffers(p.offers)}</div>`:''}</li>`};
  const byNew=(a,b)=>(b.created||0)-(a.created||0),open=P.filter(p=>!p.bought).sort(byNew),done=P.filter(p=>p.bought).sort(byNew);
- $('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+(open.length?`<h2>👁️ Obserwowane <small>${open.length}</small></h2><ul>${open.map(card).join('')}</ul>`:'<p class="empty">Wszystko kupione. 🎉</p>')
+ $('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+(open.length?`<h2>👁️ Obserwowane <small>${open.length}</small></h2><p class="note">${open.length>5?`⚠️ Codziennie o 10:00 sprawdzam 5 produktów (darmowy limit wyszukiwań), więc każdy z ${open.length} co ok. ${Math.ceil(open.length/5)} dni. Kupione nie są sprawdzane.`:'🔔 Ceny sprawdzam codziennie o 10:00 i dam znać, gdy zmieni się cena albo najtańszy sklep.'}</p><ul>${open.map(card).join('')}</ul>`:'<p class="empty">Wszystko kupione. 🎉</p>')
   +(done.length?`<details><summary>Kupione (${done.length})</summary><ul>${done.map(card).join('')}</ul></details>`:'');
  if(cnFound.length&&$('#cnHint .flPick'))cnPicks();
 }

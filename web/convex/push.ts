@@ -122,7 +122,7 @@ export const dropSub = internalMutation({
 });
 
 // Ceny (Kamil 2026-12-15): serwer sam odświeża obserwowane produkty i daje znać o nowej najniższej cenie / sklepie.
-const PRICE_EVERY = 3 * 864e5; // jak w aplikacji (CN_EVERY), żeby zmieścić się w darmowym limicie wyszukiwań
+const PRICE_EVERY = 20 * 3600e3; // raz dziennie (Kamil 2026-12-15: codziennie o 10:00)
 export const stalePrices = internalQuery({
   args: { max: v.number() },
   handler: async (ctx, { max }) => {
@@ -161,5 +161,13 @@ export const setPrices = internalMutation({
     next[i] = p;
     await ctx.db.patch(d._id, { data: { ...data, prices: next }, updated: Date.now() });
     return { old: old ? { s: String(old.s || ""), t: tot(old) } : null, name: String(p.name || "") };
+  },
+});
+export const setConfig = internalMutation({
+  args: { name: v.string(), value: v.string() },
+  handler: async (ctx, { name, value }) => {
+    const c = await ctx.db.query("config").withIndex("by_name", (q) => q.eq("name", name)).unique();
+    if (c) await ctx.db.patch(c._id, { value });
+    else await ctx.db.insert("config", { name, value });
   },
 });

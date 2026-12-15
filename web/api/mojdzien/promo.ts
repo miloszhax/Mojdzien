@@ -240,14 +240,20 @@ async function serp(params: string, ms: number): Promise<{ ok: boolean; j: any; 
   return { ...last, limit: true };
 }
 
-/* Kamil 2026-12-15 („iFixit (EU145475-1)” skopiowane z Ceneo = „Nic nie znalazłem”): kod w nawiasie to zwykle
- * kod producenta (MPN), po którym Google znajduje dokładnie ten produkt. Najpierw szukamy samym kodem, filtrujemy po nazwie bez nawiasów,
- * a gdy nic nie ma, całą nazwą i nazwą bez nawiasu (każda próba to jedno wyszukiwanie SerpApi). */
+/* Kamil 2026-12-15 („iFixit (EU145475-1)” skopiowane z Ceneo = „Nic nie znalazłem”): kod w nawiasie to kod
+ * sklepu/producenta, którego nie ma w tytułach ofert (samym kodem Google znajduje przypadkowe rzeczy, sprawdzone).
+ * Filtrujemy więc po nazwie bez nawiasu, a gdy nic nie ma, szukamy jeszcze samą nazwą (drugie wyszukiwanie SerpApi). */
+/** Tytuł musi mieć choć jedno dłuższe słowo z zapytania (bez tego „iFixit” przepuszczał żarówki i zegarki). */
+export function hasWord(q: string, title: string): boolean {
+  const qw = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+  if (!qw.length) return true;
+  const t = fold(title);
+  return qw.some((w) => t.includes(w));
+}
 export function cenyQueries(q: string): { tries: string[]; fq: string } {
-  const codes = [...q.matchAll(/[(\[]([^)\]]*)[)\]]/g)].map((m) => m[1].trim()).filter((c) => /\d/.test(c) && /[a-z]/i.test(c) && c.length >= 5);
   const fq = q.replace(/[(\[][^)\]]*[)\]]/g, " ").replace(/\s+/g, " ").trim() || q;
-  const tries = [...codes, q, fq].filter((x, i, a) => x && a.indexOf(x) === i);
-  return { tries: tries.slice(0, 3), fq };
+  const tries = [q, fq].filter((x, i, a) => x && a.indexOf(x) === i);
+  return { tries, fq };
 }
 
 async function ceny(q: string): Promise<Response> {
@@ -263,7 +269,8 @@ async function ceny(q: string): Promise<Response> {
       ok = true;
       const raw = Array.isArray(j.shopping_results) ? j.shopping_results : [];
       offers = pickOffers(fq, raw).map(({ k: _k, ...o }) => o);
-      products = pickOffers(fq, raw, "search");
+      products = pickOffers(fq, raw, "search").filter((o) => hasWord(fq, o.t));
+      offers = offers.filter((o) => hasWord(fq, o.t));
       if (products.length) break;
     }
     if (!ok) return json({ error: "blad" }, 502);

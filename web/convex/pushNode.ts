@@ -66,7 +66,8 @@ function nextDate(d: { date: string; yearly: boolean; monthly?: boolean }, today
   return n < today ? mk(y + 1) : n;
 }
 
-type Msg = { item: string; fire: number; title: string; body: string; tag: string; url: string };
+// until: do kiedy jeszcze warto wysłać (później przypomnienie traci sens).
+type Msg = { item: string; fire: number; until: number; title: string; body: string; tag: string; url: string };
 
 async function send(ctx: any, keys: { pub: string; priv: string }, sub: { endpoint: string; p256dh: string; auth: string }, payload: object) {
   try {
@@ -101,12 +102,13 @@ export const test = action({
     const me = all.find((x: any) => x.key === key);
     let sent = 0;
     for (const s of me?.subs || [])
-      if (await send(ctx, keys, s, { title: "🔔 Powiadomienia włączone", body: "Dam znać godzinę przed każdym zadaniem z godziną, a rano o ważnych datach.", tag: "test", url: "/" })) sent++;
+      if (await send(ctx, keys, s, { title: "🔔 Powiadomienia włączone", body: "Dam znać godzinę przed zadaniem z godziną i o jego godzinie, a rano o ważnych datach.", tag: "test", url: "/" })) sent++;
     return { ok: sent > 0, sent };
   },
 });
 
-// Co 5 minut: zadania z godziną -> 60 min wcześniej; Daty -> o 8:00 w dniu wydarzenia.
+// Co 5 minut: zadania z godziną -> 60 min wcześniej (albo od razu, gdy dodane później) i drugi raz o czasie;
+// Daty -> o 8:00 w dniu wydarzenia (albo przy pierwszej okazji tego dnia, do 22:00).
 export const tick = internalAction({
   args: {},
   handler: async (ctx) => {
@@ -120,8 +122,12 @@ export const tick = internalAction({
       for (const t of p.tasks) {
         const at = warsaw(t.date, t.time);
         if (at === null) continue;
-        const fire = at - 3600e3;
-        msgs.push({ item: "t:" + t.id + ":" + t.date + "T" + t.time, fire, title: "⏰ Za godzinę: " + t.t.slice(0, 80), body: "Dziś o " + t.time + (t.date !== today ? " (" + t.date + ")" : ""), tag: "t-" + t.id, url: "/#zadania" });
+        const left = Math.ceil((at - now) / 60e3);
+        const when = left >= 55 ? "Za godzinę" : "Za " + Math.max(1, left) + " min";
+        // przed czasem: od godziny przed aż do samej godziny zadania (zadanie dodane na 20 minut przed też dostanie przypomnienie)
+        msgs.push({ item: "t:" + t.id + ":" + t.date + "T" + t.time, fire: at - 3600e3, until: at, title: "⏰ " + when + ": " + t.t.slice(0, 80), body: (t.date !== today ? t.date + " o " : "Dziś o ") + t.time, tag: "t-" + t.id, url: "/#zadania" });
+        // o czasie
+        msgs.push({ item: "t:" + t.id + ":" + t.date + "T" + t.time + ":now", fire: at, until: at + 20 * 60e3, title: "🔔 Teraz: " + t.t.slice(0, 80), body: "Zadanie na " + t.time + ".", tag: "t-" + t.id, url: "/#zadania" });
       }
       for (const d of p.dates) {
         const n = nextDate(d, today);
@@ -130,10 +136,10 @@ export const tick = internalAction({
         const yrs = d.yearly ? +n.slice(0, 4) - +d.date.slice(0, 4) : 0;
         const mos = d.monthly && !d.yearly ? (+n.slice(0, 4) - +d.date.slice(0, 4)) * 12 + +n.slice(5, 7) - +d.date.slice(5, 7) : 0;
         const pl = (k: number, a: string, b: string, c: string) => k === 1 ? a : k % 10 >= 2 && k % 10 <= 4 && !(k % 100 >= 12 && k % 100 <= 14) ? b : c;
-        msgs.push({ item: "d:" + d.id + ":" + n, fire, title: "📅 Dziś: " + d.name.slice(0, 80), body: mos > 0 ? "Mija " + mos + " " + pl(mos, "miesiąc", "miesiące", "miesięcy") + ". Nie zapomnij! 🎉" : yrs > 0 ? "Mija " + yrs + " " + (yrs === 1 ? "rok" : yrs % 10 >= 2 && yrs % 10 <= 4 && !(yrs % 100 >= 12 && yrs % 100 <= 14) ? "lata" : "lat") + ". Nie zapomnij! 🎉" : "Ważna data z kalendarza Mój dzień.", tag: "d-" + d.id, url: "/#daty" });
+        msgs.push({ item: "d:" + d.id + ":" + n, fire, until: warsaw(n, "22:00") ?? fire + 20 * 60e3, title: "📅 Dziś: " + d.name.slice(0, 80), body: mos > 0 ? "Mija " + mos + " " + pl(mos, "miesiąc", "miesiące", "miesięcy") + ". Nie zapomnij! 🎉" : yrs > 0 ? "Mija " + yrs + " " + (yrs === 1 ? "rok" : yrs % 10 >= 2 && yrs % 10 <= 4 && !(yrs % 100 >= 12 && yrs % 100 <= 14) ? "lata" : "lat") + ". Nie zapomnij! 🎉" : "Ważna data z kalendarza Mój dzień.", tag: "d-" + d.id, url: "/#daty" });
       }
-      // wysyłamy, gdy pora minęła, ale nie dawniej niż 20 minut temu
-      const due = msgs.filter((m) => m.fire <= now && m.fire > now - 20 * 60e3);
+      // wysyłamy, gdy pora minęła, ale przypomnienie wciąż ma sens
+      const due = msgs.filter((m) => m.fire <= now && now < m.until);
       if (!due.length) continue;
       const done = new Set(await ctx.runQuery(internal.push.sentAlready, { key: p.key, items: due.map((m) => m.item) }));
       for (const m of due) {

@@ -109,7 +109,9 @@ const COLOR_GROUPS: [RegExp, string][] = [
 ];
 /** Kody modelu z zapytania (litery + cyfry, min. 5 znaków, np. AW2725DF, WH1000XM5): one same wyznaczają produkt. */
 export function strongCodes(q: string): string[] {
-  return fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 5 && /[a-z]/.test(w) && /\d/.test(w));
+  return fold(q)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 5 && /[a-z]/.test(w) && /\d/.test(w) && !/^\d+(hz|ms|gb|tb|mb|w|mah|dpi|mm|cm|fps|k|p|cali)$/.test(w));
 }
 const VARW = /^(wireless|pro|max|mini|plus|ultra|lite|se|xl|xxl)$/;
 
@@ -144,7 +146,8 @@ export function modelKey(q: string, title: string): { base: string; color: strin
 /* Kamil 2026-12-15: „ta myszka nie jest warta 900 zł”, „Aerox 3 USB-C za 80 zł” (akcesorium).
  * Przy 4+ ofertach odrzucamy ceny poniżej 40% i powyżej 200% mediany. */
 export function dropOutliers<T extends { p: number; d?: number | null }>(list: T[], low = 0.4): T[] {
-  if (list.length < 4) return list;
+  if (list.length < 3) return list;
+  if (list.length === 3) low = 0; // przy 3 ofertach tylko górny próg (Kaufland 897 zł przy 219 i 333 zł)
   const v = list.map((o) => o.p + (o.d ?? 0)).sort((a, b) => a - b);
   const med = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
   return list.filter((o) => {
@@ -182,7 +185,8 @@ export function hasModel(q: string, title: string): boolean {
   const sc = strongCodes(q);
   const need = sc.length
     ? [...sc, ...qw.filter((w) => VARW.test(w))]
-    : qw.filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || VARW.test(w));
+    : // wariant (wireless, pro…) wymagany tylko przy modelu z numerem (Aerox 3 Wireless); „kontroler Xbox bezprzewodowy” to nie wariant
+      qw.filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || (VARW.test(w) && qw.some((x) => /\d/.test(x))));
   return need.every((w) => tset.has(w));
 }
 
@@ -282,8 +286,10 @@ export function sameModel(q: string, title: string): boolean {
   const strong = strongCodes(q).length > 0;
   if (!strong && qw.filter((w) => /\d/.test(w)).some((w) => !tset.has(w))) return false;
   // a jeśli oferta ma kolor, musi to być kolor z nazwy
-  const qc = qw.filter((w) => COLORS.test(w)).map((w) => w.slice(0, 4));
-  const tc = tw.filter((w) => COLORS.test(w)).map((w) => w.slice(0, 4));
+  // kolory porównujemy po grupie (czarny = black = onyx), inne po początku słowa
+  const cg = (w: string) => (COLOR_GROUPS.find(([re]) => re.test(w)) || [null, w.slice(0, 4)])[1];
+  const qc = qw.filter((w) => COLORS.test(w)).map(cg);
+  const tc = tw.filter((w) => COLORS.test(w)).map(cg);
   if (qc.length && tc.some((c) => !qc.includes(c))) return false;
   // nazwa modelu (słowo przed numerem, np. „aerox 3”) i wariant z nazwy (wireless, pro…) muszą być w ofercie
   if (!hasModel(q, title)) return false;
@@ -291,8 +297,11 @@ export function sameModel(q: string, title: string): boolean {
   const qb = new Set(modelKey(q, q).base.split(" "));
   if (modelKey(q, title).base.split(" ").some((w) => w && !qb.has(w))) return false;
   if (strong) return true;
-  const long = qw.filter((w) => w.length >= 3);
-  return !long.length || long.filter((w) => tset.has(w)).length / long.length >= 0.5;
+  // słowa po polsku i angielsku liczą się tak samo (kontroler = controller, czarny = black)
+  const norm = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : /^(controller|kontroler\w*|pad)$/.test(w) ? "kontroler" : COLORS.test(w) ? cg(w) : w);
+  const tn = new Set(tw.map(norm));
+  const long = qw.filter((w) => w.length >= 3).map(norm);
+  return !long.length || long.filter((w) => tn.has(w)).length / long.length >= 0.5;
 }
 
 /* Kamil 2026-12-15 (Aerox 3 Wireless „od 119,99 zł”): Google potrafi wrzucić do jednego produktu wersję przewodową

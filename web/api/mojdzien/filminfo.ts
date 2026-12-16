@@ -145,7 +145,7 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
 
 type Ser = { id: string; name: string };
 /** Zbyt szerokie „serie” (całe uniwersum, fazy MCU), które skleiłyby różne filmy w jedną grupę. */
-const WIDE_SER = /phase|faza|universe|uniwersum|cinematic|extended|franchise film|disney|pixar|marvel studios|dc films|animated|animowan/i;
+const WIDE_SER = /phase|faza|universe|uniwersum|cinematic|extended|franchise film|disney|pixar|marvel studios|dc films|animated|animowan|saga|lista|list of|productions?\b|entertainment|illumination|dreamworks|studio/i;
 
 /** Oceny (P444) i serie (P179 „część serii”, Kamil 2026-12-16: „Szybko i wściekle” i „Za szybcy, za wściekli” mają być w grupie Szybcy i wściekli). */
 async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[] }> {

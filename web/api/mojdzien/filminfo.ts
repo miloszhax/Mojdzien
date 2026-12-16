@@ -39,7 +39,7 @@ const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l").replace(/[^a-z0-9]+/g, " ").trim();
 
 /** Strona Wikipedii, której tytuł zaczyna się jak szukany film (żeby nie wziąć przypadkowego artykułu). */
-const LOGO = /logo|title[_ ]?card|intertitle|wordmark|\.svg$/i;
+const LOGO = /logo|title[_ ]?card|intertitle|wordmark|\.svg\b/i;
 
 /** Obrazek strony o dokładnym tytule (np. „The Rookie season 1”). */
 async function pageImg(lang: "en" | "pl", titles: string[]): Promise<string> {
@@ -73,14 +73,18 @@ async function infoboxSeasons(lang: "en" | "pl", title: string): Promise<number 
   return m ? Number(m[1]) : null;
 }
 
-async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: boolean): Promise<{ img: string; qid: string; title: string } | null> {
-  const kind = lang === "en" ? (serial ? "TV series" : "film") : serial ? "serial" : "film";
+/** Strony, które nie są samym filmem/serialem: gry, książki, ścieżki dźwiękowe, całe serie (Kamil 2026-12-16: „Imperium kontratakuje” dostało grę na Atari, „Powrót Jedi” logo serii). */
+const NOT_FILM =
+  /\b(video ?game|game|soundtrack|novel|novelization|comic|comics|album|book|franchise|trilogy|saga|media|character|list of|gra( komputerowa| wideo)?|powiesc|komiks|sciezka|seria|trylogia|lista|postac)\b/;
+const bare = (title: string) => norm(String(title || "").replace(/\s*\([^)]*\)\s*$/, ""));
+
+async function searchPages(lang: "en" | "pl", q: string): Promise<any[]> {
   const sp = new URLSearchParams({
     action: "query",
     format: "json",
     generator: "search",
-    gsrsearch: `${name} ${year} ${kind}`.trim(),
-    gsrlimit: "5",
+    gsrsearch: q,
+    gsrlimit: "6",
     prop: "pageimages|pageprops",
     piprop: "thumbnail",
     pithumbsize: "342",
@@ -89,25 +93,49 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
   });
   const d = await getJson(`https://${lang}.wikipedia.org/w/api.php?${sp}`);
   const pages = Object.values(d?.query?.pages ?? {}) as any[];
-  pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+  return pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+}
+
+async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: boolean): Promise<{ img: string; qid: string; title: string } | null> {
+  const kind = lang === "en" ? (serial ? "TV series" : "film") : serial ? "serial" : "film";
   const want = norm(name);
   const first = want.split(" ").slice(0, 2).join(" ");
-  // tylko strony o tym tytule, bez stron pojedynczych sezonów; najpierw te z obrazkiem
+  // podtytuł po „:” / „–” (np. „Star Wars: Episode V – The Empire Strikes Back” → „The Empire Strikes Back”), bo tak nazywa się artykuł
+  const subRaw = name.split(/\s*[:–—]\s*|\s+-\s+/).pop() || "";
+  const sub = subRaw !== name && norm(subRaw).length >= 4 ? norm(subRaw) : "";
   const SEASON = /\b(season|sezon)\b/;
-  const fit = pages.filter((p) => norm(String(p.title || "")).startsWith(first) && !SEASON.test(norm(String(p.title || ""))));
-  const ok = fit.find((p) => p.thumbnail?.source) || fit[0];
+  const score = (p: any): number => {
+    const t = norm(String(p.title || "")), b = bare(p.title);
+    const par = norm((/\(([^)]*)\)\s*$/.exec(String(p.title || "")) || ["", ""])[1]);
+    if (SEASON.test(t) || NOT_FILM.test(par)) return -1;
+    const img = p.thumbnail?.source && !LOGO.test(p.thumbnail.source) ? 0.5 : 0;
+    if (b === want || (sub && b === sub) || (sub && b.endsWith(" " + sub))) return 3 + img;
+    if (NOT_FILM.test(t)) return -1;
+    if (t.startsWith(first) || (sub && t.startsWith(sub))) return 1 + img;
+    return -1;
+  };
+  let pages = await searchPages(lang, `${name} ${year} ${kind}`.trim());
+  let best = pages.map((p) => ({ p, s: score(p) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s)[0];
+  if (sub && (!best || best.s < 3)) {
+    const more = await searchPages(lang, `${subRaw} ${year} ${kind}`.trim()).catch(() => []);
+    pages = pages.concat(more);
+    const b2 = more.map((p) => ({ p, s: score(p) })).filter((x) => x.s >= 0).sort((a, b) => b.s - a.s)[0];
+    if (b2 && (!best || b2.s > best.s)) best = b2;
+  }
+  const ok = best?.p;
   if (!ok) return null;
+  const okImg = ok.thumbnail?.source && !LOGO.test(ok.thumbnail.source) ? String(ok.thumbnail.source) : "";
   // serial bez obrazka na stronie głównej (np. Suits): plakat pierwszego sezonu
-  const seasonImg = ok.thumbnail?.source
+  const seasonImg = okImg
     ? ""
     : String(
         pages
           .filter((p) => p.thumbnail?.source && norm(String(p.title || "")).startsWith(first) && SEASON.test(norm(String(p.title || ""))))
           .sort((a, b) => Number((norm(a.title).match(/\d+/) || [99])[0]) - Number((norm(b.title).match(/\d+/) || [99])[0]))[0]?.thumbnail?.source || "",
       );
-  let img = String(ok.thumbnail?.source || seasonImg);
+  let img = okImg || seasonImg;
   // serial z logo zamiast plakatu (np. The Rookie): plakat pierwszego sezonu
-  if (serial && (!img || LOGO.test(img))) {
+  if (serial && !img) {
     const t = String(ok.title || "").replace(/\s*\((?:TV series|serial telewizyjny)\)$/i, "");
     const alt = await pageImg(lang, lang === "en" ? [`${t} season 1`, `${t} (season 1)`, `${ok.title} season 1`] : [`${t} (sezon 1)`]).catch(() => "");
     if (alt) img = alt;

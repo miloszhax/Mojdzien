@@ -63,7 +63,10 @@ const fold = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u
 
 export function parseDelivery(v: unknown): number | null {
   if (typeof v !== "string" || !v.trim()) return null;
-  const t = fold(v);
+  // „Darmowy zwrot · Dostawa 15 zł” to nie darmowa dostawa: patrzymy tylko na części o dostawie, jeśli są
+  const parts = fold(v).split(/\s*·\s*/);
+  const dl = parts.filter((x) => /dostaw|wysyl|przesyl|kurier|shipping|delivery/.test(x));
+  const t = (dl.length ? dl : parts.filter((x) => !/zwrot|return/.test(x))).join(" · ");
   if (/bezplatn|darmow|gratis|free/.test(t)) return 0;
   const m = t.match(/(\d[\d\s\u00a0]*(?:[.,]\d{1,2})?)\s*(?:zl|pln)/);
   if (!m) return null;
@@ -240,7 +243,7 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
     const img = typeof o.thumbnail === "string" && /^https:\/\//.test(o.thumbnail) ? o.thumbnail : "";
     const k = typeof o.immersive_product_page_token === "string" && o.immersive_product_page_token.length < 4000 ? o.immersive_product_page_token : "";
-    out.push({ t, s: typeof o.source === "string" ? o.source.slice(0, 60) : "", p, d: parseDelivery(o.delivery), u, img, sc, ...(k ? { k } : {}) });
+    out.push({ t, s: typeof o.source === "string" ? o.source.slice(0, 60) : "", p, d: parseDelivery(o.delivery) ?? parseDelivery([o.tag, o.snippet, ...(Array.isArray(o.extensions) ? o.extensions : [])].filter((x) => typeof x === "string" && /dostaw|wysyl|wysył|shipping|delivery/i.test(x)).join(" · ")), u, img, sc, ...(k ? { k } : {}) });
   }
   const best = out.length ? Math.max(...out.map((o) => o.sc)) : 0;
   const min = limit > 8 ? 0 : Math.min(best, 0.6); // przy dokładaniu sklepów filtruje sameModel
@@ -331,7 +334,7 @@ export function pickStores(raw: unknown[]): Offer[] {
     const tags = (Array.isArray(o.tags) ? o.tags : []).filter((x) => typeof x === "string").join(" ");
     if (isUsed({ source: s, title: det + " " + tags }) || /[\u3040-\u9fff\uac00-\ud7af]/.test(s)) continue;
     const tot = typeof o.extracted_total === "number" && o.extracted_total >= p ? o.extracted_total : NaN;
-    const d = Number.isFinite(tot) ? Math.round((tot - p) * 100) / 100 : parseDelivery(o.shipping) ?? parseDelivery(det);
+    const d = Number.isFinite(tot) ? Math.round((tot - p) * 100) / 100 : parseDelivery(o.shipping) ?? parseDelivery(det) ?? parseDelivery(/dostaw|wysyl|wysył|shipping|delivery/i.test(tags) ? tags : "");
     const title = typeof o.title === "string" ? o.title : "";
     // cena przed promocją, gdy sklep ją podaje (Kamil 2026-12-15: pokazywać promocje)
     const op = typeof o.extracted_original_price === "number" && o.extracted_original_price > p * 1.01 && o.extracted_original_price < p * 5 ? o.extracted_original_price : undefined;

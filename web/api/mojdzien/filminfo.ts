@@ -143,10 +143,32 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
   return { img, qid: String(ok.pageprops?.wikibase_item || ""), title: String(ok.title || "") };
 }
 
-async function ratings(qid: string): Promise<Record<string, string>> {
-  if (!/^Q\d+$/.test(qid)) return {};
+type Ser = { id: string; name: string };
+/** Zbyt szerokie „serie” (całe uniwersum, fazy MCU), które skleiłyby różne filmy w jedną grupę. */
+const WIDE_SER = /phase|faza|universe|uniwersum|cinematic|extended|franchise film|disney|pixar|marvel studios|dc films|animated|animowan/i;
+
+/** Oceny (P444) i serie (P179 „część serii”, Kamil 2026-12-16: „Szybko i wściekle” i „Za szybcy, za wściekli” mają być w grupie Szybcy i wściekli). */
+async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[] }> {
+  if (!/^Q\d+$/.test(qid)) return { r: {}, ser: [] };
   const d = await getJson(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`);
   const e = d?.entities?.[qid];
+  const ids = [...new Set(((e?.claims?.P179 ?? []) as any[]).map((c) => String(c?.mainsnak?.datavalue?.value?.id || "")).filter((x) => /^Q\d+$/.test(x)))].slice(0, 6);
+  let ser: Ser[] = [];
+  if (ids.length) {
+    try {
+      const sp = new URLSearchParams({ action: "wbgetentities", format: "json", ids: ids.join("|"), props: "labels", languages: "pl|en" });
+      const L = await getJson(`https://www.wikidata.org/w/api.php?${sp}`);
+      ser = ids
+        .map((id) => ({ id, name: String(L?.entities?.[id]?.labels?.pl?.value || L?.entities?.[id]?.labels?.en?.value || "").slice(0, 80) }))
+        .filter((x) => x.name && !WIDE_SER.test(x.name) && !WIDE_SER.test(String(L?.entities?.[x.id]?.labels?.en?.value || "")));
+    } catch {
+      /* bez nazw serii */
+    }
+  }
+  return { r: ratingsOf(e), ser };
+}
+
+function ratingsOf(e: any): Record<string, string> {
   const best: Record<string, { v: string; t: string }> = {};
   for (const c of (e?.claims?.P444 ?? []) as any[]) {
     const v = String(c?.mainsnak?.datavalue?.value ?? "").trim();
@@ -208,11 +230,12 @@ export async function GET(req: Request): Promise<Response> {
     }
   }
   let r: Record<string, string> = {};
+  let ser: Ser[] = [];
   try {
-    r = await ratings(page.qid);
+    ({ r, ser } = await wikidata(page.qid));
   } catch {
     /* bez ocen */
   }
-  console.log("filminfo", t || o, y, page.img ? "img" : "-", Object.keys(r).join(",") || "-");
-  return json({ img: page.img, ratings: r, ...(seasons ? { seasons } : {}) });
+  console.log("filminfo", t || o, y, page.img ? "img" : "-", Object.keys(r).join(",") || "-", ser.map((x) => x.name).join("|"));
+  return json({ img: page.img, ratings: r, ser, ...(seasons ? { seasons } : {}) });
 }

@@ -2722,7 +2722,8 @@ async function flSearch(){
 }
 /* lista wyników zostaje po dodaniu (Kamil 2026-12-08): dodane części mają znaczek, wybrana jest następna */
 const flHas=x=>data.films.some(f=>f.title.toLowerCase()===String(x.title||'').toLowerCase()&&(!x.year||!f.year||+f.year===+x.year));
-const flInfoOf=x=>x&&x.info?{pub:x.info.ratings||{},img:x.info.img||''}:{};
+const flSerOf=j=>(Array.isArray(j&&j.ser)?j.ser:[]).filter(x=>x&&/^Q\d+$/.test(x.id)).slice(0,6).map(x=>({id:String(x.id),name:String(x.name||'').slice(0,80)}));
+const flInfoOf=x=>x&&x.info?{pub:x.info.ratings||{},img:x.info.img||'',ser:x.info.ser||[]}:{};
 const flGet=x=>data.films.find(f=>f.title.toLowerCase()===String(x.title||'').toLowerCase()&&(!x.year||!f.year||+f.year===+x.year));
 function flPicks(note,sel){$('#flHint').innerHTML=(note?esc(note):'')+(flFound.length?'<div class="flPick">'+flFound.map((x,i)=>{const f=flGet(x);
  return`<div class="flRow">${flPosHtml(x)}<div class="flRowB"><button type="button" data-pick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)}${x.original&&x.original.toLowerCase()!==x.title.toLowerCase()?` <small>(${esc(x.original)})</small>`:''} <small>${esc([x.year,x.type==='serial'?'serial':'film',x.director].filter(Boolean).join(' · '))}</small>${x.info&&flPubTxt(x.info.ratings)?`<small class="flPub">⭐ ${esc(flPubTxt(x.info.ratings))}</small>`:''}</button>
@@ -2733,13 +2734,13 @@ function flPosHtml(x){if(!grWeb())return'';const u=x.info?zmSafe(x.info.img):'';
  return`<div class="flPos">${u?`<img src="${esc(u)}" alt="Powiększ plakat" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:x.info?'🎬':'<span class="flLoad"></span>'}</div>`}
 function flInfoLoad(){if(!grWeb())return;flFound.forEach((x,i)=>{if(x.info||x.infoP)return;
  const sp=new URLSearchParams({t:x.title,o:x.original||'',y:x.year||'',s:x.type==='serial'?'1':'0'});
- x.infoP=fetch('/api/mojdzien/filminfo?v=4&'+sp,{cache:'force-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{x.info={img:String(j.img||''),ratings:j.ratings||{}};if(+j.seasons>0&&x.type==='serial'&&+x.seasons!==+j.seasons){x.seasons=+j.seasons;const sm=$('#flHint [data-pick="'+i+'"] small:not(.flPub)');if(sm&&flFound[i]===x)sm.textContent=[x.year,'serial ('+x.seasons+' sez.)',x.director].filter(Boolean).join(' · ')}
+ x.infoP=fetch('/api/mojdzien/filminfo?v=5&'+sp,{cache:'force-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{x.info={img:String(j.img||''),ratings:j.ratings||{},ser:flSerOf(j)};if(+j.seasons>0&&x.type==='serial'&&+x.seasons!==+j.seasons){x.seasons=+j.seasons;const sm=$('#flHint [data-pick="'+i+'"] small:not(.flPub)');if(sm&&flFound[i]===x)sm.textContent=[x.year,'serial ('+x.seasons+' sez.)',x.director].filter(Boolean).join(' · ')}
   const row=$('#flHint [data-pick="'+i+'"]');if(!row||flFound[i]!==x)return;const R=row.closest('.flRow');R.querySelector('.flPos').outerHTML=flPosHtml(x);
   const t=flPubTxt(x.info.ratings);if(t&&!R.querySelector('.flPub'))row.insertAdjacentHTML('beforeend',`<small class="flPub">⭐ ${esc(t)}</small>`)})})}
 // przycisk przy każdym wyniku: dodaje od razu do wybranej kategorii (albo przenosi, jeśli już jest)
 function flAddTo(x,watched){let f=flGet(x);const lab=watched?'„Obejrzane”':'„Chcę obejrzeć”';
  if(f){if(!!f.watched===watched){showToastPlain('„'+f.title+'” już jest w '+lab);return}f.watched=watched;if(watched)f.now=0;save('films',f);renderAll();showToastPlain('Przeniesiono „'+f.title+'” do '+lab);return}
- f={id:'f'+newId(),title:x.title,type:x.type==='serial'?'serial':'film',year:x.year||null,director:x.director||'',runtime:x.runtime||null,platforms:(x.platforms||[]).slice(0,8),note:'',seasons:x.seasons||null,original:x.original||'',watched,created:Date.now(),fi:4,...flInfoOf(x)};
+ f={id:'f'+newId(),title:x.title,type:x.type==='serial'?'serial':'film',year:x.year||null,director:x.director||'',runtime:x.runtime||null,platforms:(x.platforms||[]).slice(0,8),note:'',seasons:x.seasons||null,original:x.original||'',watched,created:Date.now(),fi:5,...flInfoOf(x)};
  data.films.push(f);save('films',f);renderAll();showToastPlain('Dodano „'+f.title+'” do '+lab)}
 $('#flHint').addEventListener('click',e=>{const z=e.target.closest('[data-zoom]');if(z){const r=z.closest('.flRow'),b=r&&r.querySelector('[data-pick]'),x=b&&flFound[+b.dataset.pick];if(x&&x.info)zmShow(x.info.img,x.title);return}
  const t=e.target.closest('[data-to]');if(t){const x=flFound[+t.dataset.i];if(!x)return;flAddTo(x,t.dataset.to==='done');const cur=$('#flHint .flPick [aria-pressed="true"][data-pick]');flPicks('',cur?+cur.dataset.pick:-1);return}
@@ -2784,16 +2785,30 @@ function flPart(f){for(const raw of [f.title,f.original]){const t=flNorm(raw).re
   if(!m)m=/\s(\d{1,2}|[ivx]{1,4})$/.exec(flNorm(raw).split(/\s*[:–—]\s*|\s+-\s+/)[0].replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim());
   if(m)return /\d/.test(m[1])?+m[1]:flRoman(m[1])}
  return null}
-function flWatchOrder(a){const idx=[],num=[];a.forEach((f,i)=>{const n=flPart(f);if(n){idx.push(i);num.push({f,n})}});
- num.sort((x,y)=>x.n-y.n||(+x.f.year||0)-(+y.f.year||0));const c=a.slice();idx.forEach((i,j)=>{c[i]=num[j].f});c.forEach((f,i)=>{a[i]=f})}
+/* Kolejność: każdy film dostaje klucz. Numer części, jeśli jest; film bez numeru = tuż po najwyższym kluczu filmów wydanych wcześniej
+   (Przebudzenie Mocy po VI, „Szybko i wściekle” (4) po „Za szybcy, za wściekli” (2)). Wyjątki fabularne, gdzie premiera ≠ akcja:
+   Tokio Drift dzieje się po 6. części, Hobbit przed Władcą Pierścieni, Fantastyczne zwierzęta przed Harrym Potterem,
+   Świątynia Zagłady przed Poszukiwaczami zaginionej Arki. */
+const FL_STORY=[[/tokyo drift|tokio drift/,()=>6.5],[/hobbit/,k=>-1+k/1000],[/fantastyczne zwierzeta|fantastic beasts/,k=>-1+k/1000],[/swiatynia zaglady|temple of doom/,k=>-0.5]];
+function flWatchOrder(a){let mx=-Infinity,e=0;const K=new Map();
+ for(const f of a){const n=flPart(f);let k=n!=null?n:(mx===-Infinity?0:mx)+(++e)/1000;mx=Math.max(mx,k);
+  const t=flNorm((f.title||'')+' '+(f.original||''));const st=FL_STORY.find(([r])=>r.test(t));K.set(f,st?st[1](k):k)}
+ a.sort((x,y)=>K.get(x)-K.get(y)||(+x.year||0)-(+y.year||0))}
+/* Grupy serii: wspólny początek tytułu ALBO ta sama seria w Wikidata (f.ser z filminfo, P179), bo polskie tytuły części
+   bywają zupełnie inne (Kamil 2026-12-16: „Szybko i wściekle”, „Za szybcy, za wściekli”, „Tożsamość Bourne'a” / „Jason Bourne”). */
 function flSeries(L,card){if(!L.length)return'';const two=b=>b.split(' ').slice(0,2).join(' '),cnt={};
  L.forEach(f=>{const k=two(flBase(f));cnt[k]=(cnt[k]||0)+1});
- const G=new Map(),solo=[];for(const f of L){const b=flBase(f),k2=two(b),k=cnt[k2]>1?k2:b;if(!G.has(k))G.set(k,[]);G.get(k).push(f)}
+ const P=new Map(),find=x=>{while(P.get(x)!==x){P.set(x,P.get(P.get(x)));x=P.get(x)}return x},
+  uni=(x,y)=>{for(const z of [x,y])if(!P.has(z))P.set(z,z);const rx=find(x),ry=find(y);if(rx!==ry)P.set(rx,ry)};
+ const tk=f=>{const b=flBase(f),k2=two(b);return't:'+(cnt[k2]>1?k2:b)};
+ L.forEach(f=>{uni('f:'+f.id,tk(f));(Array.isArray(f.ser)?f.ser:[]).forEach(x=>{if(x&&x.id)uni('f:'+f.id,'s:'+x.id)})});
+ const G=new Map(),solo=[];for(const f of L){const r=find('f:'+f.id);if(!G.has(r))G.set(r,[]);G.get(r).push(f)}
  const ser=[];for(const [k,a] of G){if(a.length>1)ser.push(a);else solo.push(a[0])}
- const yr=f=>+f.year||9999,name=a=>{const W=a.map(f=>f.title.split(/\s*[:–—]\s*|\s+-\s+/)[0].replace(/\s+(\d{1,2}|[IVX]{1,4})\s*$/,'').split(/\s+/));let n=0;while(W.every(w=>w[n]&&flNorm(w[n])===flNorm(W[0][n])))n++;
-  const w=W[0].slice(0,n);while(w.length>1&&/^(i|a|oraz|the|and|of|w|z)$/i.test(w[w.length-1]))w.pop();return w.join(' ')||W[0].join(' ')};
- ser.forEach(a=>{a.sort((x,y)=>yr(x)-yr(y)||(x.created||0)-(y.created||0));if(flOrd==='watch')flWatchOrder(a)});ser.sort((a,b)=>name(a).localeCompare(name(b),'pl'));
- return ser.map(a=>`<h3 class="shCat">🎬 ${esc(name(a))} <small>${a.length}</small></h3><ul>${a.map(card).join('')}</ul>`).join('')
+ const yr=f=>+f.year||9999,serName=a=>{const c={};a.forEach(f=>(Array.isArray(f.ser)?f.ser:[]).forEach(x=>{if(x&&x.name)c[x.name]=(c[x.name]||0)+1}));return Object.keys(c).sort((p,q)=>c[q]-c[p])[0]||''},
+  name=a=>{const W=a.map(f=>f.title.split(/\s*[:–—]\s*|\s+-\s+/)[0].replace(/\s+(\d{1,2}|[IVX]{1,4})\s*$/,'').split(/\s+/));let n=0;while(W.every(w=>w[n]&&flNorm(w[n])===flNorm(W[0][n])))n++;
+  const w=W[0].slice(0,n);while(w.length>1&&/^(i|a|oraz|the|and|of|w|z)$/i.test(w[w.length-1]))w.pop();return w.join(' ')||serName(a)||W[0].join(' ')};
+ ser.forEach(a=>{a.sort((x,y)=>yr(x)-yr(y)||(x.created||0)-(y.created||0));if(flOrd==='watch')flWatchOrder(a)});ser.forEach(a=>{a.nm=name(a)});ser.sort((a,b)=>a.nm.localeCompare(b.nm,'pl'));
+ return ser.map(a=>`<h3 class="shCat">🎬 ${esc(a.nm)} <small>${a.length}</small></h3><ul>${a.map(card).join('')}</ul>`).join('')
   +(solo.length?(ser.length?'<h3 class="shCat">🎞️ Pozostałe <small>'+solo.length+'</small></h3>':'')+`<ul>${solo.map(card).join('')}</ul>`:'')}
 /* starsze filmy bez plakatu: doczytaj raz plakat i oceny (po kilka naraz, zapisuje się w filmie) */
 let flBfBusy=false;
@@ -2807,9 +2822,9 @@ function flSeasonsHtml(f){const jw=()=>'https://www.justwatch.com/pl/wyszukiwani
   <div><a href="${esc(jw())}" target="_blank" rel="noopener">Wszystkie platformy i sezony w JustWatch</a></div>
   <small>Liczby sezonów na poszczególnych platformach nie da się pobrać za darmo, dlatego linki prowadzą do JustWatch, gdzie widać je przy każdej platformie (także „za dopłatą”).</small></div></div>`}
 // si=2: serial sprawdzony pod kątem aktualnej liczby sezonów i plakatu zamiast logo (Kamil 2026-12-09)
-async function flBackfill(){if(flBfBusy||!grWeb())return;const L=data.films.filter(f=>f.title&&(f.pub===undefined||(f.fi||0)<4||(f.type==='serial'&&(f.si||0)<2))).slice(0,6);if(!L.length)return;flBfBusy=true;
+async function flBackfill(){if(flBfBusy||!grWeb())return;const L=data.films.filter(f=>f.title&&(f.pub===undefined||(f.fi||0)<5||(f.type==='serial'&&(f.si||0)<2))).slice(0,6);if(!L.length)return;flBfBusy=true;
  await Promise.all(L.map(async f=>{try{const sp=new URLSearchParams({t:f.title,o:f.original||'',y:f.year||'',s:f.type==='serial'?'1':'0'});
-  const r=await fetch('/api/mojdzien/filminfo?v=4&'+sp,{cache:'force-cache'});const j=r.ok?await r.json():{};const R=j.ratings||{};if(Object.keys(R).length||f.pub===undefined)f.pub=R;if(j.img)f.img=String(j.img);if(+j.seasons>0)f.seasons=+j.seasons}catch(e){if(f.pub===undefined)f.pub={}}if(f.type==='serial')f.si=2;f.fi=4;save('films',f)}));
+  const r=await fetch('/api/mojdzien/filminfo?v=5&'+sp,{cache:'force-cache'});const j=r.ok?await r.json():{};const R=j.ratings||{};if(Object.keys(R).length||f.pub===undefined)f.pub=R;if(j.img)f.img=String(j.img);if(+j.seasons>0)f.seasons=+j.seasons;if(r.ok)f.ser=flSerOf(j)}catch(e){if(f.pub===undefined)f.pub={}}if(f.type==='serial')f.si=2;f.fi=5;save('films',f)}));
  flBfBusy=false;renderFilms();setTimeout(flBackfill,500)}
 function renderFilms(){
  if(!$('#flL'))return;const F=data.films,q=$('#flq').value.trim().toLowerCase();

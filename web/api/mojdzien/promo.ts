@@ -120,13 +120,13 @@ export function mtok(x: string): string[] {
   return fold(x)
     .replace(/\b\d+[.,]\d+\b/g, " ")
     .replace(/\b\d+\s?x\s?\d+\b/g, " ")
-    .replace(/\b(\d+)\s+(m|cm|mm|ml|l|g|kg|k|gb|tb|w|hz|szt|kaps|tabl)\b/g, "$1$2")
+    .replace(/\b(\d+)\s+(m|cm|mm|ml|l|g|kg|k|gb|tb|w|hz|szt|kaps|tabl|gbit|gbps|mbps|mb)\b/g, "$1$2")
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
 }
 /* Parametr z jednostką (5m, 500g, 1l, 128gb) wymagamy tylko, gdy oferta podaje tę samą jednostkę:
  * „Hama Kabel HDMI Ultra High Speed” bez długości w tytule zostaje, „… 3m” odpada. */
-const UNIT = /^\d+(m|cm|mm|ml|l|g|kg|k|gb|tb|mah|w|szt|kaps|tabl)$/;
+const UNIT = /^\d+(m|cm|mm|ml|l|g|kg|k|gb|tb|mah|w|hz|szt|kaps|tabl|gbit|gbps|mbps|mb)$/;
 export function unitOk(w: string, tset: Set<string>): boolean {
   const u = UNIT.exec(w);
   if (!u) return tset.has(w);
@@ -220,7 +220,7 @@ export function hasModel(q: string, title: string): boolean {
   const need = sc.length
     ? [...sc, ...qw.filter((w) => VARW.test(w))]
     : // wariant (wireless, pro…) wymagany tylko przy modelu z numerem (Aerox 3 Wireless); „kontroler Xbox bezprzewodowy” to nie wariant
-      qw.filter((w, i, a) => /\d/.test(w) || /\d/.test(a[i + 1] || "") || (VARW.test(w) && qw.some((x) => /\d/.test(x))));
+      qw.filter((w, i, a) => /\d/.test(w) || (/\d/.test(a[i + 1] || "") && !UNIT.test(a[i + 1])) || (VARW.test(w) && qw.some((x) => /\d/.test(x))));
   return need.every((w) => unitOk(w, tset));
 }
 

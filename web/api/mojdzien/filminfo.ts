@@ -106,7 +106,8 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
   const SEASON = /\b(season|sezon)\b/;
   const score = (p: any): number => {
     const t = norm(String(p.title || "")), b = bare(p.title);
-    if (SEASON.test(t)) return -1;
+    const par = norm((/\(([^)]*)\)\s*$/.exec(String(p.title || "")) || ["", ""])[1]);
+    if (SEASON.test(t) || NOT_FILM.test(par)) return -1;
     const img = p.thumbnail?.source && !LOGO.test(p.thumbnail.source) ? 0.5 : 0;
     if (b === want || (sub && b === sub) || (sub && b.endsWith(" " + sub))) return 3 + img;
     if (NOT_FILM.test(t)) return -1;

@@ -860,6 +860,7 @@ nav a{transition:background-color .25s,color .25s}
    </div>
   </form>
   <div class="tools"><input type="search" id="flq" placeholder="Szukaj na liście" aria-label="Szukaj filmów"></div>
+  <div class="row"><button type="button" id="flOrd" aria-label="Zmień kolejność części w seriach"></button></div>
   <div id="flL"></div>
  </section>
  <section id="s-ceny" hidden>
@@ -2732,13 +2733,13 @@ function flPosHtml(x){if(!grWeb())return'';const u=x.info?zmSafe(x.info.img):'';
  return`<div class="flPos">${u?`<img src="${esc(u)}" alt="Powiększ plakat" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:x.info?'🎬':'<span class="flLoad"></span>'}</div>`}
 function flInfoLoad(){if(!grWeb())return;flFound.forEach((x,i)=>{if(x.info||x.infoP)return;
  const sp=new URLSearchParams({t:x.title,o:x.original||'',y:x.year||'',s:x.type==='serial'?'1':'0'});
- x.infoP=fetch('/api/mojdzien/filminfo?v=3&'+sp,{cache:'force-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{x.info={img:String(j.img||''),ratings:j.ratings||{}};if(+j.seasons>0&&x.type==='serial'&&+x.seasons!==+j.seasons){x.seasons=+j.seasons;const sm=$('#flHint [data-pick="'+i+'"] small:not(.flPub)');if(sm&&flFound[i]===x)sm.textContent=[x.year,'serial ('+x.seasons+' sez.)',x.director].filter(Boolean).join(' · ')}
+ x.infoP=fetch('/api/mojdzien/filminfo?v=4&'+sp,{cache:'force-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({})).then(j=>{x.info={img:String(j.img||''),ratings:j.ratings||{}};if(+j.seasons>0&&x.type==='serial'&&+x.seasons!==+j.seasons){x.seasons=+j.seasons;const sm=$('#flHint [data-pick="'+i+'"] small:not(.flPub)');if(sm&&flFound[i]===x)sm.textContent=[x.year,'serial ('+x.seasons+' sez.)',x.director].filter(Boolean).join(' · ')}
   const row=$('#flHint [data-pick="'+i+'"]');if(!row||flFound[i]!==x)return;const R=row.closest('.flRow');R.querySelector('.flPos').outerHTML=flPosHtml(x);
   const t=flPubTxt(x.info.ratings);if(t&&!R.querySelector('.flPub'))row.insertAdjacentHTML('beforeend',`<small class="flPub">⭐ ${esc(t)}</small>`)})})}
 // przycisk przy każdym wyniku: dodaje od razu do wybranej kategorii (albo przenosi, jeśli już jest)
 function flAddTo(x,watched){let f=flGet(x);const lab=watched?'„Obejrzane”':'„Chcę obejrzeć”';
  if(f){if(!!f.watched===watched){showToastPlain('„'+f.title+'” już jest w '+lab);return}f.watched=watched;if(watched)f.now=0;save('films',f);renderAll();showToastPlain('Przeniesiono „'+f.title+'” do '+lab);return}
- f={id:'f'+newId(),title:x.title,type:x.type==='serial'?'serial':'film',year:x.year||null,director:x.director||'',runtime:x.runtime||null,platforms:(x.platforms||[]).slice(0,8),note:'',seasons:x.seasons||null,original:x.original||'',watched,created:Date.now(),...flInfoOf(x)};
+ f={id:'f'+newId(),title:x.title,type:x.type==='serial'?'serial':'film',year:x.year||null,director:x.director||'',runtime:x.runtime||null,platforms:(x.platforms||[]).slice(0,8),note:'',seasons:x.seasons||null,original:x.original||'',watched,created:Date.now(),fi:4,...flInfoOf(x)};
  data.films.push(f);save('films',f);renderAll();showToastPlain('Dodano „'+f.title+'” do '+lab)}
 $('#flHint').addEventListener('click',e=>{const z=e.target.closest('[data-zoom]');if(z){const r=z.closest('.flRow'),b=r&&r.querySelector('[data-pick]'),x=b&&flFound[+b.dataset.pick];if(x&&x.info)zmShow(x.info.img,x.title);return}
  const t=e.target.closest('[data-to]');if(t){const x=flFound[+t.dataset.i];if(!x)return;flAddTo(x,t.dataset.to==='done');const cur=$('#flHint .flPick [aria-pressed="true"][data-pick]');flPicks('',cur?+cur.dataset.pick:-1);return}
@@ -2768,17 +2769,30 @@ $('#flF').addEventListener('submit',e=>{
 });
 $('#flCancel').addEventListener('click',flResetForm);
 $('#flq').addEventListener('input',()=>renderFilms());
+$('#flOrd').addEventListener('click',()=>{flOrd=flOrd==='watch'?'rel':'watch';localStorage.setItem('moj-dzien-v1-flord',flOrd);renderFilms();showToastPlain(flOrd==='watch'?'Serie w kolejności oglądania (część I, II, III…)':'Serie w kolejności premier (wg roku)')});
 /* Serie (Kamil 2026-12-08): filmy o wspólnym początku tytułu (Iron Man, Iron Man 2...) razem, w serii wg roku premiery.
    Klucz: tytuł do „:” lub „ - ”, bez numeru części; serie łączą się po dwóch pierwszych słowach. */
 const flNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ł/g,'l').replace(/&/g,' i ');
 function flBase(f){let t=flNorm(f.title).split(/\s*[:–—]\s*|\s+-\s+/)[0];t=t.replace(/[^a-z0-9 ]+/g,' ').replace(/\s+(\d{1,2}|i{1,3}|iv|v|vi{0,3}|ix|x|czesc \S+)\s*$/,'').replace(/\s+/g,' ').trim();return t}
+/* Kolejność oglądania (Kamil 2026-12-16: Gwiezdne wojny są w kolejności wydania IV, V, VI, I, II, III, a ogląda się I–IX).
+   Części z numerem („część I”, „Episode IV”, „Iron Man 2”) idą po numerze, a filmy bez numeru zostają na swoim miejscu wg roku
+   (Przebudzenie Mocy po części VI; pierwszy „Iron Man” bez numeru przed „Iron Man 2”). Przełącznik #flOrd, zapamiętany na urządzeniu. */
+let flOrd=localStorage.getItem('moj-dzien-v1-flord')==='rel'?'rel':'watch';
+const flRoman=r=>{const V={i:1,v:5,x:10};let n=0;for(let i=0;i<r.length;i++){const a=V[r[i]],b=V[r[i+1]]||0;n+=a<b?-a:a}return n};
+function flPart(f){for(const raw of [f.title,f.original]){const t=flNorm(raw).replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ');if(!t.trim())continue;
+  let m=/\b(?:czesc|episode|epizod|part|rozdzial|chapter)\s+([ivx]{1,4}|\d{1,2})\b/.exec(t);
+  if(!m)m=/\s(\d{1,2}|[ivx]{1,4})$/.exec(flNorm(raw).split(/\s*[:–—]\s*|\s+-\s+/)[0].replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim());
+  if(m)return /\d/.test(m[1])?+m[1]:flRoman(m[1])}
+ return null}
+function flWatchOrder(a){const idx=[],num=[];a.forEach((f,i)=>{const n=flPart(f);if(n){idx.push(i);num.push({f,n})}});
+ num.sort((x,y)=>x.n-y.n||(+x.f.year||0)-(+y.f.year||0));const c=a.slice();idx.forEach((i,j)=>{c[i]=num[j].f});c.forEach((f,i)=>{a[i]=f})}
 function flSeries(L,card){if(!L.length)return'';const two=b=>b.split(' ').slice(0,2).join(' '),cnt={};
  L.forEach(f=>{const k=two(flBase(f));cnt[k]=(cnt[k]||0)+1});
  const G=new Map(),solo=[];for(const f of L){const b=flBase(f),k2=two(b),k=cnt[k2]>1?k2:b;if(!G.has(k))G.set(k,[]);G.get(k).push(f)}
  const ser=[];for(const [k,a] of G){if(a.length>1)ser.push(a);else solo.push(a[0])}
  const yr=f=>+f.year||9999,name=a=>{const W=a.map(f=>f.title.split(/\s*[:–—]\s*|\s+-\s+/)[0].replace(/\s+(\d{1,2}|[IVX]{1,4})\s*$/,'').split(/\s+/));let n=0;while(W.every(w=>w[n]&&flNorm(w[n])===flNorm(W[0][n])))n++;
   const w=W[0].slice(0,n);while(w.length>1&&/^(i|a|oraz|the|and|of|w|z)$/i.test(w[w.length-1]))w.pop();return w.join(' ')||W[0].join(' ')};
- ser.forEach(a=>a.sort((x,y)=>yr(x)-yr(y)||(x.created||0)-(y.created||0)));ser.sort((a,b)=>name(a).localeCompare(name(b),'pl'));
+ ser.forEach(a=>{a.sort((x,y)=>yr(x)-yr(y)||(x.created||0)-(y.created||0));if(flOrd==='watch')flWatchOrder(a)});ser.sort((a,b)=>name(a).localeCompare(name(b),'pl'));
  return ser.map(a=>`<h3 class="shCat">🎬 ${esc(name(a))} <small>${a.length}</small></h3><ul>${a.map(card).join('')}</ul>`).join('')
   +(solo.length?(ser.length?'<h3 class="shCat">🎞️ Pozostałe <small>'+solo.length+'</small></h3>':'')+`<ul>${solo.map(card).join('')}</ul>`:'')}
 /* starsze filmy bez plakatu: doczytaj raz plakat i oceny (po kilka naraz, zapisuje się w filmie) */
@@ -2793,13 +2807,14 @@ function flSeasonsHtml(f){const jw=()=>'https://www.justwatch.com/pl/wyszukiwani
   <div><a href="${esc(jw())}" target="_blank" rel="noopener">Wszystkie platformy i sezony w JustWatch</a></div>
   <small>Liczby sezonów na poszczególnych platformach nie da się pobrać za darmo, dlatego linki prowadzą do JustWatch, gdzie widać je przy każdej platformie (także „za dopłatą”).</small></div></div>`}
 // si=2: serial sprawdzony pod kątem aktualnej liczby sezonów i plakatu zamiast logo (Kamil 2026-12-09)
-async function flBackfill(){if(flBfBusy||!grWeb())return;const L=data.films.filter(f=>f.title&&(f.pub===undefined||(f.type==='serial'&&(f.si||0)<2))).slice(0,6);if(!L.length)return;flBfBusy=true;
+async function flBackfill(){if(flBfBusy||!grWeb())return;const L=data.films.filter(f=>f.title&&(f.pub===undefined||(f.fi||0)<4||(f.type==='serial'&&(f.si||0)<2))).slice(0,6);if(!L.length)return;flBfBusy=true;
  await Promise.all(L.map(async f=>{try{const sp=new URLSearchParams({t:f.title,o:f.original||'',y:f.year||'',s:f.type==='serial'?'1':'0'});
-  const r=await fetch('/api/mojdzien/filminfo?v=3&'+sp,{cache:'force-cache'});const j=r.ok?await r.json():{};f.pub=j.ratings||{};if(j.img)f.img=String(j.img);if(+j.seasons>0)f.seasons=+j.seasons}catch(e){if(f.pub===undefined)f.pub={}}if(f.type==='serial')f.si=2;save('films',f)}));
+  const r=await fetch('/api/mojdzien/filminfo?v=4&'+sp,{cache:'force-cache'});const j=r.ok?await r.json():{};const R=j.ratings||{};if(Object.keys(R).length||f.pub===undefined)f.pub=R;if(j.img)f.img=String(j.img);if(+j.seasons>0)f.seasons=+j.seasons}catch(e){if(f.pub===undefined)f.pub={}}if(f.type==='serial')f.si=2;f.fi=4;save('films',f)}));
  flBfBusy=false;renderFilms();setTimeout(flBackfill,500)}
 function renderFilms(){
  if(!$('#flL'))return;const F=data.films,q=$('#flq').value.trim().toLowerCase();
  if(!flEdit)$('#flBtn').textContent=flAddLabel();setTimeout(flBackfill,800);
+ $('#flOrd').textContent=flOrd==='watch'?'🎬 Serie: kolejność oglądania':'📅 Serie: kolejność premier';
  const nT=F.filter(f=>!f.watched).length,nD=F.length-nT;
  $('#flSeg').querySelectorAll('[data-fv]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.fv===flView));b.textContent=(b.dataset.fv==='todo'?'🍿 Chcę obejrzeć':'✓ Obejrzane')+' ('+(b.dataset.fv==='todo'?nT:nD)+')'});
  if(!F.length){$('#flL').innerHTML='<div class="empty"><b>'+(flView==='done'?'Obejrzane':'Chcę obejrzeć')+'</b>Wpisz tytuł filmu lub serialu, a rok, reżyser, czas trwania i platforma uzupełnią się same.</div>';return}

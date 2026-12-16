@@ -75,7 +75,7 @@ async function infoboxSeasons(lang: "en" | "pl", title: string): Promise<number 
 
 /** Strony, które nie są samym filmem/serialem: gry, książki, ścieżki dźwiękowe, całe serie (Kamil 2026-12-16: „Imperium kontratakuje” dostało grę na Atari, „Powrót Jedi” logo serii). */
 const NOT_FILM =
-  /\b(video ?game|game|soundtrack|novel|novelization|comic|comics|album|book|franchise|trilogy|saga|media|character|list of|gra( komputerowa| wideo)?|powiesc|komiks|sciezka|seria|trylogia|lista|postac)\b/;
+  /\b(video ?game|game|soundtrack|score|novel|novelization|comic|comics|album|book|franchise|trilogy|saga|media|character|list of|gra( komputerowa| wideo)?|powiesc|komiks|sciezka|seria|trylogia|lista|postac)\b/;
 const bare = (title: string) => norm(String(title || "").replace(/\s*\([^)]*\)\s*$/, ""));
 
 async function searchPages(lang: "en" | "pl", q: string): Promise<any[]> {

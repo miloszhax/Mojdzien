@@ -1876,8 +1876,8 @@ function grFreeRender(){
  const head=`<div class="frBar"><p class="lbl">Gry za darmo na zawsze, gdy odbierzesz je przed końcem. „Odbierz” otwiera sklep, tam klikasz „Pobierz” lub „Dodaj do konta”.${grFree?' Sprawdzone '+new Date(grFree.at).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})+'.':''}</p><button type="button" class="grBought" id="frRe">${grFreeBusy?'⏳ Sprawdzam…':'🔄 Odśwież'}</button>${bell}</div>`;
  if(!all.length){$('#grL').innerHTML=head+'<p class="empty">'+(grFreeBusy?'Sprawdzam Steam, Epic Games, GOG i EA app…':grFreeErr?'Nie udało się sprawdzić sklepów. Spróbuj „Odśwież” za chwilę.':'Teraz nic nie jest za darmo na Steam, Epic Games, GOG ani EA app (także do przetestowania). Zajrzyj później. 🎁')+'</p>';return}
  const fail=(grFree.failed||[]).length?`<p class="lbl">Nie udało się sprawdzić: ${esc(grFree.failed.join(', '))}.</p>`:'';
- $('#grL').innerHTML=head+fail+by.map(([st,L])=>`<h2>🎁 ${esc(st)} <small>${L.length}</small></h2>${L.length?`<ul>${L.map(frCard).join('')}</ul>`:'<p class="empty">Teraz nic za darmo.</p>'}`).join('')
-  +`<h2>🧪 Do przetestowania za darmo <small>${tri.length}</small></h2>${tri.length?`<ul>${tri.map(frCard).join('')}</ul>`:'<p class="empty">Teraz nie ma darmowych weekendów ani otwartych bet.</p>'}`
+ $('#grL').innerHTML=head+fail+by.filter(([st,L])=>L.length).map(([st,L])=>`<h2>🎁 ${esc(st)} <small>${L.length}</small></h2><ul>${L.map(frCard).join('')}</ul>`).join('')
+  +(tri.length?`<h2>🧪 Do przetestowania za darmo <small>${tri.length}</small></h2><ul>${tri.map(frCard).join('')}</ul>`:'')
   +(soon.length?`<h2>⏳ Wkrótce za darmo <small>${soon.length}</small></h2><ul>${soon.map(frCard).join('')}</ul>`:'');
 }
 async function grFreeBell(){if(!szWeb())return;try{grFreeW=!!(await cvx.query(convex.anyApi.push.freeWatching,{token:webUser.token}))}catch(e){grFreeW=false}if(grView==='free')renderGry()}

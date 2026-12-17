@@ -1870,7 +1870,7 @@ function frCard(f){const own=frHave(f);
 function grFreeRender(){
  if(!grWeb()){$('#grL').innerHTML='<p class="empty">Darmowe gry widać na stronie po zalogowaniu (potrzebny internet).</p>';return}
  grFreeLoad(false);
- const all=(grFree&&grFree.items)||[],now=all.filter(f=>!f.soon&&!f.trial),soon=all.filter(f=>f.soon),tri=all.filter(f=>f.trial&&!f.soon);
+ const nowMs=Date.now(),all=((grFree&&grFree.items)||[]).filter(f=>f.soon||!f.until||f.until>nowMs),now=all.filter(f=>!f.soon&&!f.trial),soon=all.filter(f=>f.soon),tri=all.filter(f=>f.trial&&!f.soon);
  const ORD=['Epic Games','Steam','GOG','EA app'],by=ORD.map(st=>[st,now.filter(f=>f.store===st)]);
  const bell=szWeb()?`<button type="button" class="grBought" id="frBell">${grFreeW?'🔕 Nie powiadamiaj':'🔔 Powiadamiaj o nowych'}</button>`:'';
  const head=`<div class="frBar"><p class="lbl">Gry za darmo na zawsze, gdy odbierzesz je przed końcem. „Odbierz” otwiera sklep, tam klikasz „Pobierz” lub „Dodaj do konta”.${grFree?' Sprawdzone '+new Date(grFree.at).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})+'.':''}</p><button type="button" class="grBought" id="frRe">${grFreeBusy?'⏳ Sprawdzam…':'🔄 Odśwież'}</button>${bell}</div>`;
@@ -1887,7 +1887,7 @@ function renderGry(){
  data.games.forEach(g=>{if(/^\s*steam\s*$/i.test(String(g.platform||''))){g.platform='PC';if(!g.launcher)g.launcher='Steam';save('games',g)}});
  const G=data.games,q=$('#grq').value.trim().toLowerCase(),n={buy:0,todo:0,done:0};G.forEach(g=>n[grIn(g)]++);
  const NAMES={buy:'🛒 Chcę kupić',todo:'🎮 Chcę przejść',done:'🏆 Ukończone'};
- const frN=grFree?grFree.items.filter(f=>!f.soon).length:0;NAMES.free='🎁 Darmowe teraz';n.free=frN;
+ const frN=grFree?grFree.items.filter(f=>!f.soon&&(!f.until||f.until>Date.now())).length:0;NAMES.free='🎁 Darmowe teraz';n.free=frN;
  $('#grSeg').querySelectorAll('[data-gv]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.gv===grView));b.textContent=NAMES[b.dataset.gv]+(b.dataset.gv!=='free'||grFree?' ('+n[b.dataset.gv]+')':'')});
  const frV=grView==='free';if(!frV&&grWeb())setTimeout(()=>grFreeLoad(false),2000);$('#grF').hidden=frV;$('#s-gry .tools').hidden=frV;if(frV){$('#grPInfo').hidden=true;if(grFreeW===null){grFreeW=false;grFreeBell()}grFreeRender();return}
  if(!grEdit)$('#grBtn').textContent=grLabel();$('#grRL').hidden=grView==='buy';if(!grEdit)$('#grDL').hidden=grView!=='done';$('#grNowL').hidden=grView!=='todo';

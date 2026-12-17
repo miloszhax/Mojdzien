@@ -348,7 +348,6 @@ export function stockFromHtml(html: string): number | undefined {
   const n = m ? +m[1] : 0;
   return n > 0 && n < 50 ? n : undefined;
 }
-let DBG: string[] | null = null;
 async function addPageStock(stores: Offer[]): Promise<Offer[]> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 6000);
@@ -366,10 +365,8 @@ async function addPageStock(stores: Offer[]): Promise<Offer[]> {
               Accept: "text/html",
             },
           });
-          if (DBG) DBG.push(o.s + " " + r.status + " " + (r.headers.get("content-type") || ""));
           if (!r.ok || !/html/.test(r.headers.get("content-type") || "")) return o;
           const html = (await r.text()).slice(0, 1_500_000);
-          if (DBG) { const i = html.search(/pozosta|zosta\S{0,3} \d|inventoryLevel|sztuk/i); DBG.push(o.s + " len " + html.length + " @" + i + " " + (i >= 0 ? html.slice(Math.max(0, i - 80), i + 120) : "")); }
           const n = stockFromHtml(html);
           return n ? { ...o, n } : o;
         } catch {
@@ -506,7 +503,7 @@ async function sklepy(tok: string, name: string): Promise<Response> {
     }
     stores = await addPageStock(stores);
     return Response.json(
-      { stores, checked: Date.now(), dbg: DBG },
+      { stores, checked: Date.now() },
       { headers: { "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },
     );
   } catch {
@@ -519,7 +516,6 @@ export async function GET(request: Request): Promise<Response> {
   if (tok !== null) {
     if (!tok || tok.length > 4000 || /[\s<>"]/.test(tok)) return json({ error: "zle-dane" }, 400);
     const name = (new URL(request.url).searchParams.get("q") || "").normalize("NFC").trim().replace(/\s+/g, " ").slice(0, 160);
-    DBG = new URL(request.url).searchParams.get("dbg") ? [] : null;
     return sklepy(tok, name);
   }
   const cq = new URL(request.url).searchParams.get("ceny");

@@ -501,14 +501,35 @@ async function gogInfo(title: string): Promise<GogProduct | null> {
     return null;
   }
 }
+const baseT = (t: string) => t.replace(/\s*[-–—:]?\s*\b(deluxe|ultimate|gold|complete|definitive|standard|premium|game of the year|goty|digital|special|enhanced|remastered)?\s*edition\b.*$/i, "").replace(/\s*[-–—:]\s*(goty|deluxe)$/i, "").trim() || t;
 async function steamInfo(title: string): Promise<SteamDetails | null> {
   try {
-    const s = (await getT(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&cc=pl&l=polish`, 7000)) as { items?: SteamItem[] };
-    const n = normT(title);
-    const it = (s.items || []).find((x) => normT(x.name) === n);
+    const n = normT(title), b = normT(baseT(title));
+    const s = (await getT(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(baseT(title))}&cc=pl&l=polish`, 7000)) as { items?: SteamItem[] };
+    const L = s.items || [];
+    const it = L.find((x) => normT(x.name) === n) || L.find((x) => normT(x.name) === b) || L.find((x) => normT(baseT(x.name)) === b);
     return it ? await steamDetails(it.id) : null;
   } catch {
     return null;
+  }
+}
+/** Twórcy z Wikidata (gra wideo Q7889, twórca P178), gdy Steam nie zna gry. */
+async function wikiDevs(title: string): Promise<string> {
+  try {
+    const t = baseT(title), n = normT(t);
+    const s = (await getT(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(t)}&language=en&uselang=pl&type=item&limit=7&format=json`, 7000)) as { search?: { id: string; label?: string }[] };
+    const ids = (s.search || []).filter((x) => normT(x.label || "") === n).map((x) => x.id).slice(0, 5);
+    if (!ids.length) return "";
+    type Cl = Record<string, { mainsnak?: { datavalue?: { value?: { id?: string } } } }[]>;
+    const e = (await getT(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${ids.join("|")}&props=claims&format=json`, 7000)) as { entities?: Record<string, { claims?: Cl }> };
+    const val = (c: Cl | undefined, p: string) => (c?.[p] || []).map((x) => x.mainsnak?.datavalue?.value?.id).filter((x): x is string => !!x);
+    const game = ids.map((id) => e.entities?.[id]?.claims).find((c) => val(c, "P31").includes("Q7889") && (val(c, "P178").length || val(c, "P123").length));
+    const dv = game ? (val(game, "P178").length ? val(game, "P178") : val(game, "P123")).slice(0, 3) : [];
+    if (!dv.length) return "";
+    const l = (await getT(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${dv.join("|")}&props=labels&languages=pl|en&format=json`, 7000)) as { entities?: Record<string, { labels?: Record<string, { value: string }> }> };
+    return dv.map((id) => l.entities?.[id]?.labels?.pl?.value || l.entities?.[id]?.labels?.en?.value || "").filter(Boolean).join(", ");
+  } catch {
+    return "";
   }
 }
 
@@ -598,6 +619,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     items.filter((g) => !g.dev || !g.normal).map(async (g) => {
       const s = await steamInfo(g.title);
       if (!g.dev) g.dev = (s?.developers || []).join(", ") || (s?.publishers || []).join(", ");
+      if (!g.dev) g.dev = await wikiDevs(g.title);
       if (!g.normal && s?.price_overview) g.normal = s.price_overview.initial / 100;
     }),
   );

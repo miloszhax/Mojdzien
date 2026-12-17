@@ -353,6 +353,9 @@ type FreeGame = {
   from?: number; // ms, tylko „Wkrótce za darmo”
   normal: number; // zwykła cena w zł, 0 = nieznana
   soon?: boolean;
+  trial?: boolean; // tylko do przetestowania (darmowy weekend), nie zostaje na koncie
+  sale?: number; // obecna cena w promocji (zł), gdy niższa od zwykłej
+  salePct?: number;
 };
 
 async function getT(url: string, ms = 9000, headers: Record<string, string> = {}): Promise<unknown> {
@@ -474,6 +477,38 @@ async function steamFree(): Promise<FreeGame[]> {
   });
 }
 
+/** Darmowe weekendy Steama (Kamil 2026-12-17: „gry, które można przetestować”, np. ARK).
+ *  IStoreQueryService/Query (bez klucza) zwraca przy grze pole free_weekend {start_time, end_time};
+ *  sprawdzamy 300 najpopularniejszych gier (sort 10 = bestsellery). */
+async function steamTrials(): Promise<FreeGame[]> {
+  type SI = { appid?: number; name?: string; free_weekend?: { start_time?: number; end_time?: number };
+    basic_info?: { developers?: { name: string }[]; publishers?: { name: string }[] };
+    best_purchase_option?: { final_price_in_cents?: string; original_price_in_cents?: string; discount_pct?: number } };
+  const page = async (start: number): Promise<SI[]> => {
+    const q = { query: { start, count: 100, sort: 10, filters: { released_only: true, type_filters: { include_games: true } } },
+      context: { language: "polish", country_code: "PL" }, data_request: { include_basic_info: true } };
+    const j = (await getT("https://api.steampowered.com/IStoreQueryService/Query/v1/?input_json=" + encodeURIComponent(JSON.stringify(q)), 12000)) as { response?: { store_items?: SI[] } };
+    return j?.response?.store_items || [];
+  };
+  const all = (await Promise.all([0, 100, 200].map((x) => page(x).catch(() => [] as SI[])))).flat();
+  const now = Date.now() / 1000, seen = new Set<number>();
+  return all
+    .filter((x) => x.appid && x.name && x.free_weekend && (x.free_weekend.end_time || 0) > now && (x.free_weekend.start_time || 0) <= now && !seen.has(x.appid) && seen.add(x.appid))
+    .map((x) => {
+      const b = x.best_purchase_option, fin = Number(b?.final_price_in_cents) / 100 || 0, orig = Number(b?.original_price_in_cents) / 100 || 0;
+      const bi = x.basic_info;
+      return {
+        id: "trial-steam-" + x.appid, store: "Steam" as const, title: x.name!, trial: true,
+        dev: (bi?.developers || []).map((d) => d.name).slice(0, 3).join(", ") || (bi?.publishers || []).map((d) => d.name).slice(0, 2).join(", "),
+        img: `https://cdn.cloudflare.steamstatic.com/steam/apps/${x.appid}/header.jpg`,
+        url: `https://store.steampowered.com/app/${x.appid}/`,
+        until: (x.free_weekend!.end_time || 0) * 1000,
+        normal: orig || fin,
+        ...(orig && fin && fin < orig ? { sale: fin, salePct: b?.discount_pct || Math.round((1 - fin / orig) * 100) } : {}),
+      };
+    });
+}
+
 type GogProduct = { id: string; slug?: string; title: string; coverHorizontal?: string; developers?: string[]; publishers?: string[]; storeLink?: string;
   price?: { baseMoney?: { amount?: string }; finalMoney?: { amount?: string } } | null };
 const GOG = "https://catalog.gog.com/v1/catalog?limit=48&countryCode=PL&currencyCode=PLN&locale=pl-PL&productType=in:game,pack";
@@ -557,7 +592,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
       return [];
     }
   };
-  const [epic, steam, gog, gpGog, gpEa, gpSteam, usd, gpEpic] = await Promise.all([
+  const [epic, steam, gog, gpGog, gpEa, gpSteam, usd, gpEpic, trials] = await Promise.all([
     safe("Epic Games", epicFree()),
     safe("Steam", steamFree()),
     safe("GOG", gogFree()),
@@ -566,6 +601,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     gamerpower("steam"),
     rateUsdPln(),
     gamerpower("epic-games-store"),
+    safe("Steam (do przetestowania)", steamTrials()),
   ]);
   const worth = (w?: string) => {
     const v = Number(String(w || "").replace(/[^0-9.]/g, ""));
@@ -614,7 +650,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     }),
   );
   // Twórcy dla gier, których źródło ich nie podało (Kamil: każda gra ma mieć twórców)
-  const items: FreeGame[] = [...epic, ...extraEpic, ...steam, ...gog, ...extraGog, ...ea];
+  const items: FreeGame[] = [...epic, ...extraEpic, ...steam, ...gog, ...extraGog, ...ea, ...trials];
   await Promise.all(
     items.filter((g) => !g.dev || !g.normal).map(async (g) => {
       const s = await steamInfo(g.title);
@@ -629,15 +665,6 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
 
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
-  if (sp.get("freedbg")) {
-    const out: Record<string, unknown> = {};
-    const gi = { ids: [{ appid: 2399830 }, { appid: 346110 }], context: { language: "polish", country_code: "PL" }, data_request: { include_basic_info: true } };
-    try { const r = await fetch("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" + encodeURIComponent(JSON.stringify(gi))); out.gi = r.status + " " + (await r.text()).slice(0, 2500); } catch (e) { out.gi = String(e); }
-    const q = { query: { start: 0, count: 50, sort: 10, filters: { released_only: true, type_filters: { include_games: true } } }, context: { language: "polish", country_code: "PL" }, data_request: { include_basic_info: true } };
-    try { const r = await fetch("https://api.steampowered.com/IStoreQueryService/Query/v1/?input_json=" + encodeURIComponent(JSON.stringify(q))); const t = await r.text(); out.q = r.status + " " + t.slice(0, 600) + " FW:" + (t.match(/free_weekend[^}]*}/g) || []).slice(0, 5).join(" | "); } catch (e) { out.q = String(e); }
-    try { const h = await (await fetch("https://store.steampowered.com/search/?specials=1&cc=pl&l=polish", { headers: { "User-Agent": BROWSER_UA } })).text(); out.filters = (h.match(/data-param="[^"]+"\s+data-value="[^"]+"[^>]*data-loc="[^"]*"/g) || []).slice(0, 80); } catch (e) { out.filters = String(e); }
-    return json(out);
-  }
   if (sp.get("free")) {
     try {
       const r = await freeAll();

@@ -650,7 +650,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
   // Epic: inne darmowe gry Epic (poza tygodniowymi), które zna GamerPower
   const epicT = new Set(epic.map((g) => normT(g.title)));
   const extraEpic = await Promise.all(
-    gpEpic.filter((x) => !epicT.has(normT(gpTitle(x.title)))).slice(0, 8).map(async (x) => {
+    gpEpic.filter((x) => !epicT.has(normT(gpTitle(x.title))) && /\bPC\b/.test(x.platforms || "PC") && !/\(mobile\)/i.test(x.title)).slice(0, 8).map(async (x) => {
       const t = gpTitle(x.title), s = await steamInfo(t);
       return {
         id: "epic-gp" + x.id, store: "Epic Games" as const, title: t,

@@ -62,7 +62,17 @@ async function tvmaze(name: string, year: string): Promise<{ img: string; season
   const today = new Date().toISOString().slice(0, 10);
   const started = (seasons ?? []).filter((x) => x?.premiereDate && String(x.premiereDate) <= today);
   // liczba odcinków w każdym sezonie (Kamil 2026-12-17: po rozwinięciu sezonów ile odcinków ma konkretny sezon)
-  const eps = started.map((x) => (Number(x?.episodeOrder) > 0 ? Number(x.episodeOrder) : 0));
+  // TVmaze nie zawsze podaje episodeOrder (My Hero Academia: sezony 4, 5, 7, 8), więc liczymy z listy odcinków
+  const per: Record<number, number> = {};
+  try {
+    for (const e of ((await getJson(`https://api.tvmaze.com/shows/${show.id}/episodes`)) ?? []) as any[]) {
+      const n = Number(e?.season);
+      if (n > 0 && e?.type !== "insignificant_special") per[n] = (per[n] || 0) + 1;
+    }
+  } catch {
+    /* tylko episodeOrder */
+  }
+  const eps = started.map((x) => Number(x?.episodeOrder) > 0 ? Number(x.episodeOrder) : per[Number(x?.number)] || 0);
   const img = String(show.image?.original || show.image?.medium || "");
   return { img: /^https:\/\/static\.tvmaze\.com\//.test(img) ? img : "", seasons: started.length, eps };
 }

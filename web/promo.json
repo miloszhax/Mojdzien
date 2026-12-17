@@ -1,27 +1,27 @@
 {
- "updated": "2026-12-16",
+ "updated": "2026-12-17",
  "checked": {
-  "Pandora": "2026-12-16",
-  "Etam": "2026-12-16",
-  "Allegro": "2026-12-16",
-  "Zalando": "2026-12-16",
-  "x-kom": "2026-12-16",
-  "Media Expert": "2026-12-16",
-  "RTV Euro AGD": "2026-12-16",
-  "Rossmann": "2026-12-16",
-  "Empik": "2026-12-16",
-  "Decathlon": "2026-12-16",
-  "IKEA": "2026-12-16",
-  "Komputronik": "2026-12-16",
-  "Reserved": "2026-12-16",
-  "H&M": "2026-12-16",
-  "Smyk": "2026-12-16",
-  "AliExpress": "2026-12-16",
-  "Temu": "2026-12-16",
-  "Instant gaming": "2026-12-16",
-  "McDonald's": "2026-12-16",
-  "Amazon": "2026-12-16",
-  "Ceneo": "2026-12-16"
+  "Pandora": "2026-12-17",
+  "Etam": "2026-12-17",
+  "Allegro": "2026-12-17",
+  "Zalando": "2026-12-17",
+  "x-kom": "2026-12-17",
+  "Media Expert": "2026-12-17",
+  "RTV Euro AGD": "2026-12-17",
+  "Rossmann": "2026-12-17",
+  "Empik": "2026-12-17",
+  "Decathlon": "2026-12-17",
+  "IKEA": "2026-12-17",
+  "Komputronik": "2026-12-17",
+  "Reserved": "2026-12-17",
+  "H&M": "2026-12-17",
+  "Smyk": "2026-12-17",
+  "AliExpress": "2026-12-17",
+  "Temu": "2026-12-17",
+  "Instant gaming": "2026-12-17",
+  "McDonald's": "2026-12-17",
+  "Amazon": "2026-12-17",
+  "Ceneo": "2026-12-17"
  },
  "items": [
   {
@@ -78,17 +78,16 @@
   },
   {
    "shop": "IKEA",
-   "what": "IKEA Family: niższe ceny na produkty świąteczne (do wyczerpania)",
-   "exp": "2026-12-31",
+   "what": "Oddaj i Zyskaj: 75 zł rabatu za oddanie używanych mebli (zakupy od 300 zł)",
+   "exp": "2027-01-31",
    "url": "https://www.ikea.com/pl/pl/offers/",
    "added": "2026-12-14"
   },
   {
    "shop": "IKEA",
-   "what": "Oddaj i Zyskaj: 75 zł rabatu za oddanie używanych mebli (zakupy od 300 zł)",
-   "exp": "2027-01-31",
-   "url": "https://www.ikea.com/pl/pl/offers/",
-   "added": "2026-12-14"
+   "what": "IKEA Family: 100 zł rabatu na szafę PAX po zaplanowaniu",
+   "exp": "2027-01-18",
+   "url": "https://www.ikea.com/pl/pl/offers/"
   }
  ]
 }

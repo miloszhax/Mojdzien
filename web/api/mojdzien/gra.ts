@@ -665,6 +665,13 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
 
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
+  if (sp.get("freedbg")) {
+    const out: Record<string, unknown> = {};
+    for (const u of ["giveaways?type=beta", "giveaways?platform=pc", "giveaways?platform=ubisoft", "giveaways?platform=xbox-one", "giveaways?platform=battlenet", "giveaways?platform=xbox-series-xs"]) {
+      try { const j = await getT("https://www.gamerpower.com/api/" + u); out[u] = Array.isArray(j) ? (j as GP[]).map((g) => [g.title, g.type, g.platforms, g.end_date, g.worth]) : j; } catch (e) { out[u] = String(e); }
+    }
+    return json(out);
+  }
   if (sp.get("free")) {
     try {
       const r = await freeAll();

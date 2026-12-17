@@ -8,4 +8,6 @@ crons.interval("powiadomienia", { minutes: 5 }, internal.pushNode.tick, {});
 crons.cron("ceny", "5 * * * *", internal.pushNode.pricesTick, {});
 // Darmowe gry: co 2 godziny sprawdza nowe darmowe gry (Steam, Epic, GOG, EA) i powiadamia chętnych.
 crons.cron("darmowe gry", "35 */2 * * *", internal.pushNode.freeTick, {});
+// Promocje gier z „Chcę kupić” (Kamil 2026-12-17): co 2 godziny, powiadomienie o nowej promocji lub niższej cenie.
+crons.cron("promocje gier", "50 */2 * * *", internal.pushNode.gamesTick, {});
 export default crons;

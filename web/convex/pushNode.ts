@@ -248,3 +248,62 @@ export const freeTick = internalAction({
     console.log("darmowe push", fresh.map((g) => g.id).join(","));
   },
 });
+
+// Gry, promocje (Kamil 2026-12-17): co 2 godziny (8:00–22:00 w Warszawie) sprawdza ceny gier z „Chcę kupić”
+// (Steam + najtańszy keyshop/sklep) i daje znać, gdy gra jest w promocji na Steamie albo jej cena jeszcze spadła.
+// Zapamiętana najniższa cena per profil w config "gameSeen:<profil>"; koniec promocji czyści wpis (następna promocja = nowe powiadomienie).
+export const gamesTick = internalAction({
+  args: {},
+  handler: async (ctx): Promise<void> => {
+    const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date());
+    if (hour < 8 || hour >= 22) return;
+    const all = await ctx.runQuery(internal.push.gameWatch, {});
+    if (!all.length) return;
+    const ids = [...new Set(all.flatMap((p) => p.games.map((g) => g.sid)))];
+    const px: Record<string, any> = {};
+    for (let i = 0; i < ids.length; i += 40) {
+      try {
+        const r = await fetch(SUBJECT + "/api/mojdzien/gra?dlcp=" + ids.slice(i, i + 40).join(","), { signal: AbortSignal.timeout(60_000) });
+        const j: any = await r.json().catch(() => ({}));
+        Object.assign(px, j.prices || {});
+      } catch (e) {
+        console.log("gry promo blad", String(e).slice(0, 120));
+      }
+    }
+    if (!Object.keys(px).length) return;
+    let keys: { pub: string; priv: string } | null = null;
+    for (const p of all) {
+      const name = "gameSeen:" + p.key;
+      const raw = await ctx.runQuery(internal.push.getConfig, { name });
+      let seen: Record<string, number> = {};
+      try { seen = raw ? JSON.parse(raw) : {}; } catch { seen = {}; }
+      const next: Record<string, number> = {};
+      const hits: { title: string; disc: number; steam: number; min: number; store: string; off: number }[] = [];
+      for (const g of p.games) {
+        const q = px[String(g.sid)];
+        if (!q) { if (seen[g.id]) next[g.id] = seen[g.id]; continue; }
+        const st = q.steam;
+        if (!st || !(st.discount > 0) || !(st.final > 0)) continue; // brak promocji na Steamie: zapominamy
+        const best = q.best && q.best.pln > 0 && q.best.pln < st.final ? q.best : null;
+        const min = best ? best.pln : st.final;
+        const reg = st.final / (1 - Math.min(st.discount, 99) / 100);
+        next[g.id] = seen[g.id] && seen[g.id] <= min ? seen[g.id] : min;
+        if (seen[g.id] && min > seen[g.id] - 0.5) continue; // już powiadomione, cena nie spadła
+        hits.push({ title: g.title, disc: st.discount, steam: st.final, min, store: best ? String(best.store) : "Steam", off: Math.round((1 - min / reg) * 100) });
+      }
+      await ctx.runMutation(internal.push.setConfig, { name, value: JSON.stringify(next) });
+      if (!hits.length) continue;
+      const subs = await ctx.runQuery(internal.push.subsFor, { key: p.key });
+      if (!subs.length) continue;
+      keys = keys || (await vapid(ctx));
+      hits.sort((a, b) => b.off - a.off);
+      const h = hits[0];
+      const title = hits.length === 1 ? "🔥 Promocja: " + h.title + " −" + h.disc + "%" : "🔥 " + hits.length + " gry z „Chcę kupić” w promocji";
+      const body = hits.length === 1
+        ? "Steam " + zl(h.steam) + (h.store !== "Steam" ? " · najtaniej " + zl(h.min) + " (" + h.store + ")" : "")
+        : hits.slice(0, 5).map((x) => x.title + " −" + x.disc + "%").join(", ").slice(0, 180);
+      for (const s of subs) await send(ctx, keys, s, { title, body, tag: "gp-" + p.key, url: "/#gry" });
+      console.log("gry promo push", p.key, hits.length);
+    }
+  },
+});

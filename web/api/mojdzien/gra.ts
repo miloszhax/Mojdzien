@@ -629,6 +629,22 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
 
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
+  if (sp.get("freedbg")) {
+    const out: Record<string, unknown> = {};
+    const C = { Cookie: "birthtime=0; wants_mature_content=1; lastagecheckage=1-0-1990" };
+    for (const id of [2399830, 346110]) {
+      try {
+        const r = await fetch(`https://store.steampowered.com/app/${id}/?cc=pl&l=polish`, { headers: { "User-Agent": BROWSER_UA, ...C } });
+        const h = await r.text();
+        const hits: string[] = [];
+        for (const re of [/darmo/gi, /free/gi, /DiscountCountdown/g, /weekend/gi]) { let m; let n = 0; while ((m = re.exec(h)) && n < 4) { hits.push(h.slice(Math.max(0, m.index - 250), m.index + 250).replace(/\s+/g, " ")); n++; } }
+        out["app" + id] = hits;
+      } catch (e) { out["app" + id] = String(e); }
+    }
+    try { const j = (await getT("https://store.steampowered.com/api/featuredcategories?cc=pl&l=polish")) as Record<string, { id?: string; name?: string; items?: { id: number; name: string }[] }>; out.fc = Object.values(j).filter((x) => x && typeof x === "object").map((x) => [x.id, x.name, (x.items || []).slice(0, 5).map((i) => i.name + ":" + i.id)]); } catch (e) { out.fc = String(e); }
+    try { const j = (await getT("https://store.steampowered.com/search/results/?query&start=0&count=30&tags=113&specials=1&infinite=1&cc=pl&l=polish")) as { results_html?: string }; out.s = (String(j.results_html || "").match(/<span class="title">[^<]+/g) || []).slice(0, 30); } catch (e) { out.s = String(e); }
+    return json(out);
+  }
   if (sp.get("free")) {
     try {
       const r = await freeAll();

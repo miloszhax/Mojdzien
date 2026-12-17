@@ -214,3 +214,27 @@ export const freeKeys = internalQuery({
   args: {},
   handler: async (ctx) => await freeList(ctx),
 });
+
+// Gry, promocje (Kamil 2026-12-17: „czemu nie dostałem powiadomienia o tych zniżkach”):
+// gry z „Chcę kupić” (Steam) u profili z włączonymi powiadomieniami.
+export const gameWatch = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const subs = await ctx.db.query("pushSubs").collect();
+    const keys = [...new Set(subs.map((s) => s.key))];
+    const out: { key: string; games: { id: string; title: string; sid: number }[] }[] = [];
+    for (const key of keys) {
+      const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
+      const G = Array.isArray((d?.data as any)?.games) ? (d!.data as any).games : [];
+      const games: { id: string; title: string; sid: number }[] = G.filter((g: any) => g && g.buy && !g.done && (!g.launcher || g.launcher === "Steam"))
+        .map((g: any): { id: string; title: string; sid: number } => {
+          const m = /store\.steampowered\.com\/app\/(\d+)/.exec(String(g.price?.steam?.url || ""));
+          return { id: String(g.id), title: String(g.title || "").slice(0, 80), sid: +g.sid || (m ? +m[1] : 0) };
+        })
+        .filter((g: { sid: number }) => g.sid > 0)
+        .slice(0, 40);
+      if (games.length) out.push({ key: String(key), games });
+    }
+    return out;
+  },
+});

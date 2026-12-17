@@ -13,12 +13,13 @@
 const UA = "mojdzien/1.0 (https://mojdzienn.vercel.app)";
 const BY: Record<string, "imdb" | "rt" | "mc"> = { Q37312: "imdb", Q105584: "rt", Q150248: "mc" };
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown, status = 200, short = false): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": status === 200 ? "public, s-maxage=604800, stale-while-revalidate=604800" : "no-store",
+      // short: Wikidata nie odpowiedziała (Kamil 2026-12-17: Jurassic Park bez serii przez tydzień w cache), więc tylko 10 min
+      "Cache-Control": status !== 200 ? "no-store" : short ? "public, s-maxage=600" : "public, s-maxage=604800, stale-while-revalidate=604800",
     },
   });
 }
@@ -148,8 +149,9 @@ type Ser = { id: string; name: string };
 const WIDE_SER = /phase|faza|universe|uniwersum|cinematic|extended|franchise film|disney|pixar|marvel studios|dc films|animated|animowan|saga|lista|list of|productions?\b|entertainment|illumination|dreamworks|studio/i;
 
 /** Oceny (P444) i serie (P179 „część serii”, Kamil 2026-12-16: „Szybko i wściekle” i „Za szybcy, za wściekli” mają być w grupie Szybcy i wściekli). */
-async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[] }> {
-  if (!/^Q\d+$/.test(qid)) return { r: {}, ser: [] };
+async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[]; ok: boolean }> {
+  if (!/^Q\d+$/.test(qid)) return { r: {}, ser: [], ok: true };
+  let ok = true;
   const d = await getJson(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`);
   const e = d?.entities?.[qid];
   const ids = [...new Set(((e?.claims?.P179 ?? []) as any[]).map((c) => String(c?.mainsnak?.datavalue?.value?.id || "")).filter((x) => /^Q\d+$/.test(x)))].slice(0, 6);
@@ -162,10 +164,12 @@ async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: 
         .map((id) => ({ id, name: String(L?.entities?.[id]?.labels?.pl?.value || L?.entities?.[id]?.labels?.en?.value || "").slice(0, 80) }))
         .filter((x) => x.name && !WIDE_SER.test(x.name) && !WIDE_SER.test(String(L?.entities?.[x.id]?.labels?.en?.value || "")));
     } catch {
-      /* bez nazw serii */
+      // bez nazw: same identyfikatory też łączą filmy w grupę; odpowiedź krótko w cache, żeby nazwy doszły później
+      ser = ids.map((id) => ({ id, name: "" }));
+      ok = false;
     }
   }
-  return { r: ratingsOf(e), ser };
+  return { r: ratingsOf(e), ser, ok };
 }
 
 function ratingsOf(e: any): Record<string, string> {
@@ -231,11 +235,12 @@ export async function GET(req: Request): Promise<Response> {
   }
   let r: Record<string, string> = {};
   let ser: Ser[] = [];
+  let wd = true;
   try {
-    ({ r, ser } = await wikidata(page.qid));
+    ({ r, ser, ok: wd } = await wikidata(page.qid));
   } catch {
-    /* bez ocen */
+    wd = false; // bez ocen i serii; klient spróbuje jeszcze raz
   }
   console.log("filminfo", t || o, y, page.img ? "img" : "-", Object.keys(r).join(",") || "-", ser.map((x) => x.name).join("|"));
-  return json({ img: page.img, ratings: r, ser, ...(seasons ? { seasons } : {}) });
+  return json({ img: page.img, ratings: r, ser, wd, ...(seasons ? { seasons } : {}) }, 200, !wd);
 }

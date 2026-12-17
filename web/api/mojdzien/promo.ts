@@ -65,7 +65,7 @@ export function parseStock(v: unknown): number | undefined {
   if (!t) return undefined;
   if (/ostatni[ae]? (sztuk|egzemplarz)|last (one|item)|only one left/.test(t)) return 1;
   const m =
-    t.match(/(?:zostal[oay]?|zostala|tylko|jeszcze|pozostal[oay]?|only)\s*(\d{1,4})\s*(?:szt|sztuk|egz|left|in stock|na stanie|w magazynie)/) ||
+    t.match(/(?:zostal[oay]?|zostala|tylko|jeszcze|pozostal[oay]?|only)\s*:?\s*(?:tylko\s*)?(\d{1,4})\s*(?:szt|sztuk|egz|left|in stock|na stanie|w magazynie)/) ||
     t.match(/(\d{1,4})\s*(?:szt\.?|sztuk[ai]?)\s*(?:na stanie|w magazynie|dostepn|zostal|left)/) ||
     t.match(/(?:na stanie|w magazynie|dostepn\w*)\s*:?\s*(\d{1,4})\s*(?:szt|sztuk)/);
   const n = m ? parseInt(m[1], 10) : NaN;
@@ -333,6 +333,52 @@ async function ceny(q: string): Promise<Response> {
   }
 }
 
+/** Liczba sztuk ze strony produktu w sklepie (Kamil 2026-12-17: sklep pisze „Pozostało: 2 sztuki”, a Google tego nie podaje).
+ * Pobiera strony równolegle, max 6 s; sklep, który blokuje albo nie odpowiada, po prostu zostaje bez liczby. */
+export function stockFromHtml(html: string): number | undefined {
+  const lvl = /"inventoryLevel"\s*:\s*\{[^}]*"value"\s*:\s*"?(\d{1,3})"?/.exec(html);
+  if (lvl && +lvl[1] > 0 && +lvl[1] < 50) return +lvl[1];
+  const txt = html
+    .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/\s+/g, " ");
+  // tylko wyraźne „zostało N szt.”, bez „ostatnia sztuka” (bywa przy polecanych produktach)
+  const m = /(?:pozosta\S{0,3}|zosta\S{0,3}|tylko|only)\s*:?\s*(?:tylko\s*)?(\d{1,3})\s*(?:szt|sztuk|egz|left)/i.exec(txt);
+  const n = m ? +m[1] : 0;
+  return n > 0 && n < 50 ? n : undefined;
+}
+async function addPageStock(stores: Offer[]): Promise<Offer[]> {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 6000);
+  try {
+    return await Promise.all(
+      stores.map(async (o, i) => {
+        if (o.n || i >= 10) return o;
+        try {
+          const r = await fetch(o.u, {
+            signal: ctl.signal,
+            redirect: "follow",
+            headers: {
+              "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36",
+              "Accept-Language": "pl-PL,pl;q=0.9",
+              Accept: "text/html",
+            },
+          });
+          if (!r.ok || !/html/.test(r.headers.get("content-type") || "")) return o;
+          const html = (await r.text()).slice(0, 1_500_000);
+          const n = stockFromHtml(html);
+          return n ? { ...o, n } : o;
+        } catch {
+          return o;
+        }
+      }),
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Sklepy dla jednego produktu (Kamil 2026-12-15: po kliknięciu 10 najtańszych sklepów). Google Immersive Product przez SerpApi. */
 export function pickStores(raw: unknown[]): Offer[] {
   const out: Offer[] = [];
@@ -455,6 +501,7 @@ async function sklepy(tok: string, name: string): Promise<Response> {
         /* zostają sklepy z Google */
       }
     }
+    stores = await addPageStock(stores);
     return Response.json(
       { stores, checked: Date.now() },
       { headers: { "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },

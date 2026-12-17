@@ -164,9 +164,9 @@ export const pricesTick = internalAction({
     const now = Date.now();
     const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(now));
     const day = todayWarsaw(now);
-    // jednorazowe odświeżenie wszystkich obserwowanych po dodaniu liczby sztuk (Kamil 2026-12-17: „zaktualizuj teraz”)
-    if ((await ctx.runQuery(internal.push.getConfig, { name: "pricesOnce" })) !== "sztuki") {
-      await ctx.runMutation(internal.push.setConfig, { name: "pricesOnce", value: "sztuki" });
+    // jednorazowe odświeżenie wszystkich obserwowanych po dodaniu liczby sztuk (Kamil 2026-12-17: „zaktualizuj teraz”; sztuki2 = liczba ze stron sklepów)
+    if ((await ctx.runQuery(internal.push.getConfig, { name: "pricesOnce" })) !== "sztuki2") {
+      await ctx.runMutation(internal.push.setConfig, { name: "pricesOnce", value: "sztuki2" });
       await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, { before: now });
       return;
     }

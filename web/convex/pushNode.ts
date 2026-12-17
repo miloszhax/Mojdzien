@@ -164,19 +164,25 @@ export const pricesTick = internalAction({
     const now = Date.now();
     const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(now));
     const day = todayWarsaw(now);
+    // jednorazowe odświeżenie wszystkich obserwowanych po dodaniu liczby sztuk (Kamil 2026-12-17: „zaktualizuj teraz”)
+    if ((await ctx.runQuery(internal.push.getConfig, { name: "pricesOnce" })) !== "sztuki") {
+      await ctx.runMutation(internal.push.setConfig, { name: "pricesOnce", value: "sztuki" });
+      await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, { before: now });
+      return;
+    }
     if (hour !== 10 || (await ctx.runQuery(internal.push.getConfig, { name: "pricesDay" })) === day) return;
     await ctx.runMutation(internal.push.setConfig, { name: "pricesDay", value: day });
     await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, {});
   },
 });
 export const pricesBatch = internalAction({
-  args: {},
-  handler: async (ctx): Promise<void> => {
-    const todo = await ctx.runQuery(internal.push.stalePrices, { max: PRICE_BATCH });
+  args: { before: v.optional(v.number()) },
+  handler: async (ctx, { before }): Promise<void> => {
+    const todo = await ctx.runQuery(internal.push.stalePrices, { max: PRICE_BATCH, before });
     for (const it of todo) {
       let stores: any[] = [];
       try {
-        const r = await fetch(SUBJECT + "/api/mojdzien/promo?sklepy=" + encodeURIComponent(it.k) + "&q=" + encodeURIComponent(it.name), { signal: AbortSignal.timeout(60_000) });
+        const r = await fetch(SUBJECT + "/api/mojdzien/promo?sklepy=" + encodeURIComponent(it.k) + "&q=" + encodeURIComponent(it.name) + (before ? "&f=" + before : ""), { signal: AbortSignal.timeout(60_000) });
         const j: any = await r.json().catch(() => ({}));
         if (j.error === "limit") { console.log("ceny: limit wyszukiwan"); return; }
         stores = Array.isArray(j.stores) ? j.stores.filter((o: any) => o && typeof o.p === "number" && typeof o.u === "string") : [];
@@ -198,7 +204,7 @@ export const pricesBatch = internalAction({
       for (const s of subs) await send(ctx, keys, s, { title, body, tag: "c-" + it.id, url: "/#ceny" });
       console.log("ceny push", it.key, it.id);
     }
-    if (todo.length >= PRICE_BATCH) await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, {});
+    if (todo.length >= PRICE_BATCH) await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, { before });
   },
 });
 

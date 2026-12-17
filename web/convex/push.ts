@@ -124,8 +124,8 @@ export const dropSub = internalMutation({
 // Ceny (Kamil 2026-12-15): serwer sam odświeża obserwowane produkty i daje znać o nowej najniższej cenie / sklepie.
 const PRICE_EVERY = 20 * 3600e3; // raz dziennie (Kamil 2026-12-15: codziennie o 10:00)
 export const stalePrices = internalQuery({
-  args: { max: v.number() },
-  handler: async (ctx, { max }) => {
+  args: { max: v.number(), before: v.optional(v.number()) },
+  handler: async (ctx, { max, before }) => {
     const docs = await ctx.db.query("data").collect();
     const now = Date.now();
     const out: { key: string; id: string; name: string; k: string; chk: number }[] = [];
@@ -133,7 +133,7 @@ export const stalePrices = internalQuery({
       const P = (d.data as any)?.prices;
       if (!Array.isArray(P)) continue;
       for (const p of P)
-        if (p && !p.bought && typeof p.k === "string" && p.k && typeof p.name === "string" && now - (+p.chk || 0) >= PRICE_EVERY)
+        if (p && !p.bought && typeof p.k === "string" && p.k && typeof p.name === "string" && (+p.chk || 0) <= (before ?? now - PRICE_EVERY))
           out.push({ key: d.key, id: String(p.id), name: p.name.slice(0, 160), k: p.k, chk: +p.chk || 0 });
     }
     return out.sort((a, b) => a.chk - b.chk).slice(0, max);

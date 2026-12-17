@@ -57,7 +57,20 @@ export function cleanShops(v: unknown): string[] | null {
  * GET ?ceny=<produkt> zwraca {offers:[{t,s,p,d,u,img}]}: t tytuł, s sklep, p cena, d dostawa
  * (0 = darmowa, null = nieznana), u link. Wynik trzyma CDN Vercela 12 h, żeby oszczędzać limit.
  */
-type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string; op?: number };
+type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string; op?: number; n?: number };
+
+/** Ile sztuk zostało, gdy sklep to podaje („Zostały 3 szt.”, „Only 2 left”, „Ostatnia sztuka”). Kamil 2026-12-17. */
+export function parseStock(v: unknown): number | undefined {
+  const t = fold((Array.isArray(v) ? v : [v]).filter((x) => typeof x === "string").join(" · "));
+  if (!t) return undefined;
+  if (/ostatni[ae]? (sztuk|egzemplarz)|last (one|item)|only one left/.test(t)) return 1;
+  const m =
+    t.match(/(?:zostal[oay]?|zostala|tylko|jeszcze|pozostal[oay]?|only)\s*(\d{1,4})\s*(?:szt|sztuk|egz|left|in stock|na stanie|w magazynie)/) ||
+    t.match(/(\d{1,4})\s*(?:szt\.?|sztuk[ai]?)\s*(?:na stanie|w magazynie|dostepn|zostal|left)/) ||
+    t.match(/(?:na stanie|w magazynie|dostepn\w*)\s*:?\s*(\d{1,4})\s*(?:szt|sztuk)/);
+  const n = m ? parseInt(m[1], 10) : NaN;
+  return n > 0 && n < 1000 ? n : undefined;
+}
 
 const fold = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l");
 
@@ -243,7 +256,7 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
     const img = typeof o.thumbnail === "string" && /^https:\/\//.test(o.thumbnail) ? o.thumbnail : "";
     const k = typeof o.immersive_product_page_token === "string" && o.immersive_product_page_token.length < 4000 ? o.immersive_product_page_token : "";
-    out.push({ t, s: typeof o.source === "string" ? o.source.slice(0, 60) : "", p, d: parseDelivery(o.delivery) ?? parseDelivery([o.tag, o.snippet, ...(Array.isArray(o.extensions) ? o.extensions : [])].filter((x) => typeof x === "string" && /dostaw|wysyl|wysył|shipping|delivery/i.test(x)).join(" · ")), u, img, sc, ...(k ? { k } : {}) });
+    out.push({ t, s: typeof o.source === "string" ? o.source.slice(0, 60) : "", p, d: parseDelivery(o.delivery) ?? parseDelivery([o.tag, o.snippet, ...(Array.isArray(o.extensions) ? o.extensions : [])].filter((x) => typeof x === "string" && /dostaw|wysyl|wysył|shipping|delivery/i.test(x)).join(" · ")), u, img, sc, ...(k ? { k } : {}), ...(() => { const n = parseStock([o.tag, o.snippet, o.stock, o.availability, ...(Array.isArray(o.extensions) ? o.extensions : [])]); return n ? { n } : {}; })() });
   }
   const best = out.length ? Math.max(...out.map((o) => o.sc)) : 0;
   const min = limit > 8 ? 0 : Math.min(best, 0.6); // przy dokładaniu sklepów filtruje sameModel
@@ -338,7 +351,8 @@ export function pickStores(raw: unknown[]): Offer[] {
     const title = typeof o.title === "string" ? o.title : "";
     // cena przed promocją, gdy sklep ją podaje (Kamil 2026-12-15: pokazywać promocje)
     const op = typeof o.extracted_original_price === "number" && o.extracted_original_price > p * 1.01 && o.extracted_original_price < p * 5 ? o.extracted_original_price : undefined;
-    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "", ...(op ? { op } : {}) });
+    const n = parseStock([det, tags, o.stock, o.availability, o.stock_information].flat());
+    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "", ...(op ? { op } : {}), ...(n ? { n } : {}) });
   }
   // jeden wpis na sklep (najtańszy), od najtańszej ceny z dostawą
   const best = new Map<string, Offer>();

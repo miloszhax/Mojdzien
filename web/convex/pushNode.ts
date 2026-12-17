@@ -201,3 +201,44 @@ export const pricesBatch = internalAction({
     if (todo.length >= PRICE_BATCH) await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, {});
   },
 });
+
+// Darmowe gry (Kamil 2026-12-17): co 2 godziny (8:00–22:00 w Warszawie) sprawdza listę darmowych gier
+// i wysyła powiadomienie profilom, które je włączyły w Grach → „🎁 Darmowe teraz”. Pierwsze uruchomienie tylko zapamiętuje.
+export const freeTick = internalAction({
+  args: {},
+  handler: async (ctx): Promise<void> => {
+    const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date());
+    if (hour < 8 || hour >= 22) return;
+    let items: any[] = [];
+    try {
+      const r = await fetch(SUBJECT + "/api/mojdzien/gra?free=1", { signal: AbortSignal.timeout(60_000) });
+      const j: any = await r.json().catch(() => ({}));
+      items = Array.isArray(j.items) ? j.items.filter((g: any) => g && !g.soon && typeof g.id === "string" && typeof g.title === "string") : [];
+    } catch (e) {
+      console.log("darmowe blad", String(e).slice(0, 120));
+      return;
+    }
+    if (!items.length) return;
+    const raw = await ctx.runQuery(internal.push.getConfig, { name: "freeSeen" });
+    let seen: string[] = [];
+    try { seen = raw ? JSON.parse(raw) : []; } catch { seen = []; }
+    const fresh = items.filter((g) => !seen.includes(g.id));
+    if (!fresh.length) return;
+    await ctx.runMutation(internal.push.setConfig, { name: "freeSeen", value: JSON.stringify([...seen, ...fresh.map((g) => g.id)].slice(-300)) });
+    if (raw === null) return;
+    const keysP = await ctx.runQuery(internal.push.freeKeys, {});
+    if (!keysP.length) return;
+    const keys = await vapid(ctx);
+    const day = (ms: number) => new Intl.DateTimeFormat("pl-PL", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
+    const g0 = fresh[0];
+    const title = fresh.length === 1 ? "🎁 Za darmo: " + String(g0.title).slice(0, 60) : "🎁 " + fresh.length + " nowe darmowe gry";
+    const body = fresh.length === 1
+      ? g0.store + (g0.normal > 0 ? " · zwykle " + zl(g0.normal) : "") + (g0.until ? " · do " + day(g0.until) : "")
+      : fresh.slice(0, 4).map((g) => g.title + " (" + g.store + ")").join(", ").slice(0, 180);
+    for (const k of keysP) {
+      const subs = await ctx.runQuery(internal.push.subsFor, { key: k });
+      for (const s of subs) await send(ctx, keys, s, { title, body, tag: "free-" + g0.id, url: "/#gry" });
+    }
+    console.log("darmowe push", fresh.map((g) => g.id).join(","));
+  },
+});

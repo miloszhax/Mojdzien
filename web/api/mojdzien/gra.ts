@@ -337,8 +337,271 @@ async function dlcPrices(ids: number[], names: string[] = []) {
   return out;
 }
 
+
+/* ---------- Darmowe teraz (Kamil 2026-12-17): gry za darmo do zatrzymania na Steam, Epic, GOG i EA ----------
+ * Źródła bez kluczy: Epic freeGamesPromotions, wyszukiwarka Steama (100% zniżki), katalog GOG (cena 0 po zniżce),
+ * GamerPower (rozdawane gry GOG i EA app + daty końca). Każda gra ma twórców (Kamil 2026-12-09): gdy źródło ich
+ * nie podaje, dociągamy ze Steama albo z katalogu GOG. Nic tu nie loguje się na konta: „Odbierz” otwiera sklep. */
+type FreeGame = {
+  id: string;
+  store: "Epic Games" | "Steam" | "GOG" | "EA app";
+  title: string;
+  dev: string;
+  img: string;
+  url: string;
+  until: number; // ms, 0 = nieznane
+  from?: number; // ms, tylko „Wkrótce za darmo”
+  normal: number; // zwykła cena w zł, 0 = nieznana
+  soon?: boolean;
+};
+
+async function getT(url: string, ms = 9000, headers: Record<string, string> = {}): Promise<unknown> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json", ...headers }, signal: ctl.signal });
+    if (!r.ok) throw new Error(`${url} ${r.status}`);
+    return await r.json();
+  } finally {
+    clearTimeout(t);
+  }
+}
+const normT = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+const plPrice = (s: string) => {
+  const m = /(\d[\d\s.]*)(?:,(\d{1,2}))?/.exec(String(s || "").replace(/\u00a0/g, " "));
+  return m ? Number(m[1].replace(/[\s.]/g, "") + "." + (m[2] || "0")) || 0 : 0;
+};
+
+async function epicFree(): Promise<FreeGame[]> {
+  type El = {
+    title: string; id: string; offerType?: string; productSlug?: string | null; urlSlug?: string;
+    keyImages?: { type: string; url: string }[]; seller?: { name?: string };
+    customAttributes?: { key: string; value: string }[];
+    catalogNs?: { mappings?: { pageSlug: string; pageType: string }[] | null };
+    offerMappings?: { pageSlug: string; pageType: string }[] | null;
+    price?: { totalPrice?: { originalPrice?: number; discountPrice?: number; currencyCode?: string; currencyInfo?: { decimals?: number } } };
+    promotions?: { promotionalOffers?: { promotionalOffers?: { startDate: string; endDate: string; discountSetting?: { discountPercentage?: number } }[] }[];
+      upcomingPromotionalOffers?: { promotionalOffers?: { startDate: string; endDate: string; discountSetting?: { discountPercentage?: number } }[] }[] } | null;
+  };
+  const j = (await getT("https://store-site-backend-static-ipv4.ak.epicgames.com/freeGamesPromotions?locale=pl&country=PL&allowCountries=PL")) as {
+    data?: { Catalog?: { searchStore?: { elements?: El[] } } };
+  };
+  const out: FreeGame[] = [];
+  for (const e of j?.data?.Catalog?.searchStore?.elements || []) {
+    if (!e?.title || /mystery game|tajemnicza gra/i.test(e.title)) continue;
+    const now = (e.promotions?.promotionalOffers || []).flatMap((x) => x.promotionalOffers || []).find((o) => o.discountSetting?.discountPercentage === 0);
+    const next = (e.promotions?.upcomingPromotionalOffers || []).flatMap((x) => x.promotionalOffers || []).find((o) => o.discountSetting?.discountPercentage === 0);
+    const tp = e.price?.totalPrice;
+    const free = now && (!tp || tp.discountPrice === 0);
+    if (!free && !next) continue;
+    const attr = (k: string) => (e.customAttributes || []).find((a) => a.key === k)?.value || "";
+    const slug = (e.offerMappings || []).find((m) => m.pageSlug)?.pageSlug || (e.catalogNs?.mappings || []).find((m) => m.pageSlug)?.pageSlug || (e.productSlug || "").replace(/\/home$/, "") || e.urlSlug || "";
+    const img = (["OfferImageWide", "DieselStoreFrontWide", "Thumbnail", "OfferImageTall"].map((t) => (e.keyImages || []).find((k) => k.type === t)?.url).find(Boolean)) || "";
+    const dec = tp?.currencyInfo?.decimals ?? 2;
+    const o = free ? now! : next!;
+    out.push({
+      id: "epic-" + e.id,
+      store: "Epic Games",
+      title: e.title,
+      dev: attr("developerName") || attr("publisherName") || e.seller?.name || "",
+      img,
+      url: slug ? `https://store.epicgames.com/pl/${e.offerType === "BUNDLE" ? "bundles" : "p"}/${slug}` : "https://store.epicgames.com/pl/free-games",
+      until: Date.parse(o.endDate) || 0,
+      ...(free ? {} : { from: Date.parse(o.startDate) || 0, soon: true }),
+      normal: tp && tp.currencyCode === "PLN" && tp.originalPrice ? tp.originalPrice / 10 ** dec : 0,
+    });
+  }
+  return out;
+}
+
+type SteamDetails = { name?: string; developers?: string[]; publishers?: string[]; header_image?: string; price_overview?: { initial: number; final: number; discount_percent: number } };
+async function steamDetails(id: number): Promise<SteamDetails | null> {
+  try {
+    const j = (await getT(`https://store.steampowered.com/api/appdetails?appids=${id}&cc=pl&l=polish`, 7000)) as Record<string, { success?: boolean; data?: SteamDetails }>;
+    return j?.[id]?.success ? j[id].data || null : null;
+  } catch {
+    return null;
+  }
+}
+/** Koniec promocji Steama: licznik na stronie gry (InitDailyDealTimer / data-countdown). */
+async function steamEnd(id: number): Promise<number> {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 7000);
+    const r = await fetch(`https://store.steampowered.com/app/${id}/?cc=pl&l=polish`, {
+      headers: { "User-Agent": BROWSER_UA, Accept: "text/html", Cookie: "birthtime=0; wants_mature_content=1; lastagecheckage=1-0-1990" },
+      signal: ctl.signal,
+    }).finally(() => clearTimeout(t));
+    const h = await r.text();
+    const m = /InitDailyDealTimer\(\s*\$DiscountCountdown\s*,\s*(\d{9,11})/.exec(h);
+    return m ? +m[1] * 1000 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function steamFree(): Promise<FreeGame[]> {
+  const j = (await getT(
+    "https://store.steampowered.com/search/results/?query&start=0&count=50&maxprice=free&specials=1&category1=998%2C21&infinite=1&cc=pl&l=polish",
+    9000,
+    { Cookie: "birthtime=0; wants_mature_content=1" },
+  )) as { results_html?: string };
+  const rows = String(j?.results_html || "").split(/<a\s+href=/).slice(1);
+  const found: { id: number; title: string; normal: number }[] = [];
+  for (const r of rows) {
+    const id = +(/data-ds-appid="(\d+)"/.exec(r)?.[1] || 0);
+    const disc = /data-discount="(\d+)"/.exec(r)?.[1];
+    const fin = /data-price-final="(\d+)"/.exec(r)?.[1];
+    if (!id || disc !== "100" || (fin && fin !== "0")) continue;
+    const title = (/<span class="title">([^<]+)<\/span>/.exec(r)?.[1] || "").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim();
+    const orig = /discount_original_price">([^<]+)</.exec(r)?.[1] || "";
+    found.push({ id, title, normal: plPrice(orig) });
+  }
+  const top = found.slice(0, 12);
+  const [det, ends] = await Promise.all([Promise.all(top.map((x) => steamDetails(x.id))), Promise.all(top.map((x) => steamEnd(x.id)))]);
+  return top.map((x, i) => {
+    const d = det[i];
+    return {
+      id: "steam-" + x.id,
+      store: "Steam" as const,
+      title: d?.name || x.title,
+      dev: (d?.developers || []).join(", ") || (d?.publishers || []).join(", "),
+      img: d?.header_image || `https://cdn.cloudflare.steamstatic.com/steam/apps/${x.id}/header.jpg`,
+      url: `https://store.steampowered.com/app/${x.id}/`,
+      until: ends[i],
+      normal: x.normal || (d?.price_overview ? d.price_overview.initial / 100 : 0),
+    };
+  });
+}
+
+type GogProduct = { id: string; slug?: string; title: string; coverHorizontal?: string; developers?: string[]; publishers?: string[]; storeLink?: string;
+  price?: { baseMoney?: { amount?: string }; finalMoney?: { amount?: string } } | null };
+const GOG = "https://catalog.gog.com/v1/catalog?limit=48&countryCode=PL&currencyCode=PLN&locale=pl-PL&productType=in:game,pack";
+async function gogFree(): Promise<FreeGame[]> {
+  const j = (await getT(GOG + "&price=between:0,0&discounted=eq:true&order=desc:trending")) as { products?: GogProduct[] };
+  return (j?.products || [])
+    .filter((p) => Number(p.price?.finalMoney?.amount) === 0 && Number(p.price?.baseMoney?.amount) > 0)
+    .map((p) => ({
+      id: "gog-" + p.id,
+      store: "GOG" as const,
+      title: p.title,
+      dev: (p.developers || []).join(", ") || (p.publishers || []).join(", "),
+      img: p.coverHorizontal || "",
+      url: p.storeLink || `https://www.gog.com/pl/game/${p.slug}`,
+      until: 0,
+      normal: Number(p.price?.baseMoney?.amount) || 0,
+    }));
+}
+async function gogInfo(title: string): Promise<GogProduct | null> {
+  try {
+    const j = (await getT(GOG + "&query=like:" + encodeURIComponent(title), 7000)) as { products?: GogProduct[] };
+    const n = normT(title);
+    return (j?.products || []).find((p) => normT(p.title) === n) || null;
+  } catch {
+    return null;
+  }
+}
+async function steamInfo(title: string): Promise<SteamDetails | null> {
+  try {
+    const s = (await getT(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(title)}&cc=pl&l=polish`, 7000)) as { items?: SteamItem[] };
+    const n = normT(title);
+    const it = (s.items || []).find((x) => normT(x.name) === n);
+    return it ? await steamDetails(it.id) : null;
+  } catch {
+    return null;
+  }
+}
+
+type GP = { id: number; title: string; worth?: string; image?: string; open_giveaway_url?: string; gamerpower_url?: string; end_date?: string; type?: string; status?: string; platforms?: string };
+async function gamerpower(platform: string): Promise<GP[]> {
+  try {
+    const j = await getT(`https://www.gamerpower.com/api/giveaways?platform=${platform}&type=game`);
+    return Array.isArray(j) ? (j as GP[]).filter((g) => g && g.title && (!g.status || /active/i.test(g.status))) : [];
+  } catch {
+    return [];
+  }
+}
+const gpTitle = (t: string) => t.replace(/\s*\((?:GOG|Steam|Epic Games|EA app|Origin|PC)[^)]*\)\s*/gi, " ").replace(/\s*(Giveaway|Free Game|Free)\s*$/i, "").replace(/\s+/g, " ").trim();
+/** Data końca GamerPower ("2026-12-20 23:59:00", czas UTC). */
+const gpEnd = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? Date.parse(s.replace(" ", "T") + "Z") || 0 : 0);
+
+async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
+  const failed: string[] = [];
+  const safe = async (name: string, p: Promise<FreeGame[]>) => {
+    try {
+      return await p;
+    } catch (e) {
+      console.log("darmowe blad", name, String(e).slice(0, 160));
+      failed.push(name);
+      return [];
+    }
+  };
+  const [epic, steam, gog, gpGog, gpEa, gpSteam, usd] = await Promise.all([
+    safe("Epic Games", epicFree()),
+    safe("Steam", steamFree()),
+    safe("GOG", gogFree()),
+    gamerpower("gog"),
+    gamerpower("origin"),
+    gamerpower("steam"),
+    rateUsdPln(),
+  ]);
+  const worth = (w?: string) => {
+    const v = Number(String(w || "").replace(/[^0-9.]/g, ""));
+    return v > 0 && usd ? Math.round(v * usd * 100) / 100 : 0;
+  };
+  // Steam: data końca z GamerPower, gdy strona gry jej nie pokazała
+  for (const s of steam) if (!s.until) s.until = gpEnd(gpSteam.find((g) => normT(gpTitle(g.title)) === normT(s.title))?.end_date);
+  // GOG: rozdawane z GamerPower (te ze strony głównej GOG) + data końca dla gier z katalogu
+  const gogT = new Set(gog.map((g) => normT(g.title)));
+  for (const g of gog) if (!g.until) g.until = gpEnd(gpGog.find((x) => normT(gpTitle(x.title)) === normT(g.title))?.end_date);
+  const extraGog = await Promise.all(
+    gpGog.filter((x) => !gogT.has(normT(gpTitle(x.title)))).slice(0, 6).map(async (x) => {
+      const t = gpTitle(x.title), p = await gogInfo(t), s = p && (p.developers || []).length ? null : await steamInfo(t);
+      return {
+        id: "gog-gp" + x.id, store: "GOG" as const, title: p?.title || t,
+        dev: (p?.developers || []).join(", ") || (s?.developers || []).join(", ") || (p?.publishers || []).join(", "),
+        img: p?.coverHorizontal || x.image || "", url: x.open_giveaway_url || p?.storeLink || "https://www.gog.com/pl/",
+        until: gpEnd(x.end_date), normal: Number(p?.price?.baseMoney?.amount) || worth(x.worth),
+      };
+    }),
+  );
+  const ea = await Promise.all(
+    gpEa.slice(0, 6).map(async (x) => {
+      const t = gpTitle(x.title), s = await steamInfo(t);
+      return {
+        id: "ea-" + x.id, store: "EA app" as const, title: s?.name || t,
+        dev: (s?.developers || []).join(", ") || (s?.publishers || []).join(", "),
+        img: s?.header_image || x.image || "", url: x.open_giveaway_url || "https://www.ea.com/pl/ea-app",
+        until: gpEnd(x.end_date), normal: s?.price_overview ? s.price_overview.initial / 100 : worth(x.worth),
+      };
+    }),
+  );
+  // Twórcy dla gier, których źródło ich nie podało (Kamil: każda gra ma mieć twórców)
+  const items: FreeGame[] = [...epic, ...steam, ...gog, ...extraGog, ...ea];
+  await Promise.all(
+    items.filter((g) => !g.dev).map(async (g) => {
+      const s = await steamInfo(g.title);
+      g.dev = (s?.developers || []).join(", ") || (s?.publishers || []).join(", ");
+      if (!g.normal && s?.price_overview) g.normal = s.price_overview.initial / 100;
+    }),
+  );
+  const now = Date.now();
+  return { items: items.filter((g) => g.soon || !g.until || g.until > now), failed };
+}
+
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
+  if (sp.get("free")) {
+    try {
+      const r = await freeAll();
+      return Response.json(
+        { updated: Date.now(), ...r },
+        { headers: { "Cache-Control": r.failed.length ? "public, max-age=300" : "public, max-age=600, s-maxage=3600, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },
+      );
+    } catch {
+      return json({ error: "blad" }, 502);
+    }
+  }
   const dlcT = (sp.get("dlc") || "").trim().slice(0, 100);
   if (dlcT) {
     try {

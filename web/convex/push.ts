@@ -178,3 +178,39 @@ export const setConfig = internalMutation({
     else await ctx.db.insert("config", { name, value });
   },
 });
+
+// Darmowe gry (Kamil 2026-12-17): kto chce powiadomień o nowych darmowych grach (lista profili w config freeKeys).
+async function freeList(ctx: any): Promise<string[]> {
+  const c = await ctx.db.query("config").withIndex("by_name", (q: any) => q.eq("name", "freeKeys")).unique();
+  try {
+    const l = c ? JSON.parse(c.value) : [];
+    return Array.isArray(l) ? l.filter((x: unknown) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+export const freeWatching = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const key = await keyOf(ctx, token);
+    return !!key && (await freeList(ctx)).includes(key);
+  },
+});
+export const freeWatch = mutation({
+  args: { token: v.string(), on: v.boolean() },
+  handler: async (ctx, { token, on }) => {
+    const key = await keyOf(ctx, token);
+    if (!key) return { ok: false, status: 401 };
+    const l = (await freeList(ctx)).filter((k) => k !== key);
+    if (on) l.push(key);
+    const value = JSON.stringify(l.slice(-50));
+    const c = await ctx.db.query("config").withIndex("by_name", (q) => q.eq("name", "freeKeys")).unique();
+    if (c) await ctx.db.patch(c._id, { value });
+    else await ctx.db.insert("config", { name: "freeKeys", value });
+    return { ok: true, status: 200 };
+  },
+});
+export const freeKeys = internalQuery({
+  args: {},
+  handler: async (ctx) => await freeList(ctx),
+});

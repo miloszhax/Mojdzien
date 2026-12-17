@@ -1864,7 +1864,7 @@ const frZl=n=>n.toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionD
 function frHave(f){const n=x=>String(x||'').toLowerCase().replace(/[^a-z0-9ąćęłńóśźż]+/g,' ').trim();return data.games.find(g=>n(g.title)===n(f.title))}
 function frCard(f){const own=frHave(f);
  return`<li class="frC" data-fr="${esc(f.id)}">${zmSafe(f.img)?`<img class="frImg" src="${esc(zmSafe(f.img))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}
- ${f.dev?`<div class="grDevT">🏢 ${esc(f.dev)}</div>`:''}<div class="shopN">${esc(f.title)}</div>
+ <div class="grDevT">🏢 ${f.dev?esc(f.dev):'twórcy nieznani (sklep ich nie podaje)'}</div><div class="shopN">${esc(f.title)}</div>
  <div class="frInfo"><div><b>Gdzie:</b> ${esc(f.store)}</div>${f.soon&&f.from?`<div><b>Za darmo od:</b> ${esc(frWhen(f.from).replace(/ \(.*/,''))}</div>`:''}<div><b>Do kiedy:</b> ${f.until?esc(frWhen(f.until)):'do odwołania (sklep nie podaje daty)'}</div><div><b>Normalnie kosztuje:</b> ${f.normal>0?frZl(f.normal):'sklep nie podaje ceny'}${f.soon?'':' → teraz 0 zł'}</div></div>
  <div class="frBtns">${f.soon?'':`<a class="grBought frGo" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">🎁 Odbierz w ${esc(f.store)}</a>`}${own?'<span class="grBought" style="border-style:dashed">✅ Masz na liście gier</span>':f.soon?'':'<button type="button" class="grBought" data-fradd>➕ Odebrane → Chcę przejść</button>'}</div></li>`}
 function grFreeRender(){

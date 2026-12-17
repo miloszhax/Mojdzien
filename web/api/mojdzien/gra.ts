@@ -629,17 +629,6 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
 
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
-  if (sp.get("freedbg")) {
-    const out: Record<string, unknown> = {};
-    try { out.gp = await getT("https://www.gamerpower.com/api/giveaway?id=3887"); } catch (e) { out.gp = String(e); }
-    try {
-      const q = `query{Catalog{searchStore(keywords:"Courier of the Dead",country:"PL",locale:"pl",count:3){elements{title developerDisplayName publisherDisplayName seller{name} customAttributes{key value} productSlug}}}}`;
-      const r = await fetch("https://store.epicgames.com/graphql?query=" + encodeURIComponent(q), { headers: { "User-Agent": BROWSER_UA, Accept: "application/json" } });
-      out.epic = r.status + " " + (await r.text()).slice(0, 1500);
-    } catch (e) { out.epic = String(e); }
-    try { const r = await fetch("https://store-content-ipv4.ak.epicgames.com/api/pl/content/products/courier-of-the-dead", { headers: { "User-Agent": BROWSER_UA } }); out.content = r.status + " " + (await r.text()).slice(0, 800); } catch (e) { out.content = String(e); }
-    return json(out);
-  }
   if (sp.get("free")) {
     try {
       const r = await freeAll();

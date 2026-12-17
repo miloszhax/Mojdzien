@@ -51,17 +51,20 @@ async function pageImg(lang: "en" | "pl", titles: string[]): Promise<string> {
 }
 
 /** TVmaze (bez klucza): plakat serialu i liczba sezonów, które już wystartowały. */
-async function tvmaze(name: string, year: string): Promise<{ img: string; seasons: number } | null> {
-  const d = await getJson(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(name)}`);
+async function tvmaze(name: string, year: string): Promise<{ img: string; seasons: number; eps: number[] } | null> {
   const want = norm(name);
+  if (!want) return null; // np. japoński tytuł oryginalny: TVmaze szukamy po polskim/angielskim
+  const d = await getJson(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(name)}`);
   const hits = ((d ?? []) as any[]).map((x) => x?.show).filter((s) => s && norm(String(s.name || "")) === want);
   const show = hits.find((s) => !year || String(s.premiered || "").startsWith(year)) || hits[0];
   if (!show?.id) return null;
   const seasons = (await getJson(`https://api.tvmaze.com/shows/${show.id}/seasons`)) as any[];
   const today = new Date().toISOString().slice(0, 10);
-  const n = (seasons ?? []).filter((x) => x?.premiereDate && String(x.premiereDate) <= today).length;
+  const started = (seasons ?? []).filter((x) => x?.premiereDate && String(x.premiereDate) <= today);
+  // liczba odcinków w każdym sezonie (Kamil 2026-12-17: po rozwinięciu sezonów ile odcinków ma konkretny sezon)
+  const eps = started.map((x) => (Number(x?.episodeOrder) > 0 ? Number(x.episodeOrder) : 0));
   const img = String(show.image?.original || show.image?.medium || "");
-  return { img: /^https:\/\/static\.tvmaze\.com\//.test(img) ? img : "", seasons: n };
+  return { img: /^https:\/\/static\.tvmaze\.com\//.test(img) ? img : "", seasons: started.length, eps };
 }
 
 /** Liczba sezonów z infoboksu artykułu (num_seasons / liczba sezonów), aktualniejsza niż Wikidata i AI. */
@@ -215,12 +218,18 @@ export async function GET(req: Request): Promise<Response> {
   if (!page.img && !page.qid && !serial) return json({ img: "", ratings: {} });
   // aktualna liczba sezonów (Kamil 2026-12-09: The Rookie ma 8, a pokazywało 6)
   let seasons: number | null = null;
+  let eps: number[] = [];
   if (serial) {
     try {
-      const tm = await tvmaze(o || t, y);
+      let tm = null;
+      for (const n of [...new Set([o, t, t.split(/\s*[:–—]\s*/)[0]].filter(Boolean))]) {
+        tm = await tvmaze(n, y);
+        if (tm) break;
+      }
       if (tm) {
         if (tm.img && (!page.img || LOGO.test(page.img))) page.img = tm.img;
         if (tm.seasons > 0) seasons = tm.seasons;
+        if (tm.eps.some((n) => n > 0)) eps = tm.eps;
       }
     } catch {
       /* bez TVmaze */
@@ -242,5 +251,5 @@ export async function GET(req: Request): Promise<Response> {
     wd = false; // bez ocen i serii; klient spróbuje jeszcze raz
   }
   console.log("filminfo", t || o, y, page.img ? "img" : "-", Object.keys(r).join(",") || "-", ser.map((x) => x.name).join("|"));
-  return json({ img: page.img, ratings: r, ser, wd, ...(seasons ? { seasons } : {}) }, 200, !wd);
+  return json({ img: page.img, ratings: r, ser, wd, ...(seasons ? { seasons } : {}), ...(eps.length ? { eps } : {}) }, 200, !wd);
 }

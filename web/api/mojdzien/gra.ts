@@ -344,7 +344,7 @@ async function dlcPrices(ids: number[], names: string[] = []) {
  * nie podaje, dociągamy ze Steama albo z katalogu GOG. Nic tu nie loguje się na konta: „Odbierz” otwiera sklep. */
 type FreeGame = {
   id: string;
-  store: "Epic Games" | "Steam" | "GOG" | "EA app";
+  store: "Epic Games" | "Steam" | "GOG" | "EA app" | "Ubisoft Connect" | "Battle.net" | "itch.io" | "PC";
   title: string;
   dev: string;
   img: string;
@@ -354,6 +354,7 @@ type FreeGame = {
   normal: number; // zwykła cena w zł, 0 = nieznana
   soon?: boolean;
   trial?: boolean; // tylko do przetestowania (darmowy weekend), nie zostaje na koncie
+  beta?: boolean; // otwarta beta / playtest (wersja testowa przed premierą)
   sale?: number; // obecna cena w promocji (zł), gdy niższa od zwykłej
   salePct?: number;
 };
@@ -509,6 +510,26 @@ async function steamTrials(): Promise<FreeGame[]> {
     });
 }
 
+/** Bety i playtesty na różnych platformach (Kamil 2026-12-17: „do przetestowania niech bierze z innych platform”).
+ *  GamerPower type=beta (u nich „Early Access”): klucze do playtestów Steama, otwarte bety na Epic itd. Tylko PC. */
+const BETA_STORES: [RegExp, FreeGame["store"] | string][] = [
+  [/\bsteam\b/i, "Steam"], [/epic games/i, "Epic Games"], [/\bgog\b/i, "GOG"], [/ea app|origin/i, "EA app"],
+  [/ubisoft|uplay/i, "Ubisoft Connect"], [/battle\.?net/i, "Battle.net"], [/itch\.?io/i, "itch.io"],
+];
+async function betas(): Promise<FreeGame[]> {
+  const j = await getT("https://www.gamerpower.com/api/giveaways?platform=pc&type=beta");
+  const L = Array.isArray(j) ? (j as GP[]).filter((g) => g && g.title && (!g.status || /active/i.test(g.status))) : [];
+  return L.filter((g) => /\bPC\b/.test(g.platforms || "") && !/mobile app|chrome extension/i.test(g.title)).slice(0, 10).map((g) => {
+    const st = (BETA_STORES.find(([re]) => re.test(g.platforms || "")) || [null, "PC"])[1] as FreeGame["store"];
+    const t = g.title.replace(/:\s*open beta has arrived!?/i, "").replace(/\s*\((?:steam|epic games|gog|beta)\)\s*/gi, " ").replace(/\s*(steam\s+)?(key\s+)?giveaway\s*$/i, "").replace(/\s+playtest$/i, "").replace(/\s+/g, " ").trim();
+    return {
+      id: "beta-gp" + g.id, store: st, title: t || g.title, trial: true, beta: true, dev: "",
+      img: g.image || "", url: g.open_giveaway_url || g.gamerpower_url || "https://www.gamerpower.com/",
+      until: gpEnd(g.end_date), normal: 0,
+    };
+  });
+}
+
 type GogProduct = { id: string; slug?: string; title: string; coverHorizontal?: string; developers?: string[]; publishers?: string[]; storeLink?: string;
   price?: { baseMoney?: { amount?: string }; finalMoney?: { amount?: string } } | null };
 const GOG = "https://catalog.gog.com/v1/catalog?limit=48&countryCode=PL&currencyCode=PLN&locale=pl-PL&productType=in:game,pack";
@@ -592,7 +613,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
       return [];
     }
   };
-  const [epic, steam, gog, gpGog, gpEa, gpSteam, usd, gpEpic, trials] = await Promise.all([
+  const [epic, steam, gog, gpGog, gpEa, gpSteam, usd, gpEpic, trials, beta] = await Promise.all([
     safe("Epic Games", epicFree()),
     safe("Steam", steamFree()),
     safe("GOG", gogFree()),
@@ -602,6 +623,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     rateUsdPln(),
     gamerpower("epic-games-store"),
     safe("Steam (do przetestowania)", steamTrials()),
+    safe("Bety i playtesty", betas()),
   ]);
   const worth = (w?: string) => {
     const v = Number(String(w || "").replace(/[^0-9.]/g, ""));
@@ -650,7 +672,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     }),
   );
   // Twórcy dla gier, których źródło ich nie podało (Kamil: każda gra ma mieć twórców)
-  const items: FreeGame[] = [...epic, ...extraEpic, ...steam, ...gog, ...extraGog, ...ea, ...trials];
+  const items: FreeGame[] = [...epic, ...extraEpic, ...steam, ...gog, ...extraGog, ...ea, ...trials, ...beta];
   await Promise.all(
     items.filter((g) => !g.dev || !g.normal).map(async (g) => {
       const s = await steamInfo(g.title);
@@ -665,13 +687,6 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
 
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
-  if (sp.get("freedbg")) {
-    const out: Record<string, unknown> = {};
-    for (const u of ["giveaways?type=beta", "giveaways?platform=pc", "giveaways?platform=ubisoft", "giveaways?platform=xbox-one", "giveaways?platform=battlenet", "giveaways?platform=xbox-series-xs"]) {
-      try { const j = await getT("https://www.gamerpower.com/api/" + u); out[u] = Array.isArray(j) ? (j as GP[]).map((g) => [g.title, g.type, g.platforms, g.end_date, g.worth]) : j; } catch (e) { out[u] = String(e); }
-    }
-    return json(out);
-  }
   if (sp.get("free")) {
     try {
       const r = await freeAll();

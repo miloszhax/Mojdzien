@@ -1865,18 +1865,19 @@ function frHave(f){const n=x=>String(x||'').toLowerCase().replace(/[^a-z0-9ąć�
 function frCard(f){const own=frHave(f);
  return`<li class="frC" data-fr="${esc(f.id)}">${zmSafe(f.img)?`<img class="frImg" src="${esc(zmSafe(f.img))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}
  <div class="grDevT">🏢 ${f.dev?esc(f.dev):'twórcy nieznani (sklep ich nie podaje)'}</div><div class="shopN">${esc(f.title)}</div>
- <div class="frInfo"><div><b>Gdzie:</b> ${esc(f.store)}</div>${f.soon&&f.from?`<div><b>Za darmo od:</b> ${esc(frWhen(f.from).replace(/ \(.*/,''))}</div>`:''}<div><b>Do kiedy:</b> ${f.until?esc(frWhen(f.until)):'do odwołania (sklep nie podaje daty)'}</div><div><b>Normalnie kosztuje:</b> ${f.normal>0?frZl(f.normal):'sklep nie podaje ceny'}${f.soon?'':' → teraz 0 zł'}</div></div>
- <div class="frBtns">${f.soon?'':`<a class="grBought frGo" href="${esc(/^https:\/\//.test(f.url)?f.url:'#')}" target="_blank" rel="noopener noreferrer">🎁 Odbierz w ${esc(f.store)}</a>`}${own?'<span class="grBought" style="border-style:dashed">✅ Masz na liście gier</span>':f.soon?'':'<button type="button" class="grBought" data-fradd>➕ Odebrane → Chcę przejść</button>'}</div></li>`}
+ <div class="frInfo"><div><b>Gdzie:</b> ${esc(f.store)}</div>${f.soon&&f.from?`<div><b>Za darmo od:</b> ${esc(frWhen(f.from).replace(/ \(.*/,''))}</div>`:''}<div><b>${f.trial?'Graj za darmo do':'Do kiedy'}:</b> ${f.until?esc(frWhen(f.until)):'do odwołania (sklep nie podaje daty)'}</div><div><b>Normalnie kosztuje:</b> ${f.normal>0?frZl(f.normal):'sklep nie podaje ceny'}${f.trial?(f.sale>0?` · teraz w promocji ${frZl(f.sale)} (−${f.salePct||0}%)`:''):f.soon?'':' → teraz 0 zł'}</div>${f.trial?'<div class="dtD">Tylko na próbę: po tym czasie gra znika z biblioteki, a postęp zwykle zostaje, gdy ją kupisz.</div>':''}</div>
+ <div class="frBtns">${f.soon?'':`<a class="grBought frGo" href="${esc(/^https:\/\//.test(f.url)?f.url:'#')}" target="_blank" rel="noopener noreferrer">${f.trial?'🧪 Zagraj za darmo ('+esc(f.store)+')':'🎁 Odbierz w '+esc(f.store)}</a>`}${own?'<span class="grBought" style="border-style:dashed">✅ Masz na liście gier</span>':f.soon?'':`<button type="button" class="grBought" data-fradd>${f.trial?'➕ Do „Chcę kupić”':'➕ Odebrane → Chcę przejść'}</button>`}</div></li>`}
 function grFreeRender(){
  if(!grWeb()){$('#grL').innerHTML='<p class="empty">Darmowe gry widać na stronie po zalogowaniu (potrzebny internet).</p>';return}
  grFreeLoad(false);
- const all=(grFree&&grFree.items)||[],now=all.filter(f=>!f.soon),soon=all.filter(f=>f.soon);
+ const all=(grFree&&grFree.items)||[],now=all.filter(f=>!f.soon&&!f.trial),soon=all.filter(f=>f.soon),tri=all.filter(f=>f.trial&&!f.soon);
  const ORD=['Epic Games','Steam','GOG','EA app'],by=ORD.map(st=>[st,now.filter(f=>f.store===st)]);
  const bell=szWeb()?`<button type="button" class="grBought" id="frBell">${grFreeW?'🔕 Nie powiadamiaj':'🔔 Powiadamiaj o nowych'}</button>`:'';
  const head=`<div class="frBar"><p class="lbl">Gry za darmo na zawsze, gdy odbierzesz je przed końcem. „Odbierz” otwiera sklep, tam klikasz „Pobierz” lub „Dodaj do konta”.${grFree?' Sprawdzone '+new Date(grFree.at).toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'})+'.':''}</p><button type="button" class="grBought" id="frRe">${grFreeBusy?'⏳ Sprawdzam…':'🔄 Odśwież'}</button>${bell}</div>`;
- if(!all.length){$('#grL').innerHTML=head+'<p class="empty">'+(grFreeBusy?'Sprawdzam Steam, Epic Games, GOG i EA app…':grFreeErr?'Nie udało się sprawdzić sklepów. Spróbuj „Odśwież” za chwilę.':'Teraz nic nie jest za darmo na Steam, Epic Games, GOG ani EA app. Zajrzyj później. 🎁')+'</p>';return}
+ if(!all.length){$('#grL').innerHTML=head+'<p class="empty">'+(grFreeBusy?'Sprawdzam Steam, Epic Games, GOG i EA app…':grFreeErr?'Nie udało się sprawdzić sklepów. Spróbuj „Odśwież” za chwilę.':'Teraz nic nie jest za darmo na Steam, Epic Games, GOG ani EA app (także do przetestowania). Zajrzyj później. 🎁')+'</p>';return}
  const fail=(grFree.failed||[]).length?`<p class="lbl">Nie udało się sprawdzić: ${esc(grFree.failed.join(', '))}.</p>`:'';
  $('#grL').innerHTML=head+fail+by.map(([st,L])=>`<h2>🎁 ${esc(st)} <small>${L.length}</small></h2>${L.length?`<ul>${L.map(frCard).join('')}</ul>`:'<p class="empty">Teraz nic za darmo.</p>'}`).join('')
+  +`<h2>🧪 Do przetestowania za darmo <small>${tri.length}</small></h2>${tri.length?`<ul>${tri.map(frCard).join('')}</ul>`:'<p class="empty">Teraz nie ma darmowych weekendów na Steamie.</p>'}`
   +(soon.length?`<h2>⏳ Wkrótce za darmo <small>${soon.length}</small></h2><ul>${soon.map(frCard).join('')}</ul>`:'');
 }
 async function grFreeBell(){if(!szWeb())return;try{grFreeW=!!(await cvx.query(convex.anyApi.push.freeWatching,{token:webUser.token}))}catch(e){grFreeW=false}if(grView==='free')renderGry()}
@@ -1920,8 +1921,8 @@ $('#grL').addEventListener('click',e=>{
  if(e.target.closest('#frRe')){grFreeLoad(true);renderGry();return}
  if(e.target.closest('#frBell')){(async()=>{try{if(!grFreeW&&localStorage.getItem(PUSH_ON)!=='1')showToastPlain('Włącz też powiadomienia w menu Profil, inaczej nic nie dotrze.');const on=!grFreeW,r=await cvx.mutation(convex.anyApi.push.freeWatch,{token:webUser.token,on});if(r&&r.ok){grFreeW=on;if(localStorage.getItem(PUSH_ON)==='1'||!on)showToastPlain(on?'Dam znać o nowej darmowej grze. 🎁':'Nie będę powiadamiać o darmowych grach.')}else showToastPlain('Nie udało się zapisać. Zaloguj się ponownie.')}catch(err){showToastPlain('Nie udało się zapisać.')}renderGry()})();return}
  const fa=e.target.closest('[data-fradd]');if(fa){const f=grFree&&grFree.items.find(x=>x.id===fa.closest('[data-fr]').dataset.fr);if(!f||frHave(f))return;
-  const g={id:'g'+newId(),title:String(f.title).slice(0,120),platform:'PC',note:'Odebrana za darmo ('+f.store+')',rating10:0,rating:0,launcher:f.store,laMan:1,img:f.img||'',dev:f.dev||'',done:false,buy:false,doneAt:'',created:Date.now()};
-  data.games.push(g);save('games',g);showToastPlain('Dodano „'+g.title+'” do „Chcę przejść”. 🎮');renderAll();return}
+  const tr=!!f.trial,g={id:'g'+newId(),title:String(f.title).slice(0,120),platform:'PC',note:tr?'Testowana za darmo ('+f.store+')':'Odebrana za darmo ('+f.store+')',rating10:0,rating:0,launcher:f.store,laMan:1,img:f.img||'',dev:f.dev||'',done:false,buy:tr,doneAt:'',created:Date.now()};
+  data.games.push(g);save('games',g);showToastPlain('Dodano „'+g.title+'” do „'+(tr?'Chcę kupić':'Chcę przejść')+'”. 🎮');renderAll();if(tr)grCheckAll([g],true);return}
  const li=e.target.closest('li');if(!li)return;const g=data.games.find(x=>x.id===li.dataset.id);if(!g)return;
  if(e.target.closest('[data-dlcm]')){grDlcSheet(g);return}
  if(e.target.closest('[data-rate]')){if(grRateOpen.has(g.id))grRateOpen.delete(g.id);else grRateOpen.add(g.id);renderGry();return}

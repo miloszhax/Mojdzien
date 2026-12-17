@@ -231,7 +231,7 @@ export const freeTick = internalAction({
     const keys = await vapid(ctx);
     const day = (ms: number) => new Intl.DateTimeFormat("pl-PL", { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(ms));
     const g0 = fresh[0];
-    const title = fresh.length === 1 ? "🎁 Za darmo: " + String(g0.title).slice(0, 60) : "🎁 " + fresh.length + (fresh.length < 5 ? " nowe darmowe gry" : " nowych darmowych gier");
+    const title = fresh.length === 1 ? (g0.trial ? "🧪 Za darmo na próbę: " : "🎁 Za darmo: ") + String(g0.title).slice(0, 60) : "🎁 " + fresh.length + (fresh.length < 5 ? " nowe darmowe gry" : " nowych darmowych gier");
     const body = fresh.length === 1
       ? g0.store + (g0.normal > 0 ? " · zwykle " + zl(g0.normal) : "") + (g0.until ? " · do " + day(g0.until) : "")
       : fresh.slice(0, 4).map((g) => g.title + " (" + g.store + ")").join(", ").slice(0, 180);

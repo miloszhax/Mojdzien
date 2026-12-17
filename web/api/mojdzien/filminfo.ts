@@ -13,12 +13,13 @@
 const UA = "mojdzien/1.0 (https://mojdzienn.vercel.app)";
 const BY: Record<string, "imdb" | "rt" | "mc"> = { Q37312: "imdb", Q105584: "rt", Q150248: "mc" };
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown, status = 200, short = false): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": status === 200 ? "public, s-maxage=604800, stale-while-revalidate=604800" : "no-store",
+      // short: Wikidata nie odpowiedziała (Kamil 2026-12-17: Jurassic Park bez serii przez tydzień w cache), więc tylko 10 min
+      "Cache-Control": status !== 200 ? "no-store" : short ? "public, s-maxage=600" : "public, s-maxage=604800, stale-while-revalidate=604800",
     },
   });
 }
@@ -50,17 +51,30 @@ async function pageImg(lang: "en" | "pl", titles: string[]): Promise<string> {
 }
 
 /** TVmaze (bez klucza): plakat serialu i liczba sezonów, które już wystartowały. */
-async function tvmaze(name: string, year: string): Promise<{ img: string; seasons: number } | null> {
-  const d = await getJson(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(name)}`);
+async function tvmaze(name: string, year: string): Promise<{ img: string; seasons: number; eps: number[] } | null> {
   const want = norm(name);
+  if (!want) return null; // np. japoński tytuł oryginalny: TVmaze szukamy po polskim/angielskim
+  const d = await getJson(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(name)}`);
   const hits = ((d ?? []) as any[]).map((x) => x?.show).filter((s) => s && norm(String(s.name || "")) === want);
   const show = hits.find((s) => !year || String(s.premiered || "").startsWith(year)) || hits[0];
   if (!show?.id) return null;
   const seasons = (await getJson(`https://api.tvmaze.com/shows/${show.id}/seasons`)) as any[];
   const today = new Date().toISOString().slice(0, 10);
-  const n = (seasons ?? []).filter((x) => x?.premiereDate && String(x.premiereDate) <= today).length;
+  const started = (seasons ?? []).filter((x) => x?.premiereDate && String(x.premiereDate) <= today);
+  // liczba odcinków w każdym sezonie (Kamil 2026-12-17: po rozwinięciu sezonów ile odcinków ma konkretny sezon)
+  // TVmaze nie zawsze podaje episodeOrder (My Hero Academia: sezony 4, 5, 7, 8), więc liczymy z listy odcinków
+  const per: Record<number, number> = {};
+  try {
+    for (const e of ((await getJson(`https://api.tvmaze.com/shows/${show.id}/episodes`)) ?? []) as any[]) {
+      const n = Number(e?.season);
+      if (n > 0 && e?.type !== "insignificant_special") per[n] = (per[n] || 0) + 1;
+    }
+  } catch {
+    /* tylko episodeOrder */
+  }
+  const eps = started.map((x) => Number(x?.episodeOrder) > 0 ? Number(x.episodeOrder) : per[Number(x?.number)] || 0);
   const img = String(show.image?.original || show.image?.medium || "");
-  return { img: /^https:\/\/static\.tvmaze\.com\//.test(img) ? img : "", seasons: n };
+  return { img: /^https:\/\/static\.tvmaze\.com\//.test(img) ? img : "", seasons: started.length, eps };
 }
 
 /** Liczba sezonów z infoboksu artykułu (num_seasons / liczba sezonów), aktualniejsza niż Wikidata i AI. */
@@ -148,8 +162,9 @@ type Ser = { id: string; name: string };
 const WIDE_SER = /phase|faza|universe|uniwersum|cinematic|extended|franchise film|disney|pixar|marvel studios|dc films|animated|animowan|saga|lista|list of|productions?\b|entertainment|illumination|dreamworks|studio/i;
 
 /** Oceny (P444) i serie (P179 „część serii”, Kamil 2026-12-16: „Szybko i wściekle” i „Za szybcy, za wściekli” mają być w grupie Szybcy i wściekli). */
-async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[] }> {
-  if (!/^Q\d+$/.test(qid)) return { r: {}, ser: [] };
+async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[]; ok: boolean }> {
+  if (!/^Q\d+$/.test(qid)) return { r: {}, ser: [], ok: true };
+  let ok = true;
   const d = await getJson(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`);
   const e = d?.entities?.[qid];
   const ids = [...new Set(((e?.claims?.P179 ?? []) as any[]).map((c) => String(c?.mainsnak?.datavalue?.value?.id || "")).filter((x) => /^Q\d+$/.test(x)))].slice(0, 6);
@@ -162,10 +177,12 @@ async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: 
         .map((id) => ({ id, name: String(L?.entities?.[id]?.labels?.pl?.value || L?.entities?.[id]?.labels?.en?.value || "").slice(0, 80) }))
         .filter((x) => x.name && !WIDE_SER.test(x.name) && !WIDE_SER.test(String(L?.entities?.[x.id]?.labels?.en?.value || "")));
     } catch {
-      /* bez nazw serii */
+      // bez nazw: same identyfikatory też łączą filmy w grupę; odpowiedź krótko w cache, żeby nazwy doszły później
+      ser = ids.map((id) => ({ id, name: "" }));
+      ok = false;
     }
   }
-  return { r: ratingsOf(e), ser };
+  return { r: ratingsOf(e), ser, ok };
 }
 
 function ratingsOf(e: any): Record<string, string> {
@@ -211,12 +228,18 @@ export async function GET(req: Request): Promise<Response> {
   if (!page.img && !page.qid && !serial) return json({ img: "", ratings: {} });
   // aktualna liczba sezonów (Kamil 2026-12-09: The Rookie ma 8, a pokazywało 6)
   let seasons: number | null = null;
+  let eps: number[] = [];
   if (serial) {
     try {
-      const tm = await tvmaze(o || t, y);
+      let tm = null;
+      for (const n of [...new Set([o, t, t.split(/\s*[:–—]\s*/)[0]].filter(Boolean))]) {
+        tm = await tvmaze(n, y);
+        if (tm) break;
+      }
       if (tm) {
         if (tm.img && (!page.img || LOGO.test(page.img))) page.img = tm.img;
         if (tm.seasons > 0) seasons = tm.seasons;
+        if (tm.eps.some((n) => n > 0)) eps = tm.eps;
       }
     } catch {
       /* bez TVmaze */
@@ -231,11 +254,12 @@ export async function GET(req: Request): Promise<Response> {
   }
   let r: Record<string, string> = {};
   let ser: Ser[] = [];
+  let wd = true;
   try {
-    ({ r, ser } = await wikidata(page.qid));
+    ({ r, ser, ok: wd } = await wikidata(page.qid));
   } catch {
-    /* bez ocen */
+    wd = false; // bez ocen i serii; klient spróbuje jeszcze raz
   }
   console.log("filminfo", t || o, y, page.img ? "img" : "-", Object.keys(r).join(",") || "-", ser.map((x) => x.name).join("|"));
-  return json({ img: page.img, ratings: r, ser, ...(seasons ? { seasons } : {}) });
+  return json({ img: page.img, ratings: r, ser, wd, ...(seasons ? { seasons } : {}), ...(eps.length ? { eps } : {}) }, 200, !wd);
 }

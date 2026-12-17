@@ -442,7 +442,7 @@ async function steamEnd(id: number): Promise<number> {
 
 async function steamFree(): Promise<FreeGame[]> {
   const j = (await getT(
-    "https://store.steampowered.com/search/results/?query&start=0&count=50&maxprice=free&specials=1&category1=998%2C21&infinite=1&cc=pl&l=polish",
+    "https://store.steampowered.com/search/results/?query&start=0&count=50&maxprice=free&specials=1&category1=998&infinite=1&cc=pl&l=polish",
     9000,
     { Cookie: "birthtime=0; wants_mature_content=1" },
   )) as { results_html?: string };
@@ -568,6 +568,19 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
       };
     }),
   );
+  // Epic: inne darmowe gry Epic (poza tygodniowymi), które zna GamerPower
+  const epicT = new Set(epic.map((g) => normT(g.title)));
+  const extraEpic = await Promise.all(
+    gpEpic.filter((x) => !epicT.has(normT(gpTitle(x.title)))).slice(0, 8).map(async (x) => {
+      const t = gpTitle(x.title), s = await steamInfo(t);
+      return {
+        id: "epic-gp" + x.id, store: "Epic Games" as const, title: t,
+        dev: (s?.developers || []).join(", ") || (s?.publishers || []).join(", "),
+        img: x.image || s?.header_image || "", url: x.open_giveaway_url || "https://store.epicgames.com/pl/free-games",
+        until: gpEnd(x.end_date), normal: s?.price_overview ? s.price_overview.initial / 100 : worth(x.worth),
+      };
+    }),
+  );
   const ea = await Promise.all(
     gpEa.slice(0, 6).map(async (x) => {
       const t = gpTitle(x.title), s = await steamInfo(t);
@@ -580,7 +593,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     }),
   );
   // Twórcy dla gier, których źródło ich nie podało (Kamil: każda gra ma mieć twórców)
-  const items: FreeGame[] = [...epic, ...steam, ...gog, ...extraGog, ...ea];
+  const items: FreeGame[] = [...epic, ...extraEpic, ...steam, ...gog, ...extraGog, ...ea];
   await Promise.all(
     items.filter((g) => !g.dev || !g.normal).map(async (g) => {
       const s = await steamInfo(g.title);
@@ -594,13 +607,6 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
 
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
-  if (sp.get("freedbg")) {
-    const out: Record<string, unknown> = {};
-    try { const j = (await getT("https://store.steampowered.com/search/results/?query&start=0&count=50&maxprice=free&specials=1&category1=998%2C21&infinite=1&cc=pl&l=polish")) as { results_html?: string; total_count?: number }; out.steam = { n: j.total_count, h: String(j.results_html || "").slice(0, 1500) }; } catch (e) { out.steam = String(e); }
-    try { const j = (await getT(GOG + "&price=between:0,0&order=desc:trending&limit=3")) as unknown; out.gog = JSON.stringify(j).slice(0, 1500); } catch (e) { out.gog = String(e); }
-    for (const pl of ["gog", "origin", "steam", "epic-games-store"]) out["gp_" + pl] = (await gamerpower(pl)).map((g) => [g.title, g.worth, g.end_date]);
-    return json(out);
-  }
   if (sp.get("free")) {
     try {
       const r = await freeAll();

@@ -122,8 +122,11 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
     const t = norm(String(p.title || "")), b = bare(p.title);
     const par = norm((/\(([^)]*)\)\s*$/.exec(String(p.title || "")) || ["", ""])[1]);
     if (SEASON.test(t) || NOT_FILM.test(par)) return -1;
+    // serial nie bierze strony filmu i odwrotnie (Kamil 2026-12-18: Lost in Space 2018 dostawał plakat i oceny filmu z 1998)
+    if (serial ? /\bfilm\b/.test(par) : /\b(tv|series|serial|miniseries|miniserial)\b/.test(par)) return -1;
     const img = p.thumbnail?.source && !LOGO.test(p.thumbnail.source) ? 0.5 : 0;
-    if (b === want || (sub && b === sub) || (sub && b.endsWith(" " + sub))) return 3 + img;
+    const yr = year && par.includes(year) ? 1 : 0;
+    if (b === want || (sub && b === sub) || (sub && b.endsWith(" " + sub))) return 3 + img + yr;
     if (NOT_FILM.test(t)) return -1;
     if (t.startsWith(first) || (sub && t.startsWith(sub))) return 1 + img;
     return -1;

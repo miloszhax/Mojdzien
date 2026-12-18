@@ -555,10 +555,10 @@ nav a{transition:background-color .25s,color .25s}
   <a href="#loginy" data-tab="loginy">Loginy</a>
   <a href="#daty" data-tab="daty">Daty</a>
   <a href="#dlugi" data-tab="dlugi">Długi</a>
-  <a href="#filmy" data-tab="filmy">Filmy</a>
   <a href="#szafa" data-tab="szafa">Szafa</a>
   <a href="#jedzenie" data-tab="jedzenie">Jedzenie</a>
   <a href="#gry" data-tab="gry">Gry</a>
+  <a href="#filmy" data-tab="filmy">Filmy</a>
   <a href="#przepisy" data-tab="przepisy">Przepisy</a>
   <a href="#treningi" data-tab="treningi">Treningi</a>
   <a href="#lokalizacja" data-tab="lokalizacja">Lokalizacja</a>
@@ -1262,7 +1262,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=docum
 document.querySelectorAll('details.menu').forEach(m=>m.addEventListener('toggle',()=>{if(m.open)document.querySelectorAll('details.menu[open]').forEach(o=>{if(o!==m)o.open=false})}));
 
 /* ---------- zakładki ---------- */
-const TABS=['zadania','plan','zakupy','kody','ceny','prezenty','loginy','daty','dlugi','filmy','szafa','jedzenie','gry','przepisy','treningi','lokalizacja'];
+const TABS=['zadania','plan','zakupy','kody','ceny','prezenty','loginy','daty','dlugi','szafa','jedzenie','gry','filmy','przepisy','treningi','lokalizacja'];
 function route(){
  const t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'zadania';
  TABS.forEach(n=>{$('#s-'+n).hidden=n!==t;document.querySelector(`[data-tab=${n}]`).toggleAttribute('aria-current',n===t);

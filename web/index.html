@@ -2888,7 +2888,8 @@ function flRelated(){const nt=x=>flNorm(x.title).replace(/[^\p{L}\p{N} ]+/gu,' '
  const S=flFound.filter(x=>x.type==='serial').sort((a,b)=>nt(a).length-nt(b).length).find(S=>flFound.some(x=>rel(x,S)));
  if(!S)return null;const fam=flFound.filter(x=>x===S||rel(x,S));
  // Kamil 2026-12-18: na wierzchu serial tej serii z największą liczbą sezonów (My Little Pony: Przyjaźń to magia, 9 sez.), a nie stary z 1986 (2 sez.)
- const M=fam.filter(x=>x.type==='serial').reduce((m,x)=>(+x.seasons||0)>(+m.seasons||0)?x:m,S);
+ // przy równej liczbie sezonów nowsza wersja (Lost in Space z Netflixa 2018, nie ten z 1965)
+ const M=fam.filter(x=>x.type==='serial').reduce((m,x)=>{const a=+x.seasons||0,b=+m.seasons||0;return a>b||(a===b&&(parseInt(x.year)||0)>(parseInt(m.year)||0))?x:m},S);
  return{main:flFound.indexOf(M),rel:fam.filter(x=>x!==M).map(x=>flFound.indexOf(x))}}
 function flPicks(note,sel){const row=(x,i)=>{const f=flGet(x);
  return`<div class="flRow">${flPosHtml(x)}<div class="flRowB"><button type="button" data-pick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)}${x.original&&x.original.toLowerCase()!==x.title.toLowerCase()?` <small>(${esc(x.original)})</small>`:''} <small>${esc([x.year,x.type==='serial'?'serial'+(x.seasons?' ('+x.seasons+' sez.)':''):'film',x.director].filter(Boolean).join(' · '))}</small>${x.info&&flPubTxt(x.info.ratings)?`<small class="flPub">⭐ ${esc(flPubTxt(x.info.ratings))}</small>`:''}</button>

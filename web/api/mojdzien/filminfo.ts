@@ -162,8 +162,14 @@ type Ser = { id: string; name: string };
 const WIDE_SER = /phase|faza|universe|uniwersum|cinematic|extended|franchise film|disney|pixar|marvel studios|dc films|animated|animowan|saga|lista|list of|productions?\b|entertainment|illumination|dreamworks|studio/i;
 
 /** Oceny (P444) i serie (P179 „część serii”, Kamil 2026-12-16: „Szybko i wściekle” i „Za szybcy, za wściekli” mają być w grupie Szybcy i wściekli). */
-async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[]; ok: boolean }> {
-  if (!/^Q\d+$/.test(qid)) return { r: {}, ser: [], ok: true };
+/** Film animowany (Kamil 2026-12-18: osobna kategoria pojedynczych filmów animowanych): P31 „jest to” lub P136 „gatunek”. */
+const ANIM = new Set(["Q202866", "Q29168811", "Q11425", "Q1361932", "Q20650540", "Q1107", "Q581714", "Q117467246"]);
+function animOf(e: any): boolean {
+  return [...((e?.claims?.P31 ?? []) as any[]), ...((e?.claims?.P136 ?? []) as any[])].some((c) => ANIM.has(String(c?.mainsnak?.datavalue?.value?.id || "")));
+}
+
+async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[]; ok: boolean; anim: boolean }> {
+  if (!/^Q\d+$/.test(qid)) return { r: {}, ser: [], ok: true, anim: false };
   let ok = true;
   const d = await getJson(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`);
   const e = d?.entities?.[qid];
@@ -182,7 +188,7 @@ async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: 
       ok = false;
     }
   }
-  return { r: ratingsOf(e), ser, ok };
+  return { r: ratingsOf(e), ser, ok, anim: animOf(e) };
 }
 
 function ratingsOf(e: any): Record<string, string> {
@@ -255,11 +261,12 @@ export async function GET(req: Request): Promise<Response> {
   let r: Record<string, string> = {};
   let ser: Ser[] = [];
   let wd = true;
+  let anim = false;
   try {
-    ({ r, ser, ok: wd } = await wikidata(page.qid));
+    ({ r, ser, ok: wd, anim } = await wikidata(page.qid));
   } catch {
     wd = false; // bez ocen i serii; klient spróbuje jeszcze raz
   }
   console.log("filminfo", t || o, y, page.img ? "img" : "-", Object.keys(r).join(",") || "-", ser.map((x) => x.name).join("|"));
-  return json({ img: page.img, ratings: r, ser, wd, ...(seasons ? { seasons } : {}), ...(eps.length ? { eps } : {}) }, 200, !wd);
+  return json({ img: page.img, ratings: r, ser, wd, anim, ...(seasons ? { seasons } : {}), ...(eps.length ? { eps } : {}) }, 200, !wd);
 }

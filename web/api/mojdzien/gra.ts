@@ -685,8 +685,108 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
   return { items: items.filter((g) => g.soon || !g.until || g.until > now), failed };
 }
 
+// Fortnite (Kamil 2026-12-18): wyszukiwarka przedmiotów (skiny postaci, bronie, auta, buty, instrumenty…) z grafiką
+// i datą ostatniego pojawienia się w sklepie + dzisiejszy sklep (do codziennego sprawdzania o 10:00). Źródło: fortnite-api.com (bez klucza).
+type FnRaw = { id?: string; name?: string; title?: string; type?: { displayValue?: string; value?: string }; rarity?: { displayValue?: string }; set?: { value?: string }; images?: Record<string, any>; shopHistory?: string[]; added?: string };
+const FN = "https://fortnite-api.com/v2/";
+let fnShopC: { at: number; v: Record<string, { p: number; r: number; out: string }> } | null = null;
+let fnOtherC: { at: number; v: (FnRaw & { cat: string })[] } | null = null;
+async function fnGet(path: string): Promise<any> {
+  const r = await fetch(FN + path, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
+  if (r.status === 404) return { data: [] };
+  if (!r.ok) throw new Error(`fortnite ${r.status}`);
+  return r.json();
+}
+async function fnShop(): Promise<Record<string, { p: number; r: number; out: string }>> {
+  if (fnShopC && Date.now() - fnShopC.at < 15 * 60e3) return fnShopC.v;
+  const j = await fnGet("shop?language=pl");
+  const out: Record<string, { p: number; r: number; out: string }> = {};
+  for (const e of j?.data?.entries || []) {
+    for (const k of ["brItems", "cars", "instruments", "legoKits", "tracks"])
+      for (const it of Array.isArray(e[k]) ? e[k] : [])
+        if (it && typeof it.id === "string") {
+          const id = it.id.toLowerCase();
+          // ten sam przedmiot bywa osobno i w zestawie: zapamiętujemy najtańszą ofertę
+          if (!out[id] || (+e.finalPrice || 0) < out[id].p) out[id] = { p: +e.finalPrice || 0, r: +e.regularPrice || 0, out: String(e.outDate || "") };
+        }
+  }
+  fnShopC = { at: Date.now(), v: out };
+  return out;
+}
+async function fnOther(): Promise<(FnRaw & { cat: string })[]> {
+  if (fnOtherC && Date.now() - fnOtherC.at < 6 * 3600e3) return fnOtherC.v;
+  const all: (FnRaw & { cat: string })[] = [];
+  for (const [path, cat] of [["cosmetics/cars", "Auto"], ["cosmetics/instruments", "Instrument"]] as const) {
+    try {
+      const j = await fnGet(path + "?language=pl&responseFlags=4");
+      for (const it of Array.isArray(j?.data) ? j.data : []) all.push({ ...it, cat });
+    } catch {
+      /* brak jednej kategorii nie psuje wyszukiwania */
+    }
+  }
+  fnOtherC = { at: Date.now(), v: all };
+  return all;
+}
+const fnNorm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ł/g, "l").replace(/Ł/g, "l").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+function fnItem(x: FnRaw & { cat?: string }, shop: Record<string, { p: number; r: number; out: string }>) {
+  const id = String(x.id || "").toLowerCase();
+  const im = x.images || {};
+  const img = im.smallIcon || im.icon || im.small || im.large || im.featured || "";
+  const H = (Array.isArray(x.shopHistory) ? x.shopHistory : []).filter((d) => typeof d === "string").sort();
+  const s = shop[id];
+  return {
+    id,
+    name: String(x.name || x.title || "").slice(0, 80),
+    type: String(x.type?.displayValue || x.cat || "").slice(0, 40),
+    rarity: String(x.rarity?.displayValue || "").slice(0, 30),
+    set: String(x.set?.value || "").slice(0, 60),
+    img: typeof img === "string" ? img : "",
+    last: H.length ? H[H.length - 1].slice(0, 10) : "",
+    times: H.length,
+    added: String(x.added || "").slice(0, 10),
+    now: s ? { p: s.p, r: s.r, out: s.out } : null,
+  };
+}
+async function fnSearch(q: string) {
+  const enc = encodeURIComponent(q);
+  const [shop, pl, en, other] = await Promise.all([
+    fnShop().catch(() => ({})),
+    fnGet(`cosmetics/br/search/all?name=${enc}&matchMethod=contains&language=pl&searchLanguage=pl&responseFlags=4`),
+    fnGet(`cosmetics/br/search/all?name=${enc}&matchMethod=contains&language=pl&searchLanguage=en&responseFlags=4`).catch(() => ({ data: [] })),
+    fnOther(),
+  ]);
+  const nq = fnNorm(q);
+  const seen = new Set<string>();
+  const raw: (FnRaw & { cat?: string })[] = [];
+  for (const x of [...(pl?.data || []), ...(en?.data || []), ...other.filter((o) => fnNorm(String(o.name || o.title || "")).includes(nq))])
+    if (x && x.id && !seen.has(String(x.id).toLowerCase())) {
+      seen.add(String(x.id).toLowerCase());
+      raw.push(x);
+    }
+  const items = raw.map((x) => fnItem(x, shop)).filter((x) => x.name);
+  const rank = (x: { name: string }) => {
+    const n = fnNorm(x.name);
+    return n === nq ? 0 : n.startsWith(nq) ? 1 : 2;
+  };
+  items.sort((a, b) => rank(a) - rank(b) || (b.now ? 1 : 0) - (a.now ? 1 : 0) || b.last.localeCompare(a.last) || a.name.localeCompare(b.name, "pl"));
+  return items.slice(0, 40);
+}
+
 export async function GET(request: Request): Promise<Response> {
   const sp = new URL(request.url).searchParams;
+  const fq = (sp.get("fn") || "").trim().slice(0, 60);
+  if (fq) {
+    try {
+      if (fq === "@sklep") {
+        const shop = await fnShop();
+        return Response.json({ updated: Date.now(), items: shop }, { headers: { "Cache-Control": "public, max-age=300, s-maxage=900", "X-Robots-Tag": "noindex" } });
+      }
+      if (fq.length < 2) return json({ items: [] });
+      return Response.json({ items: await fnSearch(fq) }, { headers: { "Cache-Control": "public, max-age=600, s-maxage=1800", "X-Robots-Tag": "noindex" } });
+    } catch {
+      return json({ error: "blad" }, 502);
+    }
+  }
   if (sp.get("free")) {
     try {
       const r = await freeAll();

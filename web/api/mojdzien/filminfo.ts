@@ -248,10 +248,15 @@ async function receptionScores(title: string): Promise<{ rt?: string; mc?: strin
   const page = (Object.values(d?.query?.pages ?? {}) as any[])[0];
   const txt = String(page?.revisions?.[0]?.slots?.main?.["*"] ?? "").replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>/g, "");
   const out: { rt?: string; mc?: string } = {};
+  // tabela {{Television critical response}}: pierwszy sezon (RT1, MC1)
+  const tr = /\|\s*RT1\s*=\s*(\d{1,3})\b/.exec(txt), tm = /\|\s*MC1\s*=\s*(\d{1,3})\b/.exec(txt);
+  if (tr && +tr[1] <= 100) out.rt = `${+tr[1]}%`;
+  if (tm && +tm[1] <= 100) out.mc = `${+tm[1]}/100`;
+  if (out.rt && out.mc) return out;
   const rt = /Rotten Tomatoes[^.]{0,300}?\b(\d{1,3})\s*(?:%|percent)/i.exec(txt);
-  if (rt && +rt[1] <= 100) out.rt = `${+rt[1]}%`;
+  if (!out.rt && rt && +rt[1] <= 100) out.rt = `${+rt[1]}%`;
   const mc = /Metacritic[^.]{0,300}?\b(?:score|rating)\b[^.]{0,60}?\b(\d{1,3})\s*(?:out of|\/)\s*100/i.exec(txt);
-  if (mc && +mc[1] <= 100) out.mc = `${+mc[1]}/100`;
+  if (!out.mc && mc && +mc[1] <= 100) out.mc = `${+mc[1]}/100`;
   return out;
 }
 

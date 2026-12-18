@@ -1,27 +1,27 @@
 {
- "updated": "2026-12-17",
+ "updated": "2026-12-18",
  "checked": {
-  "Pandora": "2026-12-17",
-  "Etam": "2026-12-17",
-  "Allegro": "2026-12-17",
-  "Zalando": "2026-12-17",
-  "x-kom": "2026-12-17",
-  "Media Expert": "2026-12-17",
-  "RTV Euro AGD": "2026-12-17",
-  "Rossmann": "2026-12-17",
-  "Empik": "2026-12-17",
-  "Decathlon": "2026-12-17",
-  "IKEA": "2026-12-17",
-  "Komputronik": "2026-12-17",
-  "Reserved": "2026-12-17",
-  "H&M": "2026-12-17",
-  "Smyk": "2026-12-17",
-  "AliExpress": "2026-12-17",
-  "Temu": "2026-12-17",
-  "Instant gaming": "2026-12-17",
-  "McDonald's": "2026-12-17",
-  "Amazon": "2026-12-17",
-  "Ceneo": "2026-12-17"
+  "Pandora": "2026-12-18",
+  "Etam": "2026-12-18",
+  "Allegro": "2026-12-18",
+  "Zalando": "2026-12-18",
+  "x-kom": "2026-12-18",
+  "Media Expert": "2026-12-18",
+  "RTV Euro AGD": "2026-12-18",
+  "Rossmann": "2026-12-18",
+  "Empik": "2026-12-18",
+  "Decathlon": "2026-12-18",
+  "IKEA": "2026-12-18",
+  "Komputronik": "2026-12-18",
+  "Reserved": "2026-12-18",
+  "H&M": "2026-12-18",
+  "Smyk": "2026-12-18",
+  "AliExpress": "2026-12-18",
+  "Temu": "2026-12-18",
+  "Instant gaming": "2026-12-18",
+  "McDonald's": "2026-12-18",
+  "Amazon": "2026-12-18",
+  "Ceneo": "2026-12-18"
  },
  "items": [
   {
@@ -89,6 +89,20 @@
    "exp": "2027-01-18",
    "url": "https://www.ikea.com/pl/pl/offers/",
    "added": "2026-12-17"
+  },
+  {
+   "shop": "Empik",
+   "what": "Limitowane megakody: -100 zł przy zamówieniu od 300 zł (do wyczerpania puli)",
+   "exp": "2026-12-27",
+   "url": "https://www.empik.com/limitowane-megaokazje-z-kodem/open-100-300",
+   "added": "2026-12-18"
+  },
+  {
+   "shop": "Komputronik",
+   "what": "Akcesorium za 1 zł przy zakupie smartfona Samsung lub laptopa HP (salony)",
+   "exp": "2026-12-23",
+   "url": "https://www.komputronik.pl/lp/drugi-produkt-za-1zl/",
+   "added": "2026-12-18"
   }
  ]
 }

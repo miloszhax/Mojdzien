@@ -1795,7 +1795,7 @@ function grPriceInfo(g){
  // oferty dla Polski, więc Difmark wyraźnie tańszy od keyshopów GG.deals (albo < 25% zwykłej ceny Steama) pomijamy
  const stReg=p.steam&&!p.steam.none?+(p.steam.initial||p.steam.final)||0:0,dmOk=v=>!(p.gg&&+p.gg.pln>0&&v<+p.gg.pln*0.9)&&!(stReg>0&&v<stReg*0.25);
  if(p.dm&&!p.dm.none&&+p.dm.pln>0&&u(p.dm.url)&&dmOk(+p.dm.pln)){const c=p.dm.code&&+p.dm.codePln>0&&+p.dm.codePln<+p.dm.pln;offers.push({store:'Difmark'+(p.dm.kind==='konto'?' (konto)':p.dm.kind==='gift'?' (Steam Gift)':''),pln:c?+p.dm.codePln:+p.dm.pln,url:p.dm.url,code:c?p.dm.code:'',codePct:c?+p.dm.codePct:0,full:c?+p.dm.pln:0})}
- if(la==='Steam'&&p.gg&&+p.gg.pln>0&&u(p.gg.url))offers.push({store:'Keyshopy (GG.deals)',pln:+p.gg.pln,url:p.gg.url});
+ if(la==='Steam'&&p.gg&&+p.gg.pln>0&&u(p.gg.url))offers.push({store:'GG.deals',pln:+p.gg.pln,url:p.gg.url});
  D.forEach(d=>{if(d.drm===la&&!(plat&&plat.url===d.url)&&!/^steam$/i.test(String(d.store)))offers.push({store:String(d.store),pln:+d.pln,url:d.url})});
  offers.sort((a,b)=>a.pln-b.pln);
  // Kamil 2026-12-09: gdy w sklepie launchera jest najtaniej, innych sklepów nie pokazujemy
@@ -1804,14 +1804,14 @@ function grPriceInfo(g){
  const save=plat&&plat.pln&&best&&best.pln<plat.pln?Math.round((1-best.pln/plat.pln)*100):0;
  // Kamil 2026-12-10: promocja = najniższa cena (Steam albo inny sklep na tym launcherze) względem zwykłej ceny w sklepie launchera
  const reg=plat&&plat.pln>0?plat.pln/(1-Math.min(plat.disc||0,99)/100):0,off=reg&&min?Math.round((1-min/reg)*100):0;
- // Kamil 2026-12-17: przy „Najtaniej” rabat od zwykłej ceny Steama, żeby było widać, czemu gra jest wyżej w „Promocje na górze”
+ // Kamil 2026-12-17/18: przy „Najtaniej” rabat od zwykłej ceny Steama (bez słowa „razem”), żeby było widać, czemu gra jest wyżej w „Promocje na górze”
  const boff=reg&&best?Math.round((1-best.pln/reg)*100):0;
  return{plat,best,min,off:boff,promo:Math.max(plat&&plat.disc||0,save,off)};
 }
 function grPriceHtml(g){
  const p=g.price,i=grPriceInfo(g);let h='<div class="grPr">';
  if(i.plat)h+=i.plat.none?`<span>${esc(i.plat.store)}: bez ceny</span>`:`<a href="${esc(i.plat.url)}" target="_blank" rel="noopener" class="${i.plat.disc?'sale':''}">${esc(i.plat.store)}: ${esc(grMoney(i.plat.pln,'PLN'))}${i.plat.disc?' (−'+i.plat.disc+'%)':''}</a>`;
- if(i.best)h+=`<a href="${esc(i.best.url)}" target="_blank" rel="noopener" class="${i.plat&&i.plat.pln>i.best.pln?'sale':''}">Najtaniej: ${esc(i.best.store)} ${esc(grMoney(i.best.pln,'PLN'))}${i.best.code?` z kodem ${esc(i.best.code)} (−${i.best.codePct}%)`:''}${i.off>0?` · razem −${i.off}%`:''}</a>`;
+ if(i.best)h+=`<a href="${esc(i.best.url)}" target="_blank" rel="noopener" class="${i.plat&&i.plat.pln>i.best.pln?'sale':''}">Najtaniej: ${esc(i.best.store)} ${esc(grMoney(i.best.pln,'PLN'))}${i.off>0?` (−${i.off}%)`:''}${i.best.code?` z kodem ${esc(i.best.code)} (−${i.best.codePct}%)`:''}</a>`;
  if(p&&!p.none&&!i.plat&&!i.best)h+=`<span>Brak ofert na ${esc(grLaunch(g))}</span>`;
  if(p&&p.none)h+='<span>Nie znalazłem tej gry w sklepach na PC</span>';
  if(!p&&grWeb())h+='<span>Sprawdzam ceny…</span>';

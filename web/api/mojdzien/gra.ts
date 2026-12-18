@@ -317,7 +317,7 @@ async function dlcPrices(ids: number[], names: string[] = []) {
       .sort((a, b) => a.pln - b.pln)[0];
     const cand: BestOffer[] = best ? [{ store: best.store, pln: best.pln, url: best.url }] : [];
     const g = gg[x];
-    if (g && g.keyshops > 0) cand.push({ store: "Keyshopy (GG.deals)", pln: g.keyshops, url: g.url });
+    if (g && g.keyshops > 0) cand.push({ store: "GG.deals", pln: g.keyshops, url: g.url });
     const m = dm[i];
     // Kamil 2026-12-14 (BOMBANANA!): Difmark bywa tańszy przez ofertę z innego regionu. GG.deals liczy tylko
     // oferty dla Polski, więc Difmark wyraźnie tańszy od najtańszego keyshopu GG.deals (albo < 25% ceny Steama) odpada.

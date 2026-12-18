@@ -749,24 +749,49 @@ function fnItem(x: FnRaw & { cat?: string }, shop: Record<string, { p: number; r
 }
 async function fnSearch(q: string) {
   const enc = encodeURIComponent(q);
+  // po polsku i po angielsku (gracze znają często angielskie nazwy, np. Peely = Skórek)
   const [shop, pl, en, other] = await Promise.all([
     fnShop().catch(() => ({})),
     fnGet(`cosmetics/br/search/all?name=${enc}&matchMethod=contains&language=pl&searchLanguage=pl&responseFlags=4`),
-    fnGet(`cosmetics/br/search/all?name=${enc}&matchMethod=contains&language=pl&searchLanguage=en&responseFlags=4`).catch(() => ({ data: [] })),
+    fnGet(`cosmetics/br/search/all?name=${enc}&matchMethod=contains&language=en&searchLanguage=en`).catch(() => ({ data: [] })),
     fnOther(),
   ]);
   const nq = fnNorm(q);
+  const enName = new Map<string, string>();
+  for (const x of en?.data || []) if (x && x.id && x.name) enName.set(String(x.id).toLowerCase(), String(x.name));
   const seen = new Set<string>();
   const raw: (FnRaw & { cat?: string })[] = [];
-  for (const x of [...(pl?.data || []), ...(en?.data || []), ...other.filter((o) => fnNorm(String(o.name || o.title || "")).includes(nq))])
+  const add = (x: any) => {
     if (x && x.id && !seen.has(String(x.id).toLowerCase())) {
       seen.add(String(x.id).toLowerCase());
       raw.push(x);
     }
-  const items = raw.map((x) => fnItem(x, shop)).filter((x) => x.name);
-  const rank = (x: { name: string }) => {
-    const n = fnNorm(x.name);
-    return n === nq ? 0 : n.startsWith(nq) ? 1 : 2;
+  };
+  for (const x of pl?.data || []) add(x);
+  // przedmioty znalezione tylko po angielsku: polska nazwa i historia sklepu
+  const miss = [...enName.keys()].filter((id) => !seen.has(id)).slice(0, 40);
+  if (miss.length) {
+    try {
+      const j = await fnGet(`cosmetics/br/search/ids?language=pl&responseFlags=4&${miss.map((id) => "id=" + encodeURIComponent(id)).join("&")}`);
+      for (const x of Array.isArray(j?.data) ? j.data : []) add(x);
+    } catch {
+      /* zostają bez nich */
+    }
+  }
+  for (const o of other) if (fnNorm(String(o.name || o.title || "")).includes(nq)) add(o);
+  const items = raw
+    .map((x) => {
+      const it = fnItem(x, shop);
+      const e = enName.get(it.id) || "";
+      return { ...it, en: e && fnNorm(e) !== fnNorm(it.name) ? e.slice(0, 80) : "" };
+    })
+    .filter((x) => x.name);
+  const rank = (x: { name: string; en: string }) => {
+    const r = (t: string) => {
+      const n = fnNorm(t);
+      return !n ? 3 : n === nq ? 0 : n.startsWith(nq) ? 1 : 2;
+    };
+    return Math.min(r(x.name), r(x.en));
   };
   items.sort((a, b) => rank(a) - rank(b) || (b.now ? 1 : 0) - (a.now ? 1 : 0) || b.last.localeCompare(a.last) || a.name.localeCompare(b.name, "pl"));
   return items.slice(0, 40);

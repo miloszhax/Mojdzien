@@ -1971,11 +1971,11 @@ function fnShopLoad(){if(!grWeb()||fnShopBusy)return;if(fnShopL&&Date.now()-fnSh
 function fnNowOf(fid){const s=fnShopL&&fnShopL.items&&fnShopL.items[String(fid).toLowerCase()];return s||null}
 function fnStatus(x){const s=fnNowOf(x.fid||x.id)||(x.now)||(x.shop&&x.shop.day===today()?x.shop:null);
  if(s)return`<small class="fnNow">🟢 Teraz w sklepie${s.p?' · '+esc(fnVb(s.p)):''}${s.out?' · do '+esc(new Date(s.out).toLocaleDateString('pl-PL',{day:'numeric',month:'short'})):''}</small>`;
- const l=x.last;return`<small>${l?'🕒 Ostatnio w sklepie: '+esc(fnDay(l))+' ('+esc(fnAgo(l))+')':'🕒 Jeszcze nie było w sklepie (albo nie da się kupić)'}</small>`}
+ const l=x.last;return`<small>${l?'🕒 Ostatnio w sklepie: '+esc(fnDay(l))+' ('+esc(fnAgo(l))+')':'🕒 Brak danych, kiedy było w sklepie'}</small>`}
 function fnRender(){const box=$('#fnBox');if(!box)return;const on=grView==='buy'&&grWeb();box.hidden=!on;if(!on)return;fnShopLoad();
  const W=data.fortnite,has=new Set(W.map(f=>String(f.fid).toLowerCase()));
  $('#fnGo').textContent=fnBusy?'⏳':'Szukaj';
- const row=(x,i)=>{const u=fnImg(x.img),w=has.has(x.id);return`<div class="flRow"><div class="fnPos">${u?`<img src="${esc(u)}" alt="Powiększ" loading="lazy" referrerpolicy="no-referrer" data-fnz="${i}">`:'🛍️'}</div><div class="fnRowB"><b>${esc(x.name)}</b><small>${esc([x.type,x.rarity,x.set].filter(Boolean).join(' · '))}</small>${fnStatus(x)}<button type="button" class="grBought" data-fnw="${i}"${w?' disabled':''}>${w?'✓ Obserwujesz':'👁️ Obserwuj'}</button></div></div>`};
+ const row=(x,i)=>{const u=fnImg(x.img),w=has.has(x.id);return`<div class="flRow"><div class="fnPos">${u?`<img src="${esc(u)}" alt="Powiększ" loading="lazy" referrerpolicy="no-referrer" data-fnz="${i}">`:'🛍️'}</div><div class="fnRowB"><b>${esc(x.name)}${x.en?` <small>(${esc(x.en)})</small>`:''}</b><small>${esc([x.type,x.rarity,x.set].filter(Boolean).join(' · '))}</small>${fnStatus(x)}<button type="button" class="grBought" data-fnw="${i}"${w?' disabled':''}>${w?'✓ Obserwujesz':'👁️ Obserwuj'}</button></div></div>`};
  $('#fnHint').innerHTML=fnBusy?'<p class="lbl">Szukam w Fortnite…</p>':fnErr?`<p class="lbl">${esc(fnErr)}</p>`:fnFound.length?`<p class="lbl">Wyniki dla „${esc(fnLastQ)}” (${fnFound.length}). <button type="button" class="grBought" data-fnclr>Schowaj wyniki</button></p><div class="flPick">${fnFound.map(row).join('')}</div>`:'';
  const L=[...W].sort((a,b)=>(!!fnNowOf(b.fid))-(!!fnNowOf(a.fid))||(b.created||0)-(a.created||0));
  $('#fnL').innerHTML=L.length?`<h2>👁️ Obserwowane <small>${L.length}</small></h2>`+L.map(f=>{const u=fnImg(f.img);return`<li class="flC${fx(f.id)}" data-id="${esc(f.id)}"><div class="fnPos">${u?`<img src="${esc(u)}" alt="Powiększ" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:'🛍️'}</div><div class="fnRowB body"><div class="shopN">${esc(f.name)}</div><small>${esc([f.type,f.rarity].filter(Boolean).join(' · '))}</small>${fnStatus(f)}</div><button class="x" data-del aria-label="Przestań obserwować">×</button></li>`}).join(''):'<p class="empty">Nic jeszcze nie obserwujesz. Wyszukaj przedmiot powyżej i stuknij „👁️ Obserwuj”.</p>';
@@ -1989,7 +1989,7 @@ $('#fnF').addEventListener('submit',e=>{e.preventDefault();if(!fnBusy)fnSearch($
 $('#fnHint').addEventListener('click',e=>{if(e.target.closest('[data-fnclr]')){fnFound=[];fnErr='';fnRender();return}
  const z=e.target.closest('[data-fnz]');if(z){const x=fnFound[+z.dataset.fnz];if(x)zmShow(x.img,x.name);return}
  const b=e.target.closest('[data-fnw]');if(!b)return;const x=fnFound[+b.dataset.fnw];if(!x||data.fortnite.some(f=>String(f.fid).toLowerCase()===x.id))return;
- const f={id:'fn'+newId(),fid:x.id,name:x.name,img:x.img||'',type:x.type||'',rarity:x.rarity||'',last:x.last||'',created:Date.now()};
+ const f={id:'fn'+newId(),fid:x.id,name:x.name+(x.en?' ('+x.en+')':''),img:x.img||'',type:x.type||'',rarity:x.rarity||'',last:x.last||'',created:Date.now()};
  data.fortnite.push(f);popId=f.id;save('fortnite',f);renderAll();
  showToastPlain(localStorage.getItem(PUSH_ON)==='1'?'Obserwujesz „'+x.name+'”. Dam znać, gdy pojawi się w sklepie. 🛍️':'Obserwujesz „'+x.name+'”. Włącz powiadomienia w menu Profil, żeby dostać wiadomość.')});
 $('#fnL').addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(!li)return;const f=data.fortnite.find(x=>x.id===li.dataset.id);if(!f)return;

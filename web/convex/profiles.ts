@@ -1,7 +1,7 @@
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
 
-const KINDS = ["tasks", "shop", "habits", "codes", "logins", "dates", "debts", "films", "gifts", "wardrobe", "meals", "games", "recipes", "workouts", "prices", "routine"] as const;
+const KINDS = ["tasks", "shop", "habits", "codes", "logins", "dates", "debts", "films", "gifts", "wardrobe", "meals", "games", "recipes", "workouts", "prices", "routine", "fortnite"] as const;
 const MAX_DATA = 800_000;
 const MAX_FAILS = 8;
 const LOCK_MS = 15 * 60 * 1000;

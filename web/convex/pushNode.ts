@@ -307,3 +307,47 @@ export const gamesTick = internalAction({
     }
   },
 });
+
+// Fortnite (Kamil 2026-12-18): użytkownik wpisuje przedmiot (skin postaci, broni, auta, buty…) w Gry → „Chcę kupić”,
+// a codziennie o 10:00 (Warszawa) sprawdzamy sklep Fortnite i dajemy znać, gdy któryś się pojawił.
+export const fnTick = internalAction({
+  args: {},
+  handler: async (ctx): Promise<void> => {
+    const now = Date.now();
+    const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(now));
+    const day = todayWarsaw(now);
+    if (hour !== 10 || (await ctx.runQuery(internal.push.getConfig, { name: "fnDay" })) === day) return;
+    let shop: Record<string, { p: number; r: number; out: string }> = {};
+    try {
+      const r = await fetch(SUBJECT + "/api/mojdzien/gra?fn=@sklep&d=" + day, { signal: AbortSignal.timeout(60_000) });
+      const j: any = await r.json().catch(() => ({}));
+      shop = j && j.items && typeof j.items === "object" ? j.items : {};
+    } catch (e) {
+      console.log("fortnite blad", String(e).slice(0, 120));
+    }
+    if (!Object.keys(shop).length) return; // sklep niedostępny: spróbujemy za godzinę (ale tylko do 10:59)
+    await ctx.runMutation(internal.push.setConfig, { name: "fnDay", value: day });
+    const all = await ctx.runQuery(internal.push.fnWatch, {});
+    let keys: { pub: string; priv: string } | null = null;
+    for (const p of all) {
+      const hits: Record<string, { p: number; r: number; out: string }> = {};
+      const names: { name: string; p: number }[] = [];
+      for (const it of p.items) {
+        const h = shop[it.fid];
+        if (!h) continue;
+        hits[it.fid] = h;
+        names.push({ name: it.name, p: h.p });
+      }
+      await ctx.runMutation(internal.push.fnSet, { key: p.key, day, hits });
+      if (!names.length) continue;
+      const subs = await ctx.runQuery(internal.push.subsFor, { key: p.key });
+      if (!subs.length) continue;
+      keys = keys || (await vapid(ctx));
+      const vb = (n: number) => n.toLocaleString("pl-PL") + " V-dolców";
+      const title = names.length === 1 ? "🛍️ Fortnite: " + names[0].name + " jest w sklepie!" : "🛍️ Fortnite: " + names.length + " obserwowane przedmioty w sklepie";
+      const body = names.length === 1 ? (names[0].p ? vb(names[0].p) + " · " : "") + "dziś w sklepie Fortnite" : names.slice(0, 5).map((x) => x.name).join(", ").slice(0, 180);
+      for (const s of subs) await send(ctx, keys, s, { title, body, tag: "fn-" + p.key, url: "/#gry" });
+      console.log("fortnite push", p.key, names.length);
+    }
+  },
+});

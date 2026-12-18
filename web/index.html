@@ -396,6 +396,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .jdAdv{background:var(--card);border-radius:16px;padding:12px 14px;margin:0 0 12px;font-size:15px}.jdAdv ul{margin:8px 0 0;padding-left:20px;border:0}.jdAdv li{border:0;padding:2px 0;display:list-item}
 .jdM .when{white-space:normal}
 #grSeg button{min-width:0;padding:9px 6px;flex:1 1 calc(50% - 6px)}
+.fnPos{flex:none;width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--line);display:grid;place-items:center;font-size:24px}.fnPos img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}.fnRowB{flex:1;min-width:0;display:grid;gap:2px}.fnRowB b{font-weight:700}.fnRowB small{color:var(--soft)}.fnNow{color:#1f9d55!important;font-weight:700}.fnRowB .grBought{justify-self:start;margin-top:4px}#fnL li{align-items:center}#fnBox h2{margin-top:18px}
 .main li.frC{display:block}.frImg{display:block;width:100%;aspect-ratio:460/215;object-fit:cover;border-radius:10px;margin-bottom:8px;background:var(--line)}.frInfo{display:grid;gap:2px;margin:6px 0 2px;font-size:14px}.frInfo b{font-weight:600;color:var(--soft)}.frBtns{display:flex;flex-wrap:wrap;gap:6px}.frBtns .grBought{text-decoration:none;display:inline-flex;align-items:center}.frGo{background:var(--pen)!important;color:#fff!important}.frBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.frBar .lbl{margin:0;flex:1 1 200px}
 .grPr{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.grPr a,.grPr span{font-size:13px;padding:3px 9px;border-radius:14px;border:1px solid var(--line);text-decoration:none;color:var(--ink);background:var(--paper)}
 .grPr .sale{border-color:var(--late);color:var(--late);font-weight:700}
@@ -711,6 +712,13 @@ nav a{transition:background-color .25s,color .25s}
   <div class="tools"><input type="search" id="grq" placeholder="Szukaj na liście" aria-label="Szukaj gier"><div class="grSortW"><button type="button" id="grSortB" aria-haspopup="true" aria-expanded="false">↕️ <span id="grSortL">Najnowsze</span> ▾</button><div id="grSortM" role="menu" hidden><button type="button" data-so="">🕒 Najnowsze</button><button type="button" data-so="promo">🔥 Promocje na górze</button><button type="button" data-so="az">🔤 Alfabetycznie A–Z</button><button type="button" data-so="cheap">💸 Od najtańszej</button><button type="button" data-so="exp">💰 Od najdroższej</button></div></div></div>
   <p class="lbl" id="grPInfo" hidden>Cena w sklepie launchera gry (np. Steam), a pod nią najtańsza oferta, która aktywuje się na tym samym launcherze. Ceny w zł, odświeżają się same.</p>
   <div id="grL"></div>
+  <div id="fnBox" hidden>
+   <h2>🛍️ Sklep Fortnite</h2>
+   <p class="lbl">Wpisz nazwę przedmiotu: skin postaci, broni, kilof, auto, buty, plecak… Codziennie o 10:00 sprawdzam sklep Fortnite i daję znać, gdy obserwowany przedmiot się pojawi.</p>
+   <form class="row" id="fnF" autocomplete="off"><input type="search" id="fnQ" class="grow" placeholder="np. Peely, Renegade Raider" maxlength="60" aria-label="Nazwa przedmiotu z Fortnite"><button type="submit" id="fnGo">Szukaj</button></form>
+   <div id="fnHint" class="flHint" aria-live="polite"></div>
+   <ul id="fnL"></ul>
+  </div>
  </section>
  <section id="s-jedzenie" hidden>
   <div id="jdOff" class="empty" hidden></div>
@@ -1008,8 +1016,8 @@ const nice=s=>{const d=parseLocal(s);return d.getDate()+' '+MON[d.getMonth()]};
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 /* ---------- dane i zapis ---------- */
-const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts','wardrobe','meals','games','recipes','workouts','prices','routine'];
-const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[],wardrobe:[],meals:[],games:[],recipes:[],workouts:[],prices:[],routine:[]};
+const KINDS=['tasks','shop','habits','codes','logins','dates','debts','films','gifts','wardrobe','meals','games','recipes','workouts','prices','routine','fortnite'];
+const data={tasks:[],shop:[],habits:[],codes:[],logins:[],dates:[],debts:[],films:[],gifts:[],wardrobe:[],meals:[],games:[],recipes:[],workouts:[],prices:[],routine:[],fortnite:[]};
 let mode=null,cols=null,editing=null,lastDeleted=null,toastTimer=0,soundOn=false,audioCtx=null;
 const LS='moj-dzien-v1';
 function lsWrite(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}}
@@ -1950,9 +1958,47 @@ function grFreeRender(){
   +(tri.length?`<h2>🧪 Do przetestowania za darmo <small>${tri.length}</small></h2><ul>${tri.map(frCard).join('')}</ul>`:'')
   +(soon.length?`<h2>⏳ Wkrótce za darmo <small>${soon.length}</small></h2><ul>${soon.map(frCard).join('')}</ul>`:'');
 }
+/* ---------- Fortnite (Kamil 2026-12-18): obserwowane przedmioty ze sklepu, na dole „Chcę kupić” ---------- */
+const FN_LS=LS+'-fnsklep';let fnFound=[],fnBusy=false,fnErr='',fnLastQ='',fnShopL=null,fnShopBusy=false,fnShopTry=0;
+try{const x=JSON.parse(localStorage.getItem(FN_LS)||'null');if(x&&x.items)fnShopL=x}catch(e){}
+const fnImg=u=>/^https:\/\/fortnite-api\.com\/images\//.test(String(u||''))?String(u):'';
+const fnDay=d=>{if(!d)return'';const t=new Date(d+'T12:00:00');return isNaN(t)?'':t.toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'})};
+const fnAgo=d=>{if(!d)return'';const n=Math.round((new Date(today()+'T12:00:00')-new Date(d+'T12:00:00'))/864e5);return n<=0?'dziś':n===1?'wczoraj':n+' dni temu'};
+const fnVb=n=>(+n||0).toLocaleString('pl-PL')+' V-dolców';
+// dzisiejszy sklep (do pokazania „Teraz w sklepie” od razu, bez czekania do 10:00); odświeżany co 30 min
+function fnShopLoad(){if(!grWeb()||fnShopBusy)return;if(fnShopL&&Date.now()-fnShopL.at<30*6e4||Date.now()-fnShopTry<5*6e4)return;fnShopTry=Date.now();fnShopBusy=true;
+ fetch('/api/mojdzien/gra?fn=@sklep').then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{if(j&&j.items&&typeof j.items==='object'){fnShopL={at:Date.now(),items:j.items};try{localStorage.setItem(FN_LS,JSON.stringify(fnShopL))}catch(e){}}}).catch(()=>{}).finally(()=>{fnShopBusy=false;if(grView==='buy')fnRender()})}
+function fnNowOf(fid){const s=fnShopL&&fnShopL.items&&fnShopL.items[String(fid).toLowerCase()];return s||null}
+function fnStatus(x){const s=fnNowOf(x.fid||x.id)||(x.now)||(x.shop&&x.shop.day===today()?x.shop:null);
+ if(s)return`<small class="fnNow">🟢 Teraz w sklepie${s.p?' · '+esc(fnVb(s.p)):''}${s.out?' · do '+esc(new Date(s.out).toLocaleDateString('pl-PL',{day:'numeric',month:'short'})):''}</small>`;
+ const l=x.last;return`<small>${l?'🕒 Ostatnio w sklepie: '+esc(fnDay(l))+' ('+esc(fnAgo(l))+')':'🕒 Brak danych, kiedy było w sklepie'}</small>`}
+function fnRender(){const box=$('#fnBox');if(!box)return;const on=grView==='buy'&&grWeb();box.hidden=!on;if(!on)return;fnShopLoad();
+ const W=data.fortnite,has=new Set(W.map(f=>String(f.fid).toLowerCase()));
+ $('#fnGo').textContent=fnBusy?'⏳':'Szukaj';
+ const row=(x,i)=>{const u=fnImg(x.img),w=has.has(x.id);return`<div class="flRow"><div class="fnPos">${u?`<img src="${esc(u)}" alt="Powiększ" loading="lazy" referrerpolicy="no-referrer" data-fnz="${i}">`:'🛍️'}</div><div class="fnRowB"><b>${esc(x.name)}${x.en?` <small>(${esc(x.en)})</small>`:''}</b><small>${esc([x.type,x.rarity,x.set].filter(Boolean).join(' · '))}</small>${fnStatus(x)}<button type="button" class="grBought" data-fnw="${i}"${w?' disabled':''}>${w?'✓ Obserwujesz':'👁️ Obserwuj'}</button></div></div>`};
+ $('#fnHint').innerHTML=fnBusy?'<p class="lbl">Szukam w Fortnite…</p>':fnErr?`<p class="lbl">${esc(fnErr)}</p>`:fnFound.length?`<p class="lbl">Wyniki dla „${esc(fnLastQ)}” (${fnFound.length}). <button type="button" class="grBought" data-fnclr>Schowaj wyniki</button></p><div class="flPick">${fnFound.map(row).join('')}</div>`:'';
+ const L=[...W].sort((a,b)=>(!!fnNowOf(b.fid))-(!!fnNowOf(a.fid))||(b.created||0)-(a.created||0));
+ $('#fnL').innerHTML=L.length?`<h2>👁️ Obserwowane <small>${L.length}</small></h2>`+L.map(f=>{const u=fnImg(f.img);return`<li class="flC${fx(f.id)}" data-id="${esc(f.id)}"><div class="fnPos">${u?`<img src="${esc(u)}" alt="Powiększ" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:'🛍️'}</div><div class="fnRowB body"><div class="shopN">${esc(f.name)}</div><small>${esc([f.type,f.rarity].filter(Boolean).join(' · '))}</small>${fnStatus(f)}</div><button class="x" data-del aria-label="Przestań obserwować">×</button></li>`}).join(''):'<p class="empty">Nic jeszcze nie obserwujesz. Wyszukaj przedmiot powyżej i stuknij „👁️ Obserwuj”.</p>';
+}
+async function fnSearch(q){q=q.trim();if(q.length<2){fnErr='Wpisz co najmniej 2 litery.';fnFound=[];fnRender();return}
+ fnBusy=true;fnErr='';fnLastQ=q;fnRender();
+ try{const r=await fetch('/api/mojdzien/gra?fn='+encodeURIComponent(q));const j=await r.json().catch(()=>({}));if(!r.ok||!Array.isArray(j.items))throw 0;fnFound=j.items;if(!fnFound.length)fnErr='Nie znalazłem „'+q+'”. Sprawdź pisownię (nazwy po polsku lub angielsku).'}
+ catch(e){fnFound=[];fnErr='Nie udało się połączyć z Fortnite. Spróbuj za chwilę.'}
+ fnBusy=false;fnRender()}
+$('#fnF').addEventListener('submit',e=>{e.preventDefault();if(!fnBusy)fnSearch($('#fnQ').value)});
+$('#fnHint').addEventListener('click',e=>{if(e.target.closest('[data-fnclr]')){fnFound=[];fnErr='';fnRender();return}
+ const z=e.target.closest('[data-fnz]');if(z){const x=fnFound[+z.dataset.fnz];if(x)zmShow(x.img,x.name);return}
+ const b=e.target.closest('[data-fnw]');if(!b)return;const x=fnFound[+b.dataset.fnw];if(!x||data.fortnite.some(f=>String(f.fid).toLowerCase()===x.id))return;
+ const f={id:'fn'+newId(),fid:x.id,name:x.name+(x.en?' ('+x.en+')':''),img:x.img||'',type:x.type||'',rarity:x.rarity||'',last:x.last||'',created:Date.now()};
+ data.fortnite.push(f);popId=f.id;save('fortnite',f);renderAll();
+ showToastPlain(localStorage.getItem(PUSH_ON)==='1'?'Obserwujesz „'+x.name+'”. Dam znać, gdy pojawi się w sklepie. 🛍️':'Obserwujesz „'+x.name+'”. Włącz powiadomienia w menu Profil, żeby dostać wiadomość.')});
+$('#fnL').addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(!li)return;const f=data.fortnite.find(x=>x.id===li.dataset.id);if(!f)return;
+ if(e.target.closest('[data-zoom]')){zmShow(f.img,f.name);return}
+ if(e.target.closest('[data-del]')){delItem('fortnite',f,f.name);return}});
 async function grFreeBell(){if(!szWeb())return;try{grFreeW=!!(await cvx.query(convex.anyApi.push.freeWatching,{token:webUser.token}))}catch(e){grFreeW=false}if(grView==='free')renderGry()}
 function renderGry(){
  if(!$('#grL'))return;
+ try{fnRender()}catch(e){}
  // Kamil 2026-12-09: gry z platformą „Steam” (wpisane przed wyszukiwarką) mają platformę PC i launcher Steam
  data.games.forEach(g=>{if(/^\s*steam\s*$/i.test(String(g.platform||''))){g.platform='PC';if(!g.launcher)g.launcher='Steam';save('games',g)}});
  const G=data.games,q=$('#grq').value.trim().toLowerCase(),n={buy:0,todo:0,done:0};G.forEach(g=>n[grIn(g)]++);
@@ -2314,7 +2360,7 @@ function zmOpen(x){zmCur=x;$('#zmFix').hidden=!x.photo;$('#zmFix').disabled=fals
  $('#zmS').innerHTML=ph.map(u=>`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`).join('');$('#zmN').textContent=x.name+(ph.length>1?' · '+ph.length+' zdjęcia (przesuń)':'');$('#zmM').hidden=false;$('#zmX').focus()}
 function zmClose(){$('#zmM').hidden=true;$('#zmS').innerHTML=''}
 /* powiększenie dowolnej grafiki (plakaty filmów, Kamil 2026-12-08): ta sama przeglądarka co w Szafie */
-const zmSafe=u=>/^https:\/\/((upload|thumb)\.wikimedia\.org|static\.tvmaze\.com|shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d+)\//.test(String(u||''))?String(u).replace(/\?.*$/,''):'';
+const zmSafe=u=>/^https:\/\/(fortnite-api\.com\/images|(upload|thumb)\.wikimedia\.org|static\.tvmaze\.com|shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d+)\//.test(String(u||''))?String(u).replace(/\?.*$/,''):'';
 function zmShow(u,name){u=zmSafe(u);if(!u)return;zmCur=null;$('#zmFix').hidden=true;$('#zmS').innerHTML=`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`;$('#zmN').textContent=name||'';$('#zmM').hidden=false;$('#zmX').focus()}
 $('#zmS').addEventListener('click',e=>{const im=e.target.closest('img');if(im){im.classList.toggle('big');if(im.classList.contains('big'))im.style.transformOrigin=(e.offsetX/im.clientWidth*100)+'% '+(e.offsetY/im.clientHeight*100)+'%';return}zmClose()});
 $('#zmFix').addEventListener('click',async()=>{const x=zmCur;if(!x||!x.photo)return;const btn=$('#zmFix');btn.disabled=true;btn.textContent='Wycinam tło…';

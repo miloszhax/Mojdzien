@@ -238,3 +238,38 @@ export const gameWatch = internalQuery({
     return out;
   },
 });
+
+// Fortnite (Kamil 2026-12-18): obserwowane przedmioty ze sklepu Fortnite (data.fortnite) u wszystkich profili.
+export const fnWatch = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    const docs = await ctx.db.query("data").collect();
+    const out: { key: string; items: { id: string; fid: string; name: string }[] }[] = [];
+    for (const d of docs) {
+      const F = (d.data as any)?.fortnite;
+      if (!Array.isArray(F)) continue;
+      const items = F.filter((f: any) => f && typeof f.fid === "string" && f.fid).map((f: any) => ({ id: String(f.id), fid: String(f.fid).toLowerCase(), name: String(f.name || "").slice(0, 80) }));
+      if (items.length) out.push({ key: d.key, items });
+    }
+    return out;
+  },
+});
+// Zapisuje wynik sprawdzenia: przedmioty w sklepie dostają shop {day,p,out} i last = dziś; reszta traci shop.
+export const fnSet = internalMutation({
+  args: { key: v.string(), day: v.string(), hits: v.any() },
+  handler: async (ctx, { key, day, hits }) => {
+    const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    const data = (d?.data || {}) as any;
+    if (!d || !Array.isArray(data.fortnite)) return;
+    const H = (hits || {}) as Record<string, { p: number; r: number; out: string }>;
+    const next = data.fortnite.map((f: any) => {
+      if (!f || typeof f.fid !== "string") return f;
+      const h = H[f.fid.toLowerCase()];
+      const g = { ...f, chk: day };
+      if (h) return { ...g, shop: { day, p: +h.p || 0, r: +h.r || 0, out: String(h.out || "") }, last: day > String(f.last || "") ? day : f.last };
+      delete g.shop;
+      return g;
+    });
+    await ctx.db.patch(d._id, { data: { ...data, fortnite: next }, updated: Date.now() });
+  },
+});

@@ -467,7 +467,7 @@ li.done .codeB{opacity:.5}
 .promo .note{font-size:13px;color:var(--soft);margin:0 0 8px}
 .promo ul{border-top-color:var(--line)}
 /* karty promocji: sklep, krótkie warunki (2 linijki), kod pod spodem (Kamil 2026-12-09) */
-.main li.pC{display:block}.pC .body{min-width:0;width:100%}.pC .pW{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;overflow-wrap:break-word;word-break:normal}.grMore.open .pW{display:block}.flSz{margin:4px 0}.flSz .grX{font-size:14px;margin-top:4px;display:none;gap:3px}.flSz.open .grX{display:grid}.flSz .grX small{color:var(--soft)}.pC .pAct{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.pC .pAct:empty{display:none}.pC .codeB{max-width:100%;padding:4px 10px;font-size:14px}.pC .chip{padding:4px 10px;font-size:13px}
+.main li.pC{display:block}.pC .body{min-width:0;width:100%}.pC .pW{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;overflow-wrap:break-word;word-break:normal}.grMore.open .pW{display:block}.flSz{margin:4px 0}.flSe{display:flex;gap:8px;align-items:center}.flSeCk{flex:none;width:28px;height:28px;min-height:0;border-radius:50%;border:2px solid var(--pen);background:var(--bg);color:#fff;font:inherit;font-weight:700;font-size:14px;padding:0;cursor:pointer;display:grid;place-items:center}.flSeCk[aria-pressed=true]{background:var(--pen)}.flSeB{border:0;background:none;padding:4px 0;min-height:36px;color:var(--ink);font:inherit;font-size:14px;text-align:left;cursor:pointer;flex:1}span.flSeB{cursor:default}.flEps{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px;margin:2px 0 6px 34px}.flEps button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:7px 0;min-height:38px;justify-content:center;font:inherit;font-size:14px;cursor:pointer}.flEps button[aria-pressed=true]{background:var(--pen);border-color:var(--pen);color:#fff;font-weight:700}.flPosNow{font-size:14px;color:var(--pen);margin-top:4px}.flSz .grX{font-size:14px;margin-top:4px;display:none;gap:3px}.flSz.open .grX{display:grid}.flSz .grX small{color:var(--soft)}.pC .pAct{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}.pC .pAct:empty{display:none}.pC .codeB{max-width:100%;padding:4px 10px;font-size:14px}.pC .chip{padding:4px 10px;font-size:13px}
 #pwF{margin:4px 0 10px}
 .pwChips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .pwC{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 12px;border-radius:20px;border:1px solid var(--line);background:var(--paper);font-size:14px}
@@ -2989,12 +2989,25 @@ function flSeries(L,card){if(!L.length)return'';const two=b=>b.split(' ').slice(
 let flBfBusy=false;const flBfTried=new Set(); // filmy, dla których Wikidata nie odpowiedziała: ponów przy następnym otwarciu, nie w kółko
 /* Sezony na platformach (Kamil 2026-12-09): po stuknięciu rozwija się okienko. Darmowe źródła nie podają, ile sezonów jest na KAŻDEJ
    platformie, więc: aktualna liczba wszystkich sezonów (Wikipedia) + przy każdej platformie link do JustWatch, gdzie to widać. */
+// Kamil 2026-12-18: po rozwinięciu sezonów odhaczanie obejrzanych sezonów i odcinków + „Jestem na”. f.we={sezon:[odcinki]}, f.ws=[sezony bez znanej liczby odcinków]
+var flSzOpen=new Set(),flSeOpen=new Set();
+function flSeList(f){const E=Array.isArray(f.eps)?f.eps:[],n=Math.min(60,Math.max(+f.seasons||0,E.length));return Array.from({length:n},(_,i)=>+E[i]||0)}
+const flSeW=(f,s)=>Array.isArray(f.we&&f.we[s])?f.we[s]:[];
+function flSeDone(f,s,c){return c>0?flSeW(f,s).filter(e=>e>=1&&e<=c).length>=c:(f.ws||[]).includes(s)}
+function flSePos(f){const L=flSeList(f);let last=null;L.forEach((c,i)=>{const s=i+1;if(c>0){for(let e=c;e>=1;e--)if(flSeW(f,s).includes(e)){last=[s,e,c];break}}else if(flSeDone(f,s,0))last=[s,0,0]});
+ if(!last)return'';const[s,e,c]=last;if(c&&e<c)return'sezon '+s+', odcinek '+(e+1);if(s<L.length)return'sezon '+(s+1)+(L[s]?', odcinek 1':'');return'all'}
 function flSeasonsHtml(f){const jw=()=>'https://www.justwatch.com/pl/wyszukiwanie?q='+encodeURIComponent(f.title||f.original||'');
- const P=(f.platforms||[]).slice(0,8),E=Array.isArray(f.eps)?f.eps:[],n=f.seasons||E.length||0;
+ const P=(f.platforms||[]).slice(0,8),L=flSeList(f),n=+f.seasons||L.length||0,op=flSzOpen.has(f.id);
  // Kamil 2026-12-17: przy serialu liczba sezonów, a po rozwinięciu ile odcinków ma każdy sezon (TVmaze)
  const lab='📺 '+(n?n+' '+(n===1?'sezon':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'sezony':'sezonów'):'Sezony');
- return`<div class="grMore flSz"><button type="button" class="grMoreB" data-more data-l="${esc(lab)}" aria-expanded="false">${esc(lab)}</button><div class="grX">
-  ${E.length?E.map((e,i)=>`<div>Sezon ${i+1}: <b>${e?e+' odc.':'odcinki jeszcze nieznane'}</b></div>`).join('')+(E.length>1?`<div>Razem: <b>${E.reduce((a,b)=>a+b,0)} odc.</b></div>`:''):`<div>Wszystkie sezony: <b>${n?esc(String(n)):'nie wiadomo'}</b></div>`}
+ const pos=flSePos(f),posH=pos?`<div class="flPosNow">${pos==='all'?'✓ Wszystkie odcinki obejrzane':'▶️ Jestem na: <b>'+esc(pos)+'</b>'}</div>`:'';
+ const se=L.map((c,i)=>{const s=i+1,d=flSeDone(f,s,c),w=c?flSeW(f,s).filter(e=>e>=1&&e<=c).length:0,eo=c>0&&flSeOpen.has(f.id+':'+s);
+  return`<div class="flSe"><button type="button" class="flSeCk" data-sck="${s}" aria-pressed="${d}" aria-label="${d?'Odznacz sezon '+s:'Sezon '+s+' obejrzany'}">${d?'✓':''}</button>`
+   +(c?`<button type="button" class="flSeB" data-sop="${s}" aria-expanded="${eo}">Sezon ${s}: <b>${c} odc.</b>${w?` <small>· obejrzane ${w}/${c}</small>`:''} ${eo?'▲':'▼'}</button>`:`<span class="flSeB">Sezon ${s}: <b>odcinki jeszcze nieznane</b></span>`)+'</div>'
+   +(eo?`<div class="flEps">${Array.from({length:c},(_,j)=>`<button type="button" data-ep="${s}:${j+1}" aria-pressed="${flSeW(f,s).includes(j+1)}">${j+1}</button>`).join('')}</div>`:'')}).join('');
+ const tot=L.reduce((a,b)=>a+b,0);
+ return posH+`<div class="grMore flSz${op?' open':''}"><button type="button" class="grMoreB" data-more data-sz data-l="${esc(lab)}" aria-expanded="${op}">${op?'▲ ':''}${esc(lab)}</button><div class="grX">
+  ${L.length?se+(L.length>1&&tot?`<div>Razem: <b>${tot} odc.</b></div>`:''):`<div>Wszystkie sezony: <b>${n?esc(String(n)):'nie wiadomo'}</b></div>`}
   ${P.map(p=>`<div>${esc(p)}: <a href="${esc(jw())}" target="_blank" rel="noopener">sprawdź, ile sezonów</a></div>`).join('')}
   <div><a href="${esc(jw())}" target="_blank" rel="noopener">Wszystkie platformy i sezony w JustWatch</a></div></div></div>`}
 // si=2: serial sprawdzony pod kątem aktualnej liczby sezonów i plakatu zamiast logo (Kamil 2026-12-09)
@@ -3035,8 +3048,20 @@ function renderFilms(){
 }
 $('#flL').addEventListener('click',e=>{
  if(e.target.closest('a'))return;
- const mo=e.target.closest('[data-more]');if(mo){grMoreToggle(mo);return}
- const li=e.target.closest('li');if(!li)return;const f=data.films.find(x=>x.id===li.dataset.id);if(!f)return;
+ const mo=e.target.closest('[data-more]');
+ const li=e.target.closest('li');const f=li&&data.films.find(x=>x.id===li.dataset.id);
+ if(mo&&f&&mo.hasAttribute('data-sz')){if(flSzOpen.has(f.id))flSzOpen.delete(f.id);else flSzOpen.add(f.id);renderFilms();return}
+ if(mo){grMoreToggle(mo);return}
+ if(!f)return;
+ const sop=e.target.closest('[data-sop]');if(sop){const k=f.id+':'+sop.dataset.sop;if(flSeOpen.has(k))flSeOpen.delete(k);else flSeOpen.add(k);renderFilms();return}
+ const sck=e.target.closest('[data-sck]'),epb=e.target.closest('[data-ep]');
+ if(sck||epb){const L=flSeList(f);f.we=f.we&&typeof f.we==='object'?f.we:{};f.ws=Array.isArray(f.ws)?f.ws:[];let msg='';
+  if(sck){const s=+sck.dataset.sck,c=L[s-1]||0,d=flSeDone(f,s,c);
+   if(d){delete f.we[s];f.ws=f.ws.filter(x=>x!==s);msg='Sezon '+s+' odznaczony'}else{if(c)f.we[s]=Array.from({length:c},(_,j)=>j+1);if(!f.ws.includes(s))f.ws.push(s);msg='✓ Sezon '+s+' obejrzany'}}
+  else{const[s,ep]=epb.dataset.ep.split(':').map(Number),w=flSeW(f,s);if(w.includes(ep)){f.we[s]=w.filter(x=>x!==ep);f.ws=f.ws.filter(x=>x!==s);msg='Odcinek '+ep+' odznaczony'}else{f.we[s]=w.concat(ep).sort((x,y)=>x-y);msg='✓ Sezon '+s+', odcinek '+ep+' obejrzany'}
+   if(!f.we[s].length)delete f.we[s]}
+  const pos=flSePos(f);if(pos==='all'&&!f.watched)msg='✓ Wszystko obejrzane. Odhacz kółkiem, aby przenieść do „Obejrzane”';else if(pos&&pos!=='all')msg+='. Teraz: '+pos;
+  save('films',f);renderFilms();showToastPlain(msg);return}
  if(e.target.closest('[data-rate]')){if(flRateOpen.has(f.id))flRateOpen.delete(f.id);else flRateOpen.add(f.id);renderFilms();return}
  const rb=e.target.closest('[data-r]');if(rb){f.rating10=+rb.dataset.r;flRateOpen.delete(f.id);save('films',f);renderFilms();showToastPlain(f.rating10?'⭐ Ocena '+f.rating10+'/10':'Usunięto ocenę');return}
  if(e.target.closest('[data-zoom]')){zmShow(f.img,f.title);return}

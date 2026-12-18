@@ -558,10 +558,10 @@ nav a{transition:background-color .25s,color .25s}
   <a href="#loginy" data-tab="loginy">Loginy</a>
   <a href="#daty" data-tab="daty">Daty</a>
   <a href="#dlugi" data-tab="dlugi">Długi</a>
-  <a href="#filmy" data-tab="filmy">Filmy</a>
   <a href="#szafa" data-tab="szafa">Szafa</a>
   <a href="#jedzenie" data-tab="jedzenie">Jedzenie</a>
   <a href="#gry" data-tab="gry">Gry</a>
+  <a href="#filmy" data-tab="filmy">Filmy</a>
   <a href="#przepisy" data-tab="przepisy">Przepisy</a>
   <a href="#treningi" data-tab="treningi">Treningi</a>
   <a href="#lokalizacja" data-tab="lokalizacja">Lokalizacja</a>
@@ -1285,7 +1285,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=docum
 document.querySelectorAll('details.menu').forEach(m=>m.addEventListener('toggle',()=>{if(m.open)document.querySelectorAll('details.menu[open]').forEach(o=>{if(o!==m)o.open=false})}));
 
 /* ---------- zakładki ---------- */
-const TABS=['zadania','plan','codziennosc','zakupy','kody','ceny','prezenty','loginy','daty','dlugi','filmy','szafa','jedzenie','gry','przepisy','treningi','lokalizacja'];
+const TABS=['zadania','plan','codziennosc','zakupy','kody','ceny','prezenty','loginy','daty','dlugi','szafa','jedzenie','gry','filmy','przepisy','treningi','lokalizacja'];
 function route(){
  const t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):'zadania';
  TABS.forEach(n=>{$('#s-'+n).hidden=n!==t;document.querySelector(`[data-tab=${n}]`).toggleAttribute('aria-current',n===t);
@@ -2850,7 +2850,10 @@ const flGet=x=>data.films.find(f=>f.title.toLowerCase()===String(x.title||'').to
 function flRelated(){const nt=x=>flNorm(x.title).replace(/[^\p{L}\p{N} ]+/gu,' ').replace(/\s+/g,' ').trim(),no=x=>flNorm(x.original||'').replace(/[^\p{L}\p{N} ]+/gu,' ').replace(/\s+/g,' ').trim();
  const rel=(x,S)=>x!==S&&(nt(x).startsWith(nt(S)+' ')||(no(S).length>=4&&(no(x).includes(no(S))||nt(x).startsWith(no(S)+' '))));
  const S=flFound.filter(x=>x.type==='serial').sort((a,b)=>nt(a).length-nt(b).length).find(S=>flFound.some(x=>rel(x,S)));
- return S?{main:flFound.indexOf(S),rel:flFound.map((x,i)=>rel(x,S)?i:-1).filter(i=>i>=0)}:null}
+ if(!S)return null;const fam=flFound.filter(x=>x===S||rel(x,S));
+ // Kamil 2026-12-18: na wierzchu serial tej serii z największą liczbą sezonów (My Little Pony: Przyjaźń to magia, 9 sez.), a nie stary z 1986 (2 sez.)
+ const M=fam.filter(x=>x.type==='serial').reduce((m,x)=>(+x.seasons||0)>(+m.seasons||0)?x:m,S);
+ return{main:flFound.indexOf(M),rel:fam.filter(x=>x!==M).map(x=>flFound.indexOf(x))}}
 function flPicks(note,sel){const row=(x,i)=>{const f=flGet(x);
  return`<div class="flRow">${flPosHtml(x)}<div class="flRowB"><button type="button" data-pick="${i}" aria-pressed="${i===sel}">${i===sel?'✓ ':''}${esc(x.title)}${x.original&&x.original.toLowerCase()!==x.title.toLowerCase()?` <small>(${esc(x.original)})</small>`:''} <small>${esc([x.year,x.type==='serial'?'serial'+(x.seasons?' ('+x.seasons+' sez.)':''):'film',x.director].filter(Boolean).join(' · '))}</small>${x.info&&flPubTxt(x.info.ratings)?`<small class="flPub">⭐ ${esc(flPubTxt(x.info.ratings))}</small>`:''}</button>
  <div class="flTo"><button type="button" data-to="todo" data-i="${i}" aria-pressed="${!!f&&!f.watched}">${f&&!f.watched?'✔ ':''}🍿 Chcę obejrzeć</button><button type="button" data-to="done" data-i="${i}" aria-pressed="${!!f&&!!f.watched}">${f&&f.watched?'✔ ':''}✓ Obejrzane</button></div></div></div>`};

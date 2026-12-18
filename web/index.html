@@ -594,15 +594,8 @@ nav a{transition:background-color .25s,color .25s}
  <section id="s-codziennosc" hidden>
   <form class="add" id="rcF" autocomplete="off">
    <input type="text" id="rcT" class="grow" placeholder="Co robisz regularnie? np. Sprzątanie domu" maxlength="120" aria-label="Nazwa">
-   <div class="row" role="group" aria-label="Jak często">
-    <button type="button" class="chip" data-rq="1">Codziennie</button>
-    <button type="button" class="chip" data-rq="2">Co 2 dni</button>
-    <button type="button" class="chip" data-rq="3">Co 3 dni</button>
-    <button type="button" class="chip" data-rq="2-3">Co 2–3 dni</button>
-    <button type="button" class="chip" data-rq="7">Co tydzień</button>
-   </div>
    <div class="row rcFq"><span class="lbl">Co</span><input type="number" id="rcMin" min="1" max="365" inputmode="numeric" value="1" aria-label="Co ile dni (najwcześniej)"><span class="lbl">–</span><input type="number" id="rcMax" min="1" max="365" inputmode="numeric" placeholder="tyle" aria-label="Najpóźniej co ile dni (nie musisz wpisywać)"><span class="lbl">dni</span></div>
-   <p class="note">Drugie pole wypełnij, gdy dzień nie jest konkretny, np. obiad co 2–3 dni.</p>
+   <p class="note">Drugie pole wypełnij, gdy dzień nie jest konkretny, np. siłownia co 2–3 dni.</p>
    <div class="row">
     <button class="primary" type="submit" id="rcBtn">Dodaj</button>
     <button type="button" id="rcCancel" hidden>Anuluj</button>
@@ -1512,10 +1505,8 @@ $('#shopL').addEventListener('click',e=>{
    Kamil 2026-12-18: rzeczy robione regularnie (codziennie leki, co 2 dni bieganie, co tydzień sprzątanie)
    oraz bez konkretnego dnia (obiad co 2–3 dni). Wpis: {id,name,min,max,last,hist[],created}; min=max = stały odstęp. */
 let rcEdit=null;
-function rcSetQ(v){const[a,b]=String(v).split('-');$('#rcMin').value=a;$('#rcMax').value=b||'';rcMarkQ()}
-function rcMarkQ(){const a=+$('#rcMin').value||1,b=+$('#rcMax').value||a,k=b>a?a+'-'+b:String(a);document.querySelectorAll('[data-rq]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.rq===k))}
-document.querySelectorAll('[data-rq]').forEach(b=>b.addEventListener('click',()=>rcSetQ(b.dataset.rq)));
-['rcMin','rcMax'].forEach(i=>$('#'+i).addEventListener('input',rcMarkQ));
+/* Kamil 2026-12-18: bez przycisków wyboru, tylko pola „Co _ – _ dni” */
+function rcSetQ(v){const[a,b]=String(v).split('-');$('#rcMin').value=a;$('#rcMax').value=b||''}
 function rcReset(){rcEdit=null;$('#rcT').value='';rcSetQ(1);$('#rcBtn').textContent='Dodaj';$('#rcCancel').hidden=true}
 $('#rcCancel').addEventListener('click',rcReset);
 $('#rcF').addEventListener('submit',e=>{
@@ -1528,37 +1519,36 @@ $('#rcF').addEventListener('submit',e=>{
 function rcDays(a,b){return Math.round((parseLocal(b)-parseLocal(a))/864e5)}
 function rcPl(n){return n===1?'dzień':'dni'}
 function rcFreq(r){return r.min===1&&r.max===1?'codziennie':r.min===7&&r.max===7?'co tydzień':r.max>r.min?`co ${r.min}–${r.max} dni`:`co ${r.min} ${rcPl(r.min)}`}
-/* stan: done (zrobione dziś), late, today, free (można dziś, jest jeszcze czas), later */
+/* stan: done (odhaczone, aż przyjdzie kolejny termin: codzienne do jutra, „co 2–3 dni” przez 2 dni; Kamil 2026-12-18), late, today, free (można dziś, jest jeszcze czas) */
 function rcState(r,td){
- if(r.last===td)return{k:'done',l:'zrobione dziś'};
  if(!r.last)return{k:'today',l:'dziś'};
  const lo=shift(r.last,r.min),hi=shift(r.last,r.max);
+ if(td<lo){const n=rcDays(td,lo);return{k:'done',l:n===1?'znowu jutro':`znowu za ${n} dni`,td:r.last===td}}
  if(td>hi){const n=rcDays(hi,td);return{k:'late',l:`spóźnione ${n} ${rcPl(n)}`}}
  if(td>=lo){if(td===hi)return{k:'today',l:r.max>r.min?'dziś ostatni dzień':'dziś'};const n=rcDays(td,hi);return{k:'free',l:n===1?'dziś albo jutro':`najpóźniej za ${n} dni`}}
- const n=rcDays(td,lo);return{k:'later',l:n===1?'jutro':`za ${n} dni`+(r.max>r.min?` (do ${rcDays(td,hi)})`:'')}
 }
 function rcMark(r,d){const h=[...new Set([...(r.hist||[]),d])].sort();r.hist=h.slice(-60);r.last=r.hist[r.hist.length-1];popId=r.id;save('routine',r);renderAll()}
 function rcUnmark(r,d){r.hist=(r.hist||[]).filter(x=>x!==d);r.last=r.hist.length?r.hist[r.hist.length-1]:'';popId=r.id;save('routine',r);renderAll()}
 function renderRoutine(){
  if(!$('#rcList'))return;const R=data.routine,td=today(),yd=shift(td,-1);
- if(!R.length){$('#rcList').innerHTML='<div class="empty"><b>Codzienność</b>Dodaj to, co robisz regularnie, np. „Leki” codziennie, „Bieganie” co 2 dni, „Sprzątanie domu” co tydzień albo „Obiad” co 2–3 dni. Gdy zrobisz, kliknij kółko, a aplikacja policzy, kiedy następnym razem.</div>';return}
- const G=[['late','Zaległe'],['today','Na dziś'],['free','Kiedy chcesz, jest jeszcze czas'],['later','Później'],['done','Zrobione dziś']],by={};
+ if(!R.length){$('#rcList').innerHTML='<div class="empty"><b>Codzienność</b>Dodaj to, co robisz regularnie, np. „Leki” codziennie, „Bieganie” co 2 dni, „Sprzątanie domu” co tydzień albo „Siłownia” co 2–3 dni. Gdy zrobisz, kliknij kółko: wpis zostanie odhaczony do kolejnego terminu, a potem znowu będzie do zaznaczenia.</div>';return}
+ const G=[['late','Zaległe'],['today','Na dziś'],['free','Kiedy chcesz, jest jeszcze czas'],['done','Zrobione']],by={};
  R.forEach(r=>{const st=rcState(r,td);(by[st.k]??=[]).push([r,st])});
  const card=([r,st])=>{const last=r.last?(r.last===td?'dziś':r.last===yd?'wczoraj':nice(r.last)):'jeszcze nie';
   return`<li class="rcC${st.k==='done'?' done':''}${fx(r.id)}" data-id="${esc(r.id)}">
-  <button class="ck" data-tog aria-label="${st.k==='done'?'Cofnij: niezrobione dziś':'Zrobione dziś'}"><span>${st.k==='done'?'✓':''}</span></button>
+  <button class="ck" data-tog aria-label="${st.k==='done'?'Cofnij odhaczenie':'Zrobione dziś'}"><span>${st.k==='done'?'✓':''}</span></button>
   <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN t">${esc(r.name)}</div><div class="when">${rcFreq(r)} · ostatnio ${last}</div></div>
   <span class="rcL${st.k==='late'?' late':st.k==='today'?' now':''}">${st.l}</span>
   ${r.last!==yd&&!(r.hist||[]).includes(yd)?'<button data-add aria-label="Zrobione wczoraj">✓ Zrobione wczoraj</button>':''}<button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`};
- const ord=(x,y)=>x[1].k==='later'?shift(x[0].last,x[0].min).localeCompare(shift(y[0].last,y[0].min)):x[0].created-y[0].created;
+ const ord=(x,y)=>x[1].k==='done'?shift(x[0].last,x[0].min).localeCompare(shift(y[0].last,y[0].min)):x[0].created-y[0].created;
  $('#rcList').innerHTML=G.map(([k,n])=>{const a=by[k];if(!a)return'';a.sort(ord);return`<h2 class="${k==='late'?'late':''}">${n} <small>${a.length}</small></h2><ul>${a.map(card).join('')}</ul>`}).join('');
 }
 $('#rcList').addEventListener('click',e=>{
  const li=e.target.closest('li');if(!li)return;const r=data.routine.find(x=>x.id===li.dataset.id);if(!r)return;const td=today();
  if(e.target.closest('[data-del]')){if(rcEdit===r.id)rcReset();delItem('routine',r,r.name);return}
- if(e.target.closest('[data-tog]')){r.last===td?rcUnmark(r,td):rcMark(r,td);return}
+ if(e.target.closest('[data-tog]')){rcState(r,td).k==='done'?rcUnmark(r,r.last):rcMark(r,td);return}
  if(e.target.closest('[data-add]')){rcMark(r,shift(td,-1));showToastPlain('Zapisano: '+r.name+' wczoraj');return}
- if(e.target.closest('[data-edit]')){rcEdit=r.id;$('#rcT').value=r.name;$('#rcMin').value=r.min;$('#rcMax').value=r.max>r.min?r.max:'';rcMarkQ();
+ if(e.target.closest('[data-edit]')){rcEdit=r.id;$('#rcT').value=r.name;$('#rcMin').value=r.min;$('#rcMax').value=r.max>r.min?r.max:'';
   $('#rcBtn').textContent='Zapisz zmiany';$('#rcCancel').hidden=false;$('#rcF').scrollIntoView({behavior:'smooth',block:'center'});$('#rcT').focus()}
 });
 rcSetQ(1);
@@ -3502,7 +3492,7 @@ function instText(ua,ios){
 function renderHead(){
  const now=new Date(),td=today();$('#today').textContent=DAYS[now.getDay()]+', '+now.getDate()+' '+MON[now.getMonth()];
  const tt=data.tasks.filter(t=>t.date===td),hb=[];/* kafelek Nawyki usunięty (2026-12-06), dane zostają */
- const rc=data.routine.map(r=>rcState(r,td).k).filter(k=>k==='late'||k==='today'||k==='done');/* Codzienność: na dziś, zaległe i zrobione dziś */
+ const rc=data.routine.map(r=>{const s=rcState(r,td);return s.k==='done'?(s.td?'done':''):s.k}).filter(k=>k==='late'||k==='today'||k==='done');/* Codzienność: na dziś, zaległe i zrobione dziś */
  const total=tt.length+hb.length+rc.length,dn=tt.filter(t=>t.done).length+hb.filter(h=>h.days&&h.days[td]).length+rc.filter(k=>k==='done').length;
  $('#barI').style.width=total?(dn/total*100)+'%':'0';
  $('#meterT').textContent=total?`Dziś zrobione ${dn} z ${total}`:'Na dziś nic nie zaplanowano';

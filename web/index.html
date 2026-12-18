@@ -2884,9 +2884,9 @@ async function flBackfill(){if(flBfBusy||!grWeb())return;const L=data.films.filt
  await Promise.all(L.map(async f=>{try{const sp=new URLSearchParams({t:f.title,o:f.original||'',y:f.year||'',s:f.type==='serial'?'1':'0'});
   const r=await fetch('/api/mojdzien/filminfo?v=10&'+sp);const j=r.ok?await r.json():{};const R=j.ratings||{};if(Object.keys(R).length||f.pub===undefined)f.pub=R;if(j.img)f.img=String(j.img);if(+j.seasons>0)f.seasons=+j.seasons;if(flEpsOf(j).length)f.eps=flEpsOf(j);if(r.ok&&(j.wd!==false||!(f.ser||[]).length))f.ser=flSerOf(j);if(r.ok&&j.wd!==false){f.fi=9;f.an=j.anim===true?1:0}else flBfTried.add(f.id);if(f.type==='serial'&&r.ok)f.si=3}catch(e){if(f.pub===undefined)f.pub={};flBfTried.add(f.id)}save('films',f)}));
  flBfBusy=false;renderFilms();setTimeout(flBackfill,500)}
-const flRateOpen=new Set();
+var flRateOpen=new Set();
 // jedna liczba 0-100 ze średniej IMDb (×10), Rotten Tomatoes i Metacritic, jak „Ocena krytyków” w Grach
-const flCrit=r=>{if(!r)return 0;const v=[parseFloat(r.imdb)*10,parseFloat(r.rt),parseFloat(r.mc)].filter(x=>x>0&&x<=100);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):0};
+var flCrit=r=>{if(!r)return 0;const v=[parseFloat(r.imdb)*10,parseFloat(r.rt),parseFloat(r.mc)].filter(x=>x>0&&x<=100);return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):0};
 function renderFilms(){
  if(!$('#flL'))return;const F=data.films,q=$('#flq').value.trim().toLowerCase();
  if(!flEdit)$('#flBtn').textContent=flAddLabel();setTimeout(flBackfill,800);

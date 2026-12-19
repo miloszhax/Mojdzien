@@ -50,14 +50,37 @@ async function pageImg(lang: "en" | "pl", titles: string[]): Promise<string> {
   return String(pages.find((p) => p?.thumbnail?.source && !LOGO.test(p.thumbnail.source))?.thumbnail?.source || "");
 }
 
-/** TVmaze (bez klucza): plakat serialu i liczba sezonów, które już wystartowały. */
-async function tvmaze(name: string, year: string): Promise<{ img: string; seasons: number; eps: number[]; imdb: string } | null> {
+/** Serial w TVmaze o dokładnie takiej nazwie (przy kilku: z roku premiery). */
+async function tvShow(name: string, year: string): Promise<any> {
   const want = norm(name);
   if (!want) return null; // np. japoński tytuł oryginalny: TVmaze szukamy po polskim/angielskim
   const d = await getJson(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(name)}`);
   const hits = ((d ?? []) as any[]).map((x) => x?.show).filter((s) => s && norm(String(s.name || "")) === want);
   const show = hits.find((s) => !year || String(s.premiered || "").startsWith(year)) || hits[0];
-  if (!show?.id) return null;
+  return show?.id ? show : null;
+}
+
+/** Kamil 2026-12-19: po rozwinięciu sezonu nazwa i długość każdego odcinka. { "1": [[nr, nazwa, minuty], ...] } */
+async function tvEpisodes(names: string[], year: string): Promise<Record<string, [number, string, number][]> | null> {
+  for (const n of names) {
+    const show = await tvShow(n, year).catch(() => null);
+    if (!show) continue;
+    const out: Record<string, [number, string, number][]> = {};
+    for (const e of ((await getJson(`https://api.tvmaze.com/shows/${show.id}/episodes`)) ?? []) as any[]) {
+      const sn = Number(e?.season);
+      const nr = Number(e?.number);
+      if (!(sn > 0) || !(nr > 0)) continue; // odcinki specjalne bez numeru pomijamy
+      (out[sn] ||= []).push([nr, String(e?.name || "").slice(0, 150), Math.max(0, Math.min(999, Number(e?.runtime ?? show.averageRuntime) || 0))]);
+    }
+    return out;
+  }
+  return null;
+}
+
+/** TVmaze (bez klucza): plakat serialu i liczba sezonów, które już wystartowały. */
+async function tvmaze(name: string, year: string): Promise<{ img: string; seasons: number; eps: number[]; imdb: string } | null> {
+  const show = await tvShow(name, year);
+  if (!show) return null;
   const seasons = (await getJson(`https://api.tvmaze.com/shows/${show.id}/seasons`)) as any[];
   const today = new Date().toISOString().slice(0, 10);
   const started = (seasons ?? []).filter((x) => x?.premiereDate && String(x.premiereDate) <= today);
@@ -267,6 +290,14 @@ export async function GET(req: Request): Promise<Response> {
   const y = (u.get("y") || "").replace(/\D/g, "").slice(0, 4);
   const serial = u.get("s") === "1";
   if (!t && !o) return json({ img: "", ratings: {} }, 400);
+  if (u.get("ep") === "1") {
+    try {
+      const list = await tvEpisodes([...new Set([o, t, t.split(/\s*[:–—]\s*/)[0]].filter(Boolean))], y);
+      return json({ list: list || {} }, 200, !list);
+    } catch {
+      return json({ list: {} }, 502);
+    }
+  }
   // angielska Wikipedia, a gdy tam brak plakatu albo strony: polska (plakat z jednej, oceny z drugiej)
   const page = { img: "", qid: "", title: "", lang: "" as "" | "en" | "pl" };
   for (const [lang, name] of [["en", o || t], ["pl", t]] as const) {

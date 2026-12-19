@@ -166,7 +166,12 @@ export const setPrices = internalMutation({
     }
     const next = [...P];
     next[i] = p;
-    await ctx.db.patch(d._id, { data: { ...data, prices: next }, updated: Date.now() });
+    // Kamil 2026-12-19: prezenty połączone z tym produktem (pid) dostają nową najniższą cenę (Prezenty i Daty)
+    const G = Array.isArray(data.gifts) ? data.gifts : null;
+    const val = nb ? Math.round(tot(nb) * 100) / 100 : null;
+    const mine = (g: any) => g && String(g.pid || "") === id && !g.given;
+    const gifts = G && val != null && G.some((g: any) => mine(g) && +g.price !== val) ? G.map((g: any) => (mine(g) ? { ...g, price: val } : g)) : null;
+    await ctx.db.patch(d._id, { data: { ...data, prices: next, ...(gifts ? { gifts } : {}) }, updated: Date.now() });
     return { old: old ? { s: String(old.s || ""), t: tot(old) } : null, name: String(p.name || "") };
   },
 });

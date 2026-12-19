@@ -1782,11 +1782,11 @@ var dtCalSwiped=0;
 function dtOv(list){dtSchCur={};return list.map(b=>{dtSchCur[b.id]=b;const o=data.dates.find(x=>x.ov===b.id);if(!o)return b;if(o.hidden)return null;
  return{...b,name:o.name||b.name,date:o.date||b.date,to:o.to&&o.to>=o.date?o.to:o.date||b.to,desc:o.desc||'',ovd:1}}).filter(Boolean)}
 /* prezenty pod wydarzeniem pogrupowane po osobie (Kamil 2026-12-12), gdy jest więcej niż jedna osoba albo to święto */
-function dtGiftsHtml(gs,d){if(!gs.length)return'';const chip=g=>`<span>🎁 ${esc(g.desc)}${+g.price?` · <b>${zl(+g.price)}</b>`:''}</span>`,sum=a=>a.reduce((t,g)=>t+(+g.price||0),0);
+function dtGiftsHtml(gs,d){if(!gs.length)return'';const chip=g=>`<span>🎁 ${esc(g.desc)}${gfPr(g)?` · <b>${zl(gfPr(g))}</b>`:''}</span>`,sum=a=>a.reduce((t,g)=>t+gfPr(g),0);
  const by=new Map();for(const g of gs){const k=String(g.who||'').trim(),kk=k.toLowerCase();if(!by.has(kk))by.set(kk,{name:k,gs:[]});by.get(kk).gs.push(g)}
  const grp=by.size>1||(d&&d.sch&&[...by.keys()][0]);
- const body=grp?[...by.values()].sort((a,b)=>!a.name?1:!b.name?-1:a.name.localeCompare(b.name,'pl')).map(o=>`<span class="dtGw">👤 ${esc(o.name||'Bez osoby')}${o.gs.some(g=>+g.price)?`<small>${zl(sum(o.gs))}</small>`:''}</span>${o.gs.map(chip).join('')}`).join(''):gs.map(chip).join('');
- return`<div class="dtG">${body}${gs.length>1&&gs.some(g=>+g.price)?`<span class="dtGs"${grp?' style="flex-basis:100%;padding-top:6px"':''}>razem ${zl(sum(gs))}</span>`:''}</div>`}
+ const body=grp?[...by.values()].sort((a,b)=>!a.name?1:!b.name?-1:a.name.localeCompare(b.name,'pl')).map(o=>`<span class="dtGw">👤 ${esc(o.name||'Bez osoby')}${o.gs.some(g=>gfPr(g))?`<small>${zl(sum(o.gs))}</small>`:''}</span>${o.gs.map(chip).join('')}`).join(''):gs.map(chip).join('');
+ return`<div class="dtG">${body}${gs.length>1&&gs.some(g=>gfPr(g))?`<span class="dtGs"${grp?' style="flex-basis:100%;padding-top:6px"':''}>razem ${zl(sum(gs))}</span>`:''}</div>`}
 function dtSchCard(d,td){const gone=(d.to||d.date)<td,on=!gone&&d.date<=td,left=Math.round((parseLocal(d.date)-parseLocal(td))/864e5),days=Math.round((parseLocal(d.to)-parseLocal(d.date))/864e5)+1;
  const one=d.to===d.date;const sp=!on&&left>1?dtSpan(td,d.date):null;const big=gone?'minęło':on?(one?'dziś!':'trwa'):left===1?'jutro':String(sp.m||sp.w&&left>=14&&sp.w||left);
  const sm=on||!sp?'':sp.m?dtPl(sp.m,'miesiąc','miesiące','miesięcy'):left>=14?dtPl(sp.w,'tydzień','tygodnie','tygodni'):'dni';
@@ -3170,10 +3170,10 @@ async function cnFetch(p,force){
   if(!L||!L.length){const j=await cnSrch(p.name),x=(j.products||[])[0];
    if(x&&x.k){try{L=await cnStores(x.k,force,x.t);p.k=x.k;if(!p.img)p.img=x.img||''}catch(e){if(e==='limit')throw e}}
    if(!L||!L.length)L=Array.isArray(j.offers)?j.offers:[]}
-  cnErr='';const y=data.prices.find(q=>q.id===p.id);if(y){y.offers=L.slice(0,10);y.chk=Date.now();cnHist(y);if(p.k)y.k=p.k;if(p.img)y.img=p.img;save('prices',y)}
+  cnErr='';const y=data.prices.find(q=>q.id===p.id);if(y){y.offers=L.slice(0,10);y.chk=Date.now();cnHist(y);if(p.k)y.k=p.k;if(p.img)y.img=p.img;save('prices',y);gfSync(y)}
  }catch(e){cnErr=cnErrTxt(e)}finally{cnBusy.delete(p.id);renderCeny()}}
 async function cnStale(){if(!API)return;const L=data.prices.filter(p=>!p.bought&&!(Date.now()-(p.chk||0)<CN_EVERY)).slice(0,3);for(const p of L)await cnFetch(p,false)}
-addEventListener('hashchange',()=>{if(location.hash==='#ceny')cnStale()});
+addEventListener('hashchange',()=>{if(location.hash==='#ceny')cnStale();else gfFind=null});
 setTimeout(()=>{if(location.hash==='#ceny')cnStale()},3000);
 const cnDl=o=>o.d===0?'Darmowa dostawa':o.d>0?'z dostawą ('+zl(o.d)+')':'+ dostawa';
 const cnOffer=o=>`<a class="cnO" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}<span class="cnOT"><b>${esc(o.s||'Sklep')}</b>${o.t?`<small>${esc(o.t)}</small>`:''}</span><span class="cnOP"><b>${zl(cnTot(o))}</b><small>${cnDl(o)}</small>${o.n?`<small>📦 zostało ${o.n} szt.</small>`:''}</span></a>`;
@@ -3194,7 +3194,7 @@ function cnSortUi(){const b=$('#cnSortM [data-so="'+cnSo+'"]')||$('#cnSortM [dat
 function cnPicks(){const busy=cnSel>=0&&cnFound[cnSel]&&cnFound[cnSel].k&&cnSt[cnFound[cnSel].k]===undefined;
  $('#cnHint').innerHTML='<div class="flPick">'+cnFound.map((x,i)=>{const w=cnWatched(x),st=x.k&&cnSt[x.k],op=i===cnSel;
  return`<div class="flRow"><div class="flPos">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'🛍️'}</div><div class="flRowB"><button type="button" data-cpick="${i}" aria-expanded="${op}">${esc(x.t)} <small>${st&&st.length?'od '+zl(Math.min(...st.map(cnTot)))+' · '+st.length+' sklep'+(st.length===1?'':st.length<5?'y':'ów'):zl(cnTot(x))+' w '+esc(x.s||'sklepie')}</small></button>
- <div class="flTo"><button type="button" data-cpick="${i}">${op?'▲ Zwiń':'🏪 10 najtańszych sklepów'}</button><button type="button" data-cwatch="${i}" aria-pressed="${!!w}">${w?(w.bought?'✔ Kupione · obserwuj znowu':'✔ Obserwujesz'):'👁️ Obserwuj'}</button></div>
+ <div class="flTo"><button type="button" data-cpick="${i}">${op?'▲ Zwiń':'🏪 10 najtańszych sklepów'}</button><button type="button" data-cwatch="${i}" aria-pressed="${!!w}">${w?(w.bought?'✔ Kupione · obserwuj znowu':'✔ Obserwujesz'):'👁️ Obserwuj'}</button><button type="button" data-cgift="${i}" aria-pressed="${!!(w&&gfOf(w).length)}">${gfFind?'🎁 Połącz z prezentem':w&&gfOf(w).length?'🎁 Prezent ✔':'🎁 Jako prezent'}</button></div>
  ${op?`<div class="cnOs">${!x.k?cnOffer(x):busy?'<p class="note">⏳ Szukam sklepów…</p>':st&&st.length?cnOffers(st):st&&st.err?`<p class="note">${esc(st.err)}</p>`:cnOffer(x)}</div>`:''}</div></div>`}).join('')+'</div>'}
 async function cnOpenPick(i){const x=cnFound[i];if(!x)return;cnSel=cnSel===i?-1:i;cnPicks();if(cnSel!==i||!x.k||cnSt[x.k])return;
  try{await cnStores(x.k,false,x.t)}catch(e){cnSt[x.k]=Object.assign([],{err:cnErrTxt(e)})}cnPicks()}
@@ -3202,13 +3202,26 @@ function cnWatch(x){let p=cnWatched(x);
  // Kamil 2026-12-15: „✔ Obserwujesz” = przestań obserwować; kupiony wraca do Obserwowanych
  if(p&&p.bought){p.bought=false;save('prices',p);renderAll();cnPicks();showToastPlain('↩️ „'+p.name+'” znowu w Obserwowanych');return}
  if(p){delNow('prices',p,'„'+p.name+'” z obserwowanych');cnPicks();return}
- const st=x.k&&Array.isArray(cnSt[x.k])&&cnSt[x.k].length?cnSt[x.k]:null;
- p={id:'w'+newId(),name:x.t.slice(0,120),img:x.img||'',k:x.k||'',offers:(st||[x]).slice(0,10).map(o=>({t:o.t||'',s:o.s,p:o.p,d:o.d,u:o.u,...(o.op?{op:o.op}:{}),...(o.n?{n:o.n}:{})})),chk:st?Date.now():0,bought:false,created:Date.now()};
- data.prices.push(p);popId=p.id;save('prices',p);renderAll();cnPicks();showToastPlain('Obserwujesz „'+p.name+'”');if(!st)cnFetch(p,false)}
+ p=cnNew(x);showToastPlain('Obserwujesz „'+p.name+'”')}
+function cnNew(x){const st=x.k&&Array.isArray(cnSt[x.k])&&cnSt[x.k].length?cnSt[x.k]:null;
+ const p={id:'w'+newId(),name:x.t.slice(0,120),img:x.img||'',k:x.k||'',offers:(st||[x]).slice(0,10).map(o=>({t:o.t||'',s:o.s,p:o.p,d:o.d,u:o.u,...(o.op?{op:o.op}:{}),...(o.n?{n:o.n}:{})})),chk:st?Date.now():0,bought:false,created:Date.now()};
+ data.prices.push(p);popId=p.id;save('prices',p);renderAll();cnPicks();if(!st)cnFetch(p,false);return p}
+/* Kamil 2026-12-19: 🎁 przy produkcie w Cenach = oznacz go jako prezent (sam zaczyna być obserwowany, żeby cena się aktualizowała).
+   Po „🔍 Szukaj w Cenach” z prezentu (gfFind) łączy produkt z tym prezentem. */
+function cnGift(x,p){p=p||cnWatched(x);
+ const link=g=>{if(!p){p=cnNew(x)}else if(p.bought){p.bought=false;save('prices',p)}g.pid=p.id;g.price=gfPr(g);save('gifts',g);renderAll();if(cnFound.length)cnPicks()};
+ const g0=gfFind&&data.gifts.find(g=>g.id===gfFind&&!g.given);gfFind=null;
+ if(g0){link(g0);showToastPlain('🎁 „'+g0.desc.slice(0,40)+'” ma teraz cenę z Cen: '+zl(gfPr(g0)));location.hash='#prezenty';return}
+ const last=data.gifts.slice().sort((a,b)=>(b.created||0)-(a.created||0))[0];
+ edOpen('🎁 Oznacz jako prezent',[{k:'who',label:'Dla kogo',val:last?last.who:'',max:60},{k:'occ',label:'Okazja (np. urodziny, Święta)',val:last?last.occasion||'':'',max:60},{k:'desc',label:'Prezent',val:(p?p.name:x.t).slice(0,300),max:300}],v=>{
+  const who=v.who.trim(),desc=v.desc.trim();if(!who)return'Wpisz, dla kogo jest prezent.';if(!desc)return'Wpisz nazwę prezentu.';
+  const g={id:'g'+newId(),who,occasion:v.occ.trim(),desc,price:0,given:false,created:Date.now()};data.gifts.push(g);link(g);
+  showToastPlain('🎁 Prezent dla: '+who+' · '+(gfPr(g)?zl(gfPr(g)):'cena się pobiera'));return null})}
 $('#cnF').addEventListener('submit',e=>{e.preventDefault();cnSearch()});
 $('#cnHint').addEventListener('click',e=>{if(e.target.closest('a.cnO'))return;
  const im=e.target.closest('.flPos img');if(im&&$('#cnHint').contains(im)){cnZoom(im.src);return}
  const w=e.target.closest('[data-cwatch]');if(w){const x=cnFound[+w.dataset.cwatch];if(x)cnWatch(x);return}
+ const gb=e.target.closest('[data-cgift]');if(gb){const x=cnFound[+gb.dataset.cgift];if(x)cnGift(x);return}
  const b=e.target.closest('[data-cpick]');if(b)cnOpenPick(+b.dataset.cpick)});
 /* Kamil 2026-12-15: powiększanie zdjęcia produktu po stuknięciu (zamyka stuknięcie) */
 function cnZoom(src){if(!src)return;let z=$('#cnZoom');if(!z){z=document.createElement('div');z.id='cnZoom';z.setAttribute('role','dialog');z.setAttribute('aria-label','Zdjęcie produktu');z.innerHTML='<img alt=""><span>✕</span>';z.addEventListener('click',()=>z.classList.remove('on'));document.body.appendChild(z)}
@@ -3226,13 +3239,13 @@ function renderCeny(){
  const card=p=>{const b=cnBest(p),busy=cnBusy.has(p.id),op=cnOpen.has(p.id)&&(p.offers||[]).length;
   const dl=b?(b.d===0?'Darmowa dostawa':b.d>0?'Dostawa +'+zl(b.d):'Dostawa: sklep nie podaje'):'';
   const dd=cnDeal(p),dz=dd?`<span class="cnDeal">${dd.promo?`🔥 Promocja −${dd.pct}% (było ${zl(dd.was)})`:`📉 Taniej niż zwykle o ${dd.pct}% (zwykle ${zl(dd.was)})`}</span>`:'';
-  const sub=busy?'⏳ Szukam cen…':b?`${dz}<span>🏷️ ${esc(b.s||'sklep')}</span><span>🚚 ${dl}</span>${b.n?`<span class="cnDeal">📦 Zostało tylko ${b.n} szt.</span>`:''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
+  const sub=busy?'⏳ Szukam cen…':b?`${dz}<span>🏷️ ${esc(b.s||'sklep')}</span><span>🚚 ${dl}</span>${b.n?`<span class="cnDeal">📦 Zostało tylko ${b.n} szt.</span>`:''}${gfOf(p).length?`<span>🎁 Prezent dla: ${esc([...new Set(gfOf(p).map(g=>g.who))].join(', '))}</span>`:''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
   return`<li class="dbC${p.bought?' done':''}${fx(p.id)}" data-id="${esc(p.id)}">
   <button class="ck" data-tog aria-label="${p.bought?'Oznacz jako niekupione':'Oznacz jako kupione'}"><span>${p.bought?'✓':''}</span></button>
   ${p.img?`<img class="cnImg" src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}
   <div class="body" data-open><div class="shopN cnN">${esc(p.name)}</div></div>
   <div class="cnInfo" data-open>${b?`<div class="cnPr">${zl(cnTot(b))}</div>`:''}<div class="when">${sub}</div></div>
-  ${p.bought?'<button data-add data-unbuy aria-label="Niekupione, obserwuj dalej">↩️ Niekupione, obserwuj dalej</button>':''}<button data-add data-ref aria-label="Odśwież ceny">🔄 Odśwież ceny</button><button data-add data-shop aria-label="Dodaj do zakupów">🛒 Dodaj do zakupów</button><button class="x" data-del aria-label="Przestań obserwować">×</button>
+  ${p.bought?'<button data-add data-unbuy aria-label="Niekupione, obserwuj dalej">↩️ Niekupione, obserwuj dalej</button>':''}<button data-add data-ref aria-label="Odśwież ceny">🔄 Odśwież ceny</button><button data-add data-shop aria-label="Dodaj do zakupów">🛒 Dodaj do zakupów</button><button data-add data-gift aria-label="Oznacz jako prezent">${gfFind?'🎁 Połącz z prezentem':'🎁 Oznacz jako prezent'}</button><button class="x" data-del aria-label="Przestań obserwować">×</button>
   ${op?`<div class="cnOs">${cnOffers(p.offers,cnAll.has(p.id)?99:3)}${p.offers.length>3?`<button type="button" class="cnMore" data-more>${cnAll.has(p.id)?'▲ Pokaż mniej':'▼ Pokaż wszystkie ('+p.offers.length+')'}</button>`:''}<button type="button" class="cnMore" data-fold>▲ Zwiń sklepy</button></div>`:''}</li>`};
  const pb=p=>{const b=cnBest(p);return b?cnTot(b):(cnSo==='desc'?-1:1e12)},byNew=cnSo?(a,b)=>(cnSo==='desc'?-1:1)*(pb(a)-pb(b))||(b.created||0)-(a.created||0):(a,b)=>(b.created||0)-(a.created||0),deals=P.filter(p=>cnDeal(p)).sort(byNew),open=P.filter(p=>!p.bought&&!cnDeal(p)).sort(byNew),done=P.filter(p=>p.bought).sort(byNew);
  $('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+(deals.length?`<h2>🔥 Taniej niż zwykle <small>${deals.length}</small></h2><ul>${deals.map(card).join('')}</ul>`:'')+(open.length?`<h2>👁️ Obserwowane <small>${open.length}</small></h2><p class="note">🔔 Ceny sprawdzam codziennie o 10:00 i dam znać, gdy zmieni się cena albo najtańszy sklep.</p><ul>${open.map(card).join('')}</ul>`:deals.length?'':'<p class="empty">Wszystko kupione. 🎉</p>')
@@ -3248,6 +3261,7 @@ $('#cnL').addEventListener('click',e=>{
  if(e.target.closest('[data-more]')){cnAll.has(p.id)?cnAll.delete(p.id):cnAll.add(p.id);renderCeny();return}
  if(e.target.closest('[data-fold]')){cnOpen.delete(p.id);renderCeny();return}
  if(e.target.closest('[data-ref]')){cnOpen.add(p.id);cnFetch(p,true);return}
+ if(e.target.closest('[data-gift]')){cnGift({t:p.name,k:p.k},p);return}
  if(e.target.closest('[data-shop]')){const t=p.name.slice(0,120);if(data.shop.some(s=>!s.got&&s.t.toLowerCase()===t.toLowerCase())){showToastPlain('Już jest na liście zakupów');return}
   const it={id:'s'+newId(),t,got:false,created:Date.now()};data.shop.push(it);save('shop',it);renderAll();showToastPlain('Dodano do zakupów: '+t);return}
  if(e.target.closest('.cnImg')){cnZoom(p.img);return}
@@ -3255,40 +3269,49 @@ $('#cnL').addEventListener('click',e=>{
 });
 
 /* ---------- PREZENTY ---------- */
-var gfEdit=null;
+var gfEdit=null,gfFind=null;
+/* Kamil 2026-12-19: prezent połączony z Cenami (pole pid = id obserwowanego produktu). Cena takiego prezentu = najtańszy sklep z Cen
+   i zmienia się sama (w Prezentach i w Datach). Wręczony prezent zostaje z ostatnią ceną. */
+function gfLink(g){return g&&g.pid?data.prices.find(p=>p.id===g.pid)||null:null}
+function gfPr(g){if(g.given)return +g.price||0;const p=gfLink(g),b=p&&cnBest(p);return b?Math.round(cnTot(b)*100)/100:(+g.price||0)}
+function gfSync(p){const b=cnBest(p);if(!b)return;const v=Math.round(cnTot(b)*100)/100;data.gifts.forEach(g=>{if(g.pid===p.id&&!g.given&&+g.price!==v){g.price=v;save('gifts',g)}})}
+function gfOf(p){return data.gifts.filter(g=>g.pid===p.id&&!g.given)}
+/* szukanie prezentu w Cenach (z menu prezentu): wpisuje opis w wyszukiwarkę, a 🎁 przy wyniku łączy go z tym prezentem */
+function gfFindIn(g){gfFind=g.id;location.hash='#ceny';$('#cnName').value=g.desc.slice(0,120);cnSearch();showToastPlain('Wybierz produkt i kliknij „🎁 Połącz z prezentem”')}
 /* Kolejność prezentów (Kamil 2026-12-14): domyślnie od najdroższego, bez ceny na końcu; po przeciągnięciu własna kolejność (pole ord).
    Daty kopiują tę samą kolejność. */
 const gfKey=g=>String(g.who||'').trim().toLowerCase()+'|'+String(g.occasion||'').trim().toLowerCase();
 function gfCmp(a,b){const ao=a.ord!=null,bo=b.ord!=null;if(ao&&bo&&a.ord!==b.ord)return a.ord-b.ord;if(ao!==bo)return ao?-1:1;
- const pa=+a.price||0,pb=+b.price||0;if(!pa!==!pb)return pa?-1:1;return pb-pa||(a.created||0)-(b.created||0)}
+ const pa=gfPr(a),pb=gfPr(b);if(!pa!==!pb)return pa?-1:1;return pb-pa||(a.created||0)-(b.created||0)}
 function gfResetForm(){gfEdit=null;$('#gfHint').textContent='';['#gfWho','#gfOcc','#gfDesc','#gfPrice'].forEach(q=>$(q).value='');$('#gfBtn').textContent='Zapisz';$('#gfCancel').hidden=true}
 $('#gfF').addEventListener('submit',e=>{
  e.preventDefault();const who=$('#gfWho').value.trim(),desc=$('#gfDesc').value.trim(),raw=String($('#gfPrice').value).replace(',','.').trim(),pr=raw?parseFloat(raw):0;
  if(!who){$('#gfWho').focus();return}if(!desc){$('#gfDesc').focus();return}if(raw&&!(pr>=0)){$('#gfPrice').focus();return}
  const vals={who,occasion:$('#gfOcc').value.trim(),desc,price:Math.round((pr||0)*100)/100};
  let g=gfEdit&&data.gifts.find(x=>x.id===gfEdit);
- if(g){if(gfKey(g)!==gfKey(vals))delete g.ord;Object.assign(g,vals)}else{g={id:'g'+newId(),...vals,given:false,created:Date.now()};data.gifts.push(g)}
+ if(g){if(gfKey(g)!==gfKey(vals))delete g.ord;if(g.pid&&Math.abs(vals.price-gfPr(g))>0.005)delete g.pid;Object.assign(g,vals)}else{g={id:'g'+newId(),...vals,given:false,created:Date.now()};data.gifts.push(g)}
  const wasNew=!gfEdit;save('gifts',g);gfResetForm();if(wasNew){$('#gfWho').value=vals.who;$('#gfOcc').value=vals.occasion;$('#gfDesc').focus();$('#gfHint').textContent='Dodano. Możesz od razu wpisać kolejny prezent dla: '+vals.who+(vals.occasion?' ('+vals.occasion+')':'')+'.'}else $('#gfWho').focus();renderAll();
 });
 $('#gfCancel').addEventListener('click',gfResetForm);
 $('#gfq').addEventListener('input',()=>renderGifts());
 function renderGifts(){
  if(!$('#gfL'))return;const G=data.gifts,q=$('#gfq').value.trim().toLowerCase();
- const open=G.filter(g=>!g.given),tot=open.reduce((a,g)=>a+(+g.price||0),0),people=new Set(open.map(g=>g.who.toLowerCase())).size;
+ const open=G.filter(g=>!g.given),tot=open.reduce((a,g)=>a+gfPr(g),0),people=new Set(open.map(g=>g.who.toLowerCase())).size;
  $('#gfSum').innerHTML=G.length?`<div><small>Prezenty</small><b>${open.length}</b></div><div><small>Osób</small><b>${people}</b></div><div><small>Razem</small><b>${zl(tot)}</b></div>`:'';
  if(!G.length){$('#gfL').innerHTML='<div class="empty"><b>Prezenty</b>Zapisz pomysły na prezenty: dla kogo, na jaką okazję, co to ma być i ile kosztuje. Gdy prezent zostanie wręczony, kliknij kółko.</div>';return}
  const vis=G.filter(g=>!q||(g.who+' '+(g.occasion||'')+' '+g.desc).toLowerCase().includes(q));
  if(!vis.length){$('#gfL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
  const card=g=>`<li class="gfC${g.given?' done':''}${fx(g.id)}" data-id="${esc(g.id)}"${!g.given&&!q?' data-gfd':''}>
   <button class="ck" data-tog aria-label="${g.given?'Oznacz jako niewręczony':'Oznacz jako wręczony'}"><span>${g.given?'✓':''}</span></button>
-  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.desc)}</div>${g.given?`<div class="when">dla: ${esc(g.who)}${g.occasion?' · '+esc(g.occasion):''} · wręczony</div>`:''}</div>
-  ${+g.price?`<div class="gfP">${zl(+g.price)}</div>`:''}
+  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.desc)}</div>${g.given?`<div class="when">dla: ${esc(g.who)}${g.occasion?' · '+esc(g.occasion):''} · wręczony</div>`:gfLink(g)?`<div class="when">💰 ${(b=>b?'najtaniej: '+esc(b.s||'sklep'):'cena z Cen')(cnBest(gfLink(g)))}</div>`:''}</div>
+  ${gfPr(g)?`<div class="gfP">${zl(gfPr(g))}</div>`:''}
+  ${g.given?'':gfLink(g)?'<button data-add data-cshow aria-label="Pokaż w Cenach">💰 Pokaż w Cenach</button><button data-add data-cunl aria-label="Odłącz od Cen">✂️ Odłącz od Cen</button>':'<button data-add data-cfind aria-label="Szukaj w Cenach">🔍 Szukaj w Cenach</button>'}
   <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń prezent">×</button></li>`;
  const byNew=(a,b)=>(b.created||0)-(a.created||0);
  const groups={};vis.filter(g=>!g.given).sort(gfCmp).forEach(g=>{const k=gfKey(g);(groups[k]=groups[k]||{k,name:g.who,occ:g.occasion||'',items:[]}).items.push(g)});
  const done=vis.filter(g=>g.given).sort(byNew);
  const gs=Object.values(groups).sort((a,b)=>a.name.localeCompare(b.name,'pl')||a.occ.localeCompare(b.occ,'pl'));
- $('#gfL').innerHTML=(gs.length?gs.map(x=>{const s=x.items.reduce((a,g)=>a+(+g.price||0),0);return`<h2>${esc(x.name)}${x.occ?' · '+esc(x.occ):''} <small>${x.items.length} ${x.items.length===1?'prezent':x.items.length<5?'prezenty':'prezentów'}</small>${x.items.some(g=>g.ord!=null)?`<button type="button" class="gfByP" data-gk="${esc(x.k)}">↺ Po cenie</button>`:''}</h2><ul>${x.items.map(card).join('')}</ul>
+ $('#gfL').innerHTML=(gs.length?gs.map(x=>{const s=x.items.reduce((a,g)=>a+gfPr(g),0);return`<h2>${esc(x.name)}${x.occ?' · '+esc(x.occ):''} <small>${x.items.length} ${x.items.length===1?'prezent':x.items.length<5?'prezenty':'prezentów'}</small>${x.items.some(g=>g.ord!=null)?`<button type="button" class="gfByP" data-gk="${esc(x.k)}">↺ Po cenie</button>`:''}</h2><ul>${x.items.map(card).join('')}</ul>
   <div class="gfTot"><button type="button" class="gfMore" data-who="${esc(x.name)}" data-occ="${esc(x.occ)}">+ Dodaj kolejny prezent</button><span>Razem: <b>${zl(s)}</b></span></div>`}).join(''):'<p class="empty">Wszystkie prezenty wręczone. 🎉</p>')
   +(gs.some(x=>x.items.length>1)&&!q?'<p class="gfHow">Przytrzymaj prezent i przesuń palcem, aby zmienić kolejność. Przytrzymaj i puść: menu.</p>':'')
   +(done.length?`<details><summary>Wręczone (${done.length})</summary><ul>${done.map(card).join('')}</ul></details>`:'');
@@ -3298,8 +3321,11 @@ $('#gfL').addEventListener('click',e=>{
  const more=e.target.closest('.gfMore');if(more){gfResetForm();$('#gfWho').value=more.dataset.who;$('#gfOcc').value=more.dataset.occ;$('#gfF').scrollIntoView({behavior:'smooth',block:'center'});$('#gfDesc').focus();return}
  const li=e.target.closest('li');if(!li)return;const g=data.gifts.find(x=>x.id===li.dataset.id);if(!g)return;
  if(e.target.closest('[data-del]')){if(gfEdit===g.id)gfResetForm();delItem('gifts',g,g.desc);return}
- if(e.target.closest('[data-tog]')){g.given=!g.given;save('gifts',g);renderAll();return}
- if(e.target.closest('[data-edit]')){gfEdit=g.id;$('#gfWho').value=g.who;$('#gfOcc').value=g.occasion||'';$('#gfDesc').value=g.desc;$('#gfPrice').value=+g.price?g.price:'';
+ if(e.target.closest('[data-tog]')){g.price=gfPr(g);g.given=!g.given;save('gifts',g);renderAll();return}
+ if(e.target.closest('[data-cfind]')){gfFindIn(g);return}
+ if(e.target.closest('[data-cunl]')){g.price=gfPr(g);delete g.pid;save('gifts',g);renderAll();showToastPlain('✂️ Odłączono od Cen. Cena zostaje: '+zl(+g.price||0));return}
+ if(e.target.closest('[data-cshow]')){const p=gfLink(g);if(!p)return;location.hash='#ceny';cnOpen.add(p.id);renderCeny();setTimeout(()=>{const li=[...$('#cnL').querySelectorAll('li')].find(x=>x.dataset.id===p.id);if(li)li.scrollIntoView({behavior:'smooth',block:'center'})},60);return}
+ if(e.target.closest('[data-edit]')){gfEdit=g.id;$('#gfWho').value=g.who;$('#gfOcc').value=g.occasion||'';$('#gfDesc').value=g.desc;$('#gfPrice').value=gfPr(g)?gfPr(g):'';$('#gfHint').textContent=gfLink(g)?'💰 Cena pochodzi z Cen i zmienia się sama. Wpisz inną, aby odłączyć prezent od Cen.':'';
   $('#gfBtn').textContent='Zapisz zmiany';$('#gfCancel').hidden=false;$('#gfF').scrollIntoView({behavior:'smooth',block:'center'});$('#gfDesc').focus()}
 });
 

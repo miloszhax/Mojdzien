@@ -898,9 +898,17 @@ export async function GET(request: Request): Promise<Response> {
     }
   }
   if (sp.get("playdbg")) {
-    const r = await getHtml(sp.get("playdbg")!, 9000);
-    const L = await gamerpower("android", "&sort-by=popularity");
-    return json({ url: r?.url, len: r?.html.length, play: r ? [...r.html.matchAll(/play\.google[^"'\s<>]{0,120}/g)].map((m) => m[0]).slice(0, 5) : [], head: r?.html.slice(0, 600), gp: L.map((g) => [g.title, g.platforms, g.open_giveaway_url]) });
+    const out: unknown[] = [];
+    for (const u of sp.getAll("playdbg")) {
+      try {
+        const r = await fetch(u, { headers: { "User-Agent": sp.get("ua") || "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36", "Accept-Language": "en" }, signal: AbortSignal.timeout(9000) });
+        const t = await r.text();
+        out.push({ u, st: r.status, url: r.url, len: t.length, ld: /application\/ld\+json[^>]*>([\s\S]{0,700})/.exec(t)?.[1], dl: /.{0,120}Downloads.{0,60}/.exec(t)?.[0], head: t.slice(0, 1500) });
+      } catch (e) {
+        out.push({ u, err: String(e) });
+      }
+    }
+    return json(out);
   }
   if (sp.get("free")) {
     try {

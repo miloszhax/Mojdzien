@@ -654,7 +654,10 @@ async function playDetails(id: string): Promise<PlayInfo | null> {
   };
 }
 async function androidFree(usd: number): Promise<FreeGame[]> {
-  const L = (await gamerpower("android", "&sort-by=popularity")).filter((g) => /android/i.test(g.platforms || "android")).slice(0, 12);
+  // rozdania ze sklepu Epic na telefon (np. The Dark Meadow) to nie Google Play: pomijamy, jak w Epic Games
+  const L = (await gamerpower("android", "&sort-by=popularity"))
+    .filter((g) => /android/i.test(g.platforms || "android") && !/epic games/i.test(g.platforms || ""))
+    .slice(0, 12);
   const rows = await Promise.all(
     L.map(async (g) => {
       // id gry w Google Play: z adresu rozdania (przekierowanie na stronę gry albo link w treści strony)
@@ -897,19 +900,7 @@ export async function GET(request: Request): Promise<Response> {
       return json({ error: "blad" }, 502);
     }
   }
-  if (sp.get("playdbg")) {
-    const out: unknown[] = [];
-    for (const u of sp.getAll("playdbg")) {
-      try {
-        const r = await fetch(u, { headers: { "User-Agent": sp.get("ua") || "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36", "Accept-Language": "en" }, signal: AbortSignal.timeout(9000) });
-        const t = await r.text();
-        out.push({ u, st: r.status, url: r.url, len: t.length, ld: /application\/ld\+json[^>]*>([\s\S]{0,700})/.exec(t)?.[1], dl: /.{0,120}Downloads.{0,60}/.exec(t)?.[0], head: t.slice(0, 1500) });
-      } catch (e) {
-        out.push({ u, err: String(e) });
-      }
-    }
-    return json(out);
-  }
+  if (sp.get("playinfo")) return json(await playDetails(sp.get("playinfo")!));
   if (sp.get("free")) {
     try {
       const r = await freeAll();

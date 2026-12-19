@@ -419,6 +419,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .szOut .szGrid{margin:0}
 .gfTot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0 14px}.gfTot span{white-space:nowrap}.gfMore{white-space:nowrap}.gfTot b{font-size:17px}
 .gfMore{border:1px dashed var(--line);background:none;color:var(--ink);border-radius:10px;padding:7px 10px;font:inherit;cursor:pointer}
+.gfC.gfLk{flex-wrap:wrap}.gfC.gfLk .body{flex:1 1 0;min-width:0}.gfX{flex-basis:100%;display:flex;gap:10px;align-items:center;margin:6px 0 2px 34px;padding:8px;border-radius:10px;background:rgba(127,127,127,.12);color:inherit;text-decoration:none}.gfX b{display:block;font-weight:600;overflow-wrap:anywhere}.gfX small{display:block;opacity:.8;margin-top:2px}
 .gfP{font-weight:700;white-space:nowrap;align-self:center;margin-right:4px}
 .gfByP{margin-left:8px;border:1px solid var(--line);background:none;color:var(--soft);border-radius:999px;padding:3px 10px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;vertical-align:middle}.gfHow{font-size:13px;color:var(--soft);margin:2px 2px 14px}
 .main li.gfLift{position:relative;z-index:5;box-shadow:0 10px 26px rgba(0,0,0,.3);transition:none}.main li.gfDrag{opacity:.95}
@@ -3275,7 +3276,7 @@ $('#cnL').addEventListener('click',e=>{
 });
 
 /* ---------- PREZENTY ---------- */
-var gfEdit=null;
+var gfEdit=null,gfOpen=new Set();
 /* Kamil 2026-12-19: prezent połączony z Cenami (pole pid = id obserwowanego produktu). Cena takiego prezentu = najtańszy sklep z Cen
    i zmienia się sama (w Prezentach i w Datach). Wręczony prezent zostaje z ostatnią ceną. */
 function gfLink(g){return g&&g.pid?data.prices.find(p=>p.id===g.pid)||null:null}
@@ -3306,10 +3307,11 @@ function renderGifts(){
  if(!G.length){$('#gfL').innerHTML='<div class="empty"><b>Prezenty</b>Zapisz pomysły na prezenty: dla kogo, na jaką okazję, co to ma być i ile kosztuje. Gdy prezent zostanie wręczony, kliknij kółko.</div>';return}
  const vis=G.filter(g=>!q||(g.who+' '+(g.occasion||'')+' '+g.desc).toLowerCase().includes(q));
  if(!vis.length){$('#gfL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
- const card=g=>`<li class="gfC${g.given?' done':''}${fx(g.id)}" data-id="${esc(g.id)}"${!g.given&&!q?' data-gfd':''}>
+ const card=g=>`<li class="gfC${g.given?' done':''}${!g.given&&gfLink(g)?' gfLk':''}${fx(g.id)}" data-id="${esc(g.id)}"${!g.given&&!q?' data-gfd':''}>
   <button class="ck" data-tog aria-label="${g.given?'Oznacz jako niewręczony':'Oznacz jako wręczony'}"><span>${g.given?'✓':''}</span></button>
-  <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(g.desc)}</div>${g.given?`<div class="when">dla: ${esc(g.who)}${g.occasion?' · '+esc(g.occasion):''} · wręczony</div>`:gfLink(g)?`<div class="when">💰 ${(b=>b?'najtaniej: '+esc(b.s||'sklep'):'cena z Cen')(cnBest(gfLink(g)))}</div>`:''}</div>
+  ${(lk=>`<div class="body" ${lk?'data-gfx title="Kliknij, aby zobaczyć konkretny model"':'data-edit title="Kliknij, aby edytować"'}><div class="shopN">${esc(g.desc)}</div>${g.given?`<div class="when">dla: ${esc(g.who)}${g.occasion?' · '+esc(g.occasion):''} · wręczony</div>`:lk?`<div class="when">💰 konkretny model z Cen ${gfOpen.has(g.id)?'▴':'▾'}</div>`:''}</div>
   ${gfPr(g)?`<div class="gfP">${zl(gfPr(g))}</div>`:''}
+  ${lk&&gfOpen.has(g.id)?(b=>`<a class="gfX" ${b&&/^https?:\/\//.test(b.u||'')?`href="${esc(b.u)}" target="_blank" rel="noopener noreferrer"`:''}>${lk.img?`<img class="cnImg" src="${esc(lk.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<span><b>${esc(lk.name)}</b><small>${b?'🏷️ najtaniej: '+esc(b.s||'sklep')+' · '+zl(cnTot(b))+(b.d===0?' z darmową dostawą':b.d>0?' z dostawą':''):'⏳ cena jeszcze się pobiera'}</small><small>🔄 cena aktualizuje się sama codziennie o 10:00</small></span></a>`)(cnBest(lk)):''}`)(g.given?null:gfLink(g))}
   ${g.given?'':gfLink(g)?'<button data-add data-cshow aria-label="Pokaż w Cenach">💰 Pokaż w Cenach</button><button data-add data-cunl aria-label="Odłącz od Cen">✂️ Odłącz od Cen</button>':''}
   <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń prezent">×</button></li>`;
  const byNew=(a,b)=>(b.created||0)-(a.created||0);
@@ -3324,7 +3326,9 @@ function renderGifts(){
 $('#gfL').addEventListener('click',e=>{
  const byp=e.target.closest('.gfByP');if(byp){data.gifts.filter(g=>!g.given&&g.ord!=null&&gfKey(g)===byp.dataset.gk).forEach(g=>{delete g.ord;save('gifts',g)});renderAll();return}
  const more=e.target.closest('.gfMore');if(more){gfResetForm();$('#gfWho').value=more.dataset.who;$('#gfOcc').value=more.dataset.occ;$('#gfF').scrollIntoView({behavior:'smooth',block:'center'});$('#gfDesc').focus();return}
+ if(e.target.closest('a.gfX'))return;
  const li=e.target.closest('li');if(!li)return;const g=data.gifts.find(x=>x.id===li.dataset.id);if(!g)return;
+ if(e.target.closest('[data-gfx]')){gfOpen.has(g.id)?gfOpen.delete(g.id):gfOpen.add(g.id);renderGifts();return}
  if(e.target.closest('[data-del]')){if(gfEdit===g.id)gfResetForm();delItem('gifts',g,g.desc);return}
  if(e.target.closest('[data-tog]')){g.price=gfPr(g);g.given=!g.given;save('gifts',g);renderAll();return}
  if(e.target.closest('[data-cunl]')){g.price=gfPr(g);delete g.pid;save('gifts',g);renderAll();showToastPlain('✂️ Odłączono od Cen. Cena zostaje: '+zl(+g.price||0));return}

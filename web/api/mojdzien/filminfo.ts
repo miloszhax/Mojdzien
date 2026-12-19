@@ -51,7 +51,7 @@ async function pageImg(lang: "en" | "pl", titles: string[]): Promise<string> {
 }
 
 /** TVmaze (bez klucza): plakat serialu i liczba sezonów, które już wystartowały. */
-async function tvmaze(name: string, year: string): Promise<{ img: string; seasons: number; eps: number[] } | null> {
+async function tvmaze(name: string, year: string): Promise<{ img: string; seasons: number; eps: number[]; imdb: string } | null> {
   const want = norm(name);
   if (!want) return null; // np. japoński tytuł oryginalny: TVmaze szukamy po polskim/angielskim
   const d = await getJson(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(name)}`);
@@ -74,7 +74,7 @@ async function tvmaze(name: string, year: string): Promise<{ img: string; season
   }
   const eps = started.map((x) => Number(x?.episodeOrder) > 0 ? Number(x.episodeOrder) : per[Number(x?.number)] || 0);
   const img = String(show.image?.original || show.image?.medium || "");
-  return { img: /^https:\/\/static\.tvmaze\.com\//.test(img) ? img : "", seasons: started.length, eps };
+  return { img: /^https:\/\/static\.tvmaze\.com\//.test(img) ? img : "", seasons: started.length, eps, imdb: String(show.externals?.imdb || "") };
 }
 
 /** Liczba sezonów z infoboksu artykułu (num_seasons / liczba sezonów), aktualniejsza niż Wikidata i AI. */
@@ -122,8 +122,11 @@ async function wikiPage(lang: "en" | "pl", name: string, year: string, serial: b
     const t = norm(String(p.title || "")), b = bare(p.title);
     const par = norm((/\(([^)]*)\)\s*$/.exec(String(p.title || "")) || ["", ""])[1]);
     if (SEASON.test(t) || NOT_FILM.test(par)) return -1;
+    // serial nie bierze strony filmu i odwrotnie (Kamil 2026-12-18: Lost in Space 2018 dostawał plakat i oceny filmu z 1998)
+    if (serial ? /\bfilm\b/.test(par) : /\b(tv|series|serial|miniseries|miniserial)\b/.test(par)) return -1;
     const img = p.thumbnail?.source && !LOGO.test(p.thumbnail.source) ? 0.5 : 0;
-    if (b === want || (sub && b === sub) || (sub && b.endsWith(" " + sub))) return 3 + img;
+    const yr = year && par.includes(year) ? 1 : 0;
+    if (b === want || (sub && b === sub) || (sub && b.endsWith(" " + sub))) return 3 + img + yr;
     if (NOT_FILM.test(t)) return -1;
     if (t.startsWith(first) || (sub && t.startsWith(sub))) return 1 + img;
     return -1;
@@ -168,8 +171,8 @@ function animOf(e: any): boolean {
   return [...((e?.claims?.P31 ?? []) as any[]), ...((e?.claims?.P136 ?? []) as any[])].some((c) => ANIM.has(String(c?.mainsnak?.datavalue?.value?.id || "")));
 }
 
-async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[]; ok: boolean; anim: boolean }> {
-  if (!/^Q\d+$/.test(qid)) return { r: {}, ser: [], ok: true, anim: false };
+async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: Ser[]; ok: boolean; anim: boolean; imdb: string }> {
+  if (!/^Q\d+$/.test(qid)) return { r: {}, ser: [], ok: true, anim: false, imdb: "" };
   let ok = true;
   const d = await getJson(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`);
   const e = d?.entities?.[qid];
@@ -188,7 +191,8 @@ async function wikidata(qid: string): Promise<{ r: Record<string, string>; ser: 
       ok = false;
     }
   }
-  return { r: ratingsOf(e), ser, ok, anim: animOf(e) };
+  const imdb = String(((e?.claims?.P345 ?? []) as any[])[0]?.mainsnak?.datavalue?.value || "");
+  return { r: ratingsOf(e), ser, ok, anim: animOf(e), imdb };
 }
 
 function ratingsOf(e: any): Record<string, string> {
@@ -204,6 +208,56 @@ function ratingsOf(e: any): Record<string, string> {
     if (!best[k] || t > best[k].t) best[k] = { v, t };
   }
   return Object.fromEntries(Object.entries(best).map(([k, x]) => [k, x.v]));
+}
+
+/**
+ * Ocena IMDb, gdy Wikidata jej nie ma (Kamil 2026-12-18: Mr. Robot i połowa seriali bez ocen; „spraw, aby każdy miał”).
+ * Cinemeta (katalog Stremio, bez klucza) podaje imdbRating po identyfikatorze IMDb albo po wyszukaniu tytułu.
+ */
+const CM = "https://v3-cinemeta.strem.io";
+async function cinemeta(imdb: string, names: string[], year: string, serial: boolean): Promise<string> {
+  const type = serial ? "series" : "movie";
+  const rate = (m: any) => {
+    const v = Number(m?.imdbRating);
+    return v > 0 && v <= 10 ? `${v.toFixed(1)}/10` : "";
+  };
+  if (/^tt\d+$/.test(imdb)) {
+    const d = await getJson(`${CM}/meta/${type}/${imdb}.json`).catch(() => null);
+    if (rate(d?.meta)) return rate(d.meta);
+  }
+  for (const n of names) {
+    const want = norm(n);
+    if (!want) continue;
+    const d = await getJson(`${CM}/catalog/${type}/top/search=${encodeURIComponent(n)}.json`).catch(() => null);
+    const hits = ((d?.metas ?? []) as any[]).filter((m) => norm(String(m?.name || "")) === want);
+    const m = hits.find((x) => !year || String(x?.releaseInfo || x?.year || "").startsWith(year)) || hits[0];
+    if (!m) continue;
+    if (rate(m)) return rate(m);
+    if (/^tt\d+$/.test(String(m.imdb_id || m.id || ""))) {
+      const full = await getJson(`${CM}/meta/${type}/${m.imdb_id || m.id}.json`).catch(() => null);
+      if (rate(full?.meta)) return rate(full.meta);
+    }
+  }
+  return "";
+}
+
+/** Rotten Tomatoes i Metacritic z sekcji „Reception” angielskiej Wikipedii, gdy Wikidata ich nie ma. */
+async function receptionScores(title: string): Promise<{ rt?: string; mc?: string }> {
+  const sp = new URLSearchParams({ action: "query", format: "json", prop: "revisions", rvprop: "content", rvslots: "main", titles: title, redirects: "1" });
+  const d = await getJson(`https://en.wikipedia.org/w/api.php?${sp}`);
+  const page = (Object.values(d?.query?.pages ?? {}) as any[])[0];
+  const txt = String(page?.revisions?.[0]?.slots?.main?.["*"] ?? "").replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>/g, "");
+  const out: { rt?: string; mc?: string } = {};
+  // tabela {{Television critical response}}: pierwszy sezon (RT1, MC1)
+  const tr = /\|\s*RT1\s*=\s*(\d{1,3})\b/.exec(txt), tm = /\|\s*MC1\s*=\s*(\d{1,3})\b/.exec(txt);
+  if (tr && +tr[1] <= 100) out.rt = `${+tr[1]}%`;
+  if (tm && +tm[1] <= 100) out.mc = `${+tm[1]}/100`;
+  if (out.rt && out.mc) return out;
+  const rt = /Rotten Tomatoes[^.]{0,300}?\b(\d{1,3})\s*(?:%|percent)/i.exec(txt);
+  if (!out.rt && rt && +rt[1] <= 100) out.rt = `${+rt[1]}%`;
+  const mc = /Metacritic[^.]{0,300}?\b(?:score|rating)\b[^.]{0,60}?\b(\d{1,3})\s*(?:out of|\/)\s*100/i.exec(txt);
+  if (!out.mc && mc && +mc[1] <= 100) out.mc = `${+mc[1]}/100`;
+  return out;
 }
 
 export async function GET(req: Request): Promise<Response> {
@@ -231,10 +285,14 @@ export async function GET(req: Request): Promise<Response> {
       /* następne źródło */
     }
   }
-  if (!page.img && !page.qid && !serial) return json({ img: "", ratings: {} });
+  if (!page.img && !page.qid && !serial) {
+    const im = await cinemeta("", [...new Set([o, t].filter(Boolean))], y, false).catch(() => "");
+    return json({ img: "", ratings: im ? { imdb: im } : {} });
+  }
   // aktualna liczba sezonów (Kamil 2026-12-09: The Rookie ma 8, a pokazywało 6)
   let seasons: number | null = null;
   let eps: number[] = [];
+  let tvImdb = "";
   if (serial) {
     try {
       let tm = null;
@@ -246,6 +304,7 @@ export async function GET(req: Request): Promise<Response> {
         if (tm.img && (!page.img || LOGO.test(page.img))) page.img = tm.img;
         if (tm.seasons > 0) seasons = tm.seasons;
         if (tm.eps.some((n) => n > 0)) eps = tm.eps;
+        tvImdb = tm.imdb;
       }
     } catch {
       /* bez TVmaze */
@@ -262,11 +321,20 @@ export async function GET(req: Request): Promise<Response> {
   let ser: Ser[] = [];
   let wd = true;
   let anim = false;
+  let imdb = "";
   try {
-    ({ r, ser, ok: wd, anim } = await wikidata(page.qid));
+    ({ r, ser, ok: wd, anim, imdb } = await wikidata(page.qid));
   } catch {
     wd = false; // bez ocen i serii; klient spróbuje jeszcze raz
   }
+  // brakujące oceny z innych darmowych źródeł (Kamil 2026-12-18: każdy film i serial ma mieć oceny)
+  const [im, rec] = await Promise.all([
+    r.imdb ? Promise.resolve("") : cinemeta(imdb || tvImdb, [...new Set([o, t].filter(Boolean))], y, serial).catch(() => ""),
+    (!r.rt || !r.mc) && page.lang === "en" && page.title ? receptionScores(page.title).catch(() => ({}) as { rt?: string; mc?: string }) : Promise.resolve({} as { rt?: string; mc?: string }),
+  ]);
+  if (im) r.imdb = im;
+  if (!r.rt && rec.rt) r.rt = rec.rt;
+  if (!r.mc && rec.mc) r.mc = rec.mc;
   console.log("filminfo", t || o, y, page.img ? "img" : "-", Object.keys(r).join(",") || "-", ser.map((x) => x.name).join("|"));
   return json({ img: page.img, ratings: r, ser, wd, anim, ...(seasons ? { seasons } : {}), ...(eps.length ? { eps } : {}) }, 200, !wd);
 }

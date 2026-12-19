@@ -397,7 +397,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .jdM .when{white-space:normal}
 #grSeg button{min-width:0;padding:9px 6px;flex:1 1 calc(50% - 6px)}
 .fnPos{flex:none;width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--line);display:grid;place-items:center;font-size:24px}.fnPos img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}.fnRowB{flex:1;min-width:0;display:grid;gap:2px}.fnRowB b{font-weight:700}.fnRowB small{color:var(--soft)}.fnNow{color:#1f9d55!important;font-weight:700}.fnRowB .grBought{justify-self:start;margin-top:4px}#fnL li{align-items:center}#fnBox h2{margin-top:18px}
-.main li.frC{display:block}.frImg{display:block;width:100%;aspect-ratio:460/215;object-fit:cover;border-radius:10px;margin-bottom:8px;background:var(--line)}.frInfo{display:grid;gap:2px;margin:6px 0 2px;font-size:14px}.frInfo b{font-weight:600;color:var(--soft)}.frBtns{display:flex;flex-wrap:wrap;gap:6px}.frBtns .grBought{text-decoration:none;display:inline-flex;align-items:center}.frGo{background:var(--pen)!important;color:#fff!important}.frBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.frBar .lbl{margin:0;flex:1 1 200px}
+.main li.frC{display:block}.frImg{display:block;width:100%;aspect-ratio:460/215;object-fit:cover;border-radius:10px;margin-bottom:8px;background:var(--line)}.frPh{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px;text-align:center;background:linear-gradient(135deg,var(--pen),var(--line));color:#fff;text-shadow:0 1px 3px #0008}.frPh[hidden]{display:none}.frPh span{font-size:34px}.frPh b{font-size:17px}.frPh small{opacity:.9}.frInfo{display:grid;gap:2px;margin:6px 0 2px;font-size:14px}.frInfo b{font-weight:600;color:var(--soft)}.frBtns{display:flex;flex-wrap:wrap;gap:6px}.frBtns .grBought{text-decoration:none;display:inline-flex;align-items:center}.frGo{background:var(--pen)!important;color:#fff!important}.frBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.frBar .lbl{margin:0;flex:1 1 200px}
 .grPr{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.grPr a,.grPr span{font-size:13px;padding:3px 9px;border-radius:14px;border:1px solid var(--line);text-decoration:none;color:var(--ink);background:var(--paper)}
 .grPr .sale{border-color:var(--late);color:var(--late);font-weight:700}
 #szStyle{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:0 0 8px}
@@ -1931,7 +1931,9 @@ function grStudios(items,li){const by=new Map();items.forEach(g=>{const d=grDev(
  return big.map(x=>`<h3 class="grStu">🏢 ${esc(x.name)} <small>${x.items.length}</small></h3><ul>${x.items.map(g=>li(g)).join('')}</ul>`).join('')+(rest.length?(big.length?'<h3 class="grStu">Inne</h3>':'')+`<ul>${rest.map(g=>li(g,true)).join('')}</ul>`:'')}
 // Darmowe teraz (Kamil 2026-12-17): gry za darmo do zatrzymania na Steam, Epic Games, GOG i EA app.
 // Lista z /api/mojdzien/gra?free=1 (odświeżana co 3 h); „Odbierz” otwiera sklep (bez logowania na konta przez aplikację).
-const FR_LS=LS+'-free';let grFree=null,grFreeBusy=false,grFreeErr=false,grFreeW=null,grFreeTry=0;
+const FR_LS=LS+'-free';let grFree=null,grFreeBusy=false,grFreeErr=false,grFreeW=null,grFreeTry=0,grFreeTok='';
+// Kamil 2026-12-19: włączone „Powiadamiaj o nowych” ma zostać zapamiętane (także po zamknięciu aplikacji i bez internetu przy starcie)
+const FRW_LS=LS+'-freebell',frwGet=()=>{try{const x=JSON.parse(localStorage.getItem(FRW_LS)||'null');return x&&webUser&&x.u===webUser.name?!!x.on:null}catch(e){return null}},frwSet=on=>{try{if(webUser)localStorage.setItem(FRW_LS,JSON.stringify({u:webUser.name,on:!!on}))}catch(e){}};
 try{const x=JSON.parse(localStorage.getItem(FR_LS)||'null');if(x&&Array.isArray(x.items))grFree=x}catch(e){}
 function grFreeLoad(force){if(!grWeb()||grFreeBusy)return;if(!force&&(grFree&&Date.now()-grFree.at<3*3600e3||Date.now()-grFreeTry<5*6e4))return;grFreeTry=Date.now();grFreeBusy=true;grFreeErr=false;
  fetch('/api/mojdzien/gra?free=1'+(force?'&t='+Date.now():'')).then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{if(Array.isArray(j.items)){grFree={at:Date.now(),items:j.items,failed:j.failed||[]};try{localStorage.setItem(FR_LS,JSON.stringify(grFree))}catch(e){}}})
@@ -1941,7 +1943,9 @@ function frWhen(ms){const d=new Date(ms),t=d.toLocaleTimeString('pl-PL',{hour:'2
 const frZl=n=>n.toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł';
 function frHave(f){const n=x=>String(x||'').toLowerCase().replace(/[^a-z0-9ąćęłńóśźż]+/g,' ').trim();return data.games.find(g=>n(g.title)===n(f.title))}
 function frCard(f){const own=frHave(f);
- return`<li class="frC" data-fr="${esc(f.id)}">${zmSafe(f.img)?`<img class="frImg" src="${esc(zmSafe(f.img))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}
+ const u=zmSafe(f.img),ph=`<div class="frImg frPh"${u?' hidden':''}><span>${f.store==='Google Play'?'📱':f.beta||f.trial?'🧪':'🎁'}</span><b>${esc(f.title)}</b><small>${esc(f.store)}</small></div>`;
+ // Kamil 2026-12-19: każda darmowa gra z grafiką; gdy obrazka brak albo się nie wczyta, kafelek z nazwą gry
+ return`<li class="frC" data-fr="${esc(f.id)}">${u?`<img class="frImg" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true;this.nextElementSibling.hidden=false">`:''}${ph}
  <div class="grDevT">🏢 ${f.dev?esc(f.dev):'twórcy nieznani (sklep ich nie podaje)'}</div><div class="shopN">${esc(f.title)}</div>
  <div class="frInfo"><div><b>Gdzie:</b> ${esc(f.store)}</div>${f.soon&&f.from?`<div><b>Za darmo od:</b> ${esc(frWhen(f.from).replace(/ \(.*/,''))}</div>`:''}${f.beta?'<div><b>Co:</b> wersja testowa (beta / playtest)</div>':''}<div><b>${f.trial?'Graj za darmo do':'Do kiedy'}:</b> ${f.until?esc(frWhen(f.until)):'do odwołania (sklep nie podaje daty)'}</div><div><b>Normalnie kosztuje:</b> ${f.normal>0?frZl(f.normal):f.beta?'gra jeszcze nie ma ceny (przed premierą)':'sklep nie podaje ceny'}${f.trial?(f.sale>0?` · teraz w promocji ${frZl(f.sale)} (−${f.salePct||0}%)`:''):f.soon?'':' → teraz 0 zł'}</div>${f.beta?'<div class="dtD">Dostęp lub klucz odbierasz na stronie rozdania, potem grasz w launcherze.</div>':f.trial?'<div class="dtD">Tylko na próbę: po tym czasie gra znika z biblioteki, a postęp zwykle zostaje, gdy ją kupisz.</div>':''}</div>
  <div class="frBtns">${f.soon?'':`<a class="grBought frGo" href="${esc(/^https:\/\//.test(f.url)?f.url:'#')}" target="_blank" rel="noopener noreferrer">${f.beta?'🧪 Odbierz dostęp ('+esc(f.store)+')':f.trial?'🧪 Zagraj za darmo ('+esc(f.store)+')':'🎁 Odbierz w '+esc(f.store)}</a>`}${own?'<span class="grBought" style="border-style:dashed">✅ Masz na liście gier</span>':f.soon?'':`<button type="button" class="grBought" data-fradd>${f.trial?'➕ Do „Chcę kupić”':'➕ Odebrane → Chcę przejść'}</button>`}</div></li>`}
@@ -1995,7 +1999,10 @@ $('#fnHint').addEventListener('click',e=>{if(e.target.closest('[data-fnclr]')){f
 $('#fnL').addEventListener('click',e=>{const li=e.target.closest('li[data-id]');if(!li)return;const f=data.fortnite.find(x=>x.id===li.dataset.id);if(!f)return;
  if(e.target.closest('[data-zoom]')){zmShow(f.img,f.name);return}
  if(e.target.closest('[data-del]')){delItem('fortnite',f,f.name);return}});
-async function grFreeBell(){if(!szWeb())return;try{grFreeW=!!(await cvx.query(convex.anyApi.push.freeWatching,{token:webUser.token}))}catch(e){grFreeW=false}if(grView==='free')renderGry()}
+async function grFreeBell(){if(!szWeb())return;grFreeTok=webUser.token;const c=frwGet();if(c!==null)grFreeW=c;
+ // serwer decyduje (włączone na jednym telefonie = włączone dla profilu); przy błędzie zostaje zapamiętany stan i spróbujemy ponownie
+ try{grFreeW=!!(await cvx.query(convex.anyApi.push.freeWatching,{token:webUser.token}));frwSet(grFreeW)}
+ catch(e){if(grFreeW===null)grFreeW=false;setTimeout(()=>{grFreeTok='';if(grView==='free')renderGry()},6e4)}if(grView==='free')renderGry()}
 function renderGry(){
  if(!$('#grL'))return;
  try{fnRender()}catch(e){}
@@ -2005,7 +2012,7 @@ function renderGry(){
  const NAMES={buy:'🛒 Chcę kupić',todo:'🎮 Chcę przejść',done:'🏆 Ukończone'};
  const frN=grFree?grFree.items.filter(f=>!f.soon&&(!f.until||f.until>Date.now())).length:0;NAMES.free='🎁 Darmowe teraz';n.free=frN;
  $('#grSeg').querySelectorAll('[data-gv]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.gv===grView));b.textContent=NAMES[b.dataset.gv]+(b.dataset.gv!=='free'||grFree?' ('+n[b.dataset.gv]+')':'')});
- const frV=grView==='free';if(!frV&&grWeb())setTimeout(()=>grFreeLoad(false),2000);$('#grF').hidden=frV;$('#s-gry .tools').hidden=frV;if(frV){$('#grPInfo').hidden=true;if(grFreeW===null){grFreeW=false;grFreeBell()}grFreeRender();return}
+ const frV=grView==='free';if(!frV&&grWeb())setTimeout(()=>grFreeLoad(false),2000);$('#grF').hidden=frV;$('#s-gry .tools').hidden=frV;if(frV){$('#grPInfo').hidden=true;if(szWeb()&&grFreeTok!==webUser.token){if(grFreeW===null)grFreeW=frwGet()||false;grFreeBell()}grFreeRender();return}
  if(!grEdit)$('#grBtn').textContent=grLabel();$('#grRL').hidden=grView==='buy';if(!grEdit)$('#grDL').hidden=grView!=='done';$('#grNowL').hidden=grView!=='todo';
  $('#grPInfo').hidden=!(grView==='buy'&&grWeb()&&n.buy);
  const L=G.filter(g=>grIn(g)===grView&&(!q||[g.title,g.platform,g.note].join(' ').toLowerCase().includes(q)))
@@ -2035,7 +2042,7 @@ function renderGry(){
 $('#grL').addEventListener('click',e=>{
  const mo=e.target.closest('[data-more]');if(mo){grMoreToggle(mo);return}
  if(e.target.closest('#frRe')){grFreeLoad(true);renderGry();return}
- if(e.target.closest('#frBell')){(async()=>{try{if(!grFreeW&&localStorage.getItem(PUSH_ON)!=='1')showToastPlain('Włącz też powiadomienia w menu Profil, inaczej nic nie dotrze.');const on=!grFreeW,r=await cvx.mutation(convex.anyApi.push.freeWatch,{token:webUser.token,on});if(r&&r.ok){grFreeW=on;if(localStorage.getItem(PUSH_ON)==='1'||!on)showToastPlain(on?'Dam znać o nowej darmowej grze. 🎁':'Nie będę powiadamiać o darmowych grach.')}else showToastPlain('Nie udało się zapisać. Zaloguj się ponownie.')}catch(err){showToastPlain('Nie udało się zapisać.')}renderGry()})();return}
+ if(e.target.closest('#frBell')){(async()=>{try{if(!grFreeW&&localStorage.getItem(PUSH_ON)!=='1')showToastPlain('Włącz też powiadomienia w menu Profil, inaczej nic nie dotrze.');const on=!grFreeW,r=await cvx.mutation(convex.anyApi.push.freeWatch,{token:webUser.token,on});if(r&&r.ok){grFreeW=on;frwSet(on);if(localStorage.getItem(PUSH_ON)==='1'||!on)showToastPlain(on?'Dam znać o nowej darmowej grze. 🎁':'Nie będę powiadamiać o darmowych grach.')}else showToastPlain('Nie udało się zapisać. Zaloguj się ponownie.')}catch(err){showToastPlain('Nie udało się zapisać.')}renderGry()})();return}
  const fa=e.target.closest('[data-fradd]');if(fa){const f=grFree&&grFree.items.find(x=>x.id===fa.closest('[data-fr]').dataset.fr);if(!f||frHave(f))return;
   const tr=!!f.trial,g={id:'g'+newId(),title:String(f.title).slice(0,120),platform:f.store==='Google Play'?'Android':'PC',note:tr?'Testowana za darmo ('+f.store+')':'Odebrana za darmo ('+f.store+')',rating10:0,rating:0,launcher:['Steam','Epic Games','GOG','EA app','Ubisoft Connect','Battle.net','Google Play'].includes(f.store)?f.store:'Inny',laMan:1,img:f.img||'',dev:f.dev||'',done:false,buy:tr,doneAt:'',created:Date.now()};
   data.games.push(g);save('games',g);showToastPlain('Dodano „'+g.title+'” do „'+(tr?'Chcę kupić':'Chcę przejść')+'”. 🎮');renderAll();if(tr)grCheckAll([g],true);return}
@@ -2360,7 +2367,7 @@ function zmOpen(x){zmCur=x;$('#zmFix').hidden=!x.photo;$('#zmFix').disabled=fals
  $('#zmS').innerHTML=ph.map(u=>`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`).join('');$('#zmN').textContent=x.name+(ph.length>1?' · '+ph.length+' zdjęcia (przesuń)':'');$('#zmM').hidden=false;$('#zmX').focus()}
 function zmClose(){$('#zmM').hidden=true;$('#zmS').innerHTML=''}
 /* powiększenie dowolnej grafiki (plakaty filmów, Kamil 2026-12-08): ta sama przeglądarka co w Szafie */
-const zmSafe=u=>/^https:\/\/(fortnite-api\.com\/images|play-lh\.googleusercontent\.com|(upload|thumb)\.wikimedia\.org|static\.tvmaze\.com|shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d+)\//.test(String(u||''))?String(u).replace(/\?.*$/,''):'';
+const zmSafe=u=>/^https:\/\/(fortnite-api\.com\/images|play-lh\.googleusercontent\.com|(upload|thumb)\.wikimedia\.org|static\.tvmaze\.com|shared\.akamai\.steamstatic\.com\/store_item_assets\/steam\/apps\/\d+|(cdn\.cloudflare|shared\.akamai|cdn\.akamai)\.steamstatic\.com\/steam\/apps\/\d+|cdn1\.epicgames\.com|images\.gog-statics\.com|www\.gamerpower\.com\/offers)\//.test(String(u||''))?String(u).replace(/\?.*$/,''):'';
 function zmShow(u,name){u=zmSafe(u);if(!u)return;zmCur=null;$('#zmFix').hidden=true;$('#zmS').innerHTML=`<div><img src="${esc(u)}" alt="" referrerpolicy="no-referrer"></div>`;$('#zmN').textContent=name||'';$('#zmM').hidden=false;$('#zmX').focus()}
 $('#zmS').addEventListener('click',e=>{const im=e.target.closest('img');if(im){im.classList.toggle('big');if(im.classList.contains('big'))im.style.transformOrigin=(e.offsetX/im.clientWidth*100)+'% '+(e.offsetY/im.clientHeight*100)+'%';return}zmClose()});
 $('#zmFix').addEventListener('click',async()=>{const x=zmCur;if(!x||!x.photo)return;const btn=$('#zmFix');btn.disabled=true;btn.textContent='Wycinam tło…';

@@ -1,5 +1,5 @@
 // Mój dzień: działanie bez internetu. Strona: najpierw sieć, w razie braku kopia.
-const CACHE = "mojdzien-v144";
+const CACHE = "mojdzien-v145";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -39,6 +39,8 @@ self.addEventListener("push", (e) => {
       body: d.body || "",
       icon: "/icon-192.png",
       badge: "/badge-96.png",
+      // duża grafika (np. okładka darmowej gry); Android ją pokazuje, iPhone pomija
+      image: /^https:\/\//.test(String(d.image || "")) ? d.image : undefined,
       tag: d.tag || undefined,
       renotify: !!d.tag,
       vibrate: [80, 40, 80],

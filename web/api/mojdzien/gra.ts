@@ -344,7 +344,7 @@ async function dlcPrices(ids: number[], names: string[] = []) {
  * nie podaje, dociągamy ze Steama albo z katalogu GOG. Nic tu nie loguje się na konta: „Odbierz” otwiera sklep. */
 type FreeGame = {
   id: string;
-  store: "Epic Games" | "Steam" | "GOG" | "EA app" | "Ubisoft Connect" | "Battle.net" | "itch.io" | "PC";
+  store: "Epic Games" | "Steam" | "GOG" | "EA app" | "Ubisoft Connect" | "Battle.net" | "itch.io" | "Google Play" | "PC";
   title: string;
   dev: string;
   img: string;
@@ -589,18 +589,102 @@ async function wikiDevs(title: string): Promise<string> {
   }
 }
 
-type GP = { id: number; title: string; worth?: string; image?: string; open_giveaway_url?: string; gamerpower_url?: string; end_date?: string; type?: string; status?: string; platforms?: string };
-async function gamerpower(platform: string): Promise<GP[]> {
+type GP = { id: number; title: string; users?: number; worth?: string; image?: string; open_giveaway_url?: string; gamerpower_url?: string; end_date?: string; type?: string; status?: string; platforms?: string };
+async function gamerpower(platform: string, extra = ""): Promise<GP[]> {
   try {
-    const j = await getT(`https://www.gamerpower.com/api/giveaways?platform=${platform}&type=game`);
+    const j = await getT(`https://www.gamerpower.com/api/giveaways?platform=${platform}&type=game${extra}`);
     return Array.isArray(j) ? (j as GP[]).filter((g) => g && g.title && (!g.status || /active/i.test(g.status))) : [];
   } catch {
     return [];
   }
 }
-const gpTitle = (t: string) => t.replace(/\s*\((?:GOG|Steam|Epic Games|EA app|Origin|PC)[^)]*\)\s*/gi, " ").replace(/\s*(Giveaway|Free Game|Free)\s*$/i, "").replace(/\s+/g, " ").trim();
+const gpTitle = (t: string) => t.replace(/\s*\((?:GOG|Steam|Epic Games|EA app|Origin|PC|Android|Google Play|Play Store|iOS)[^)]*\)\s*/gi, " ").replace(/\s*(Giveaway|Free Game|Free)\s*$/i, "").replace(/\s+/g, " ").trim();
 /** Data końca GamerPower ("2026-12-20 23:59:00", czas UTC). */
 const gpEnd = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? Date.parse(s.replace(" ", "T") + "Z") || 0 : 0);
+
+/* ---------- Google Play (Kamil 2026-12-19: „w darmowych grach bierzmy też pod uwagę popularne gry na Google Play”) ----------
+ * Płatne gry na Androida rozdawane teraz za darmo (GamerPower platform=android, od najpopularniejszych).
+ * Dane gry ze strony gry w Google Play (/store/apps/details nie jest zablokowane w robots.txt; wyszukiwarki Play nie używamy,
+ * bo /store/search jest zablokowane): nazwa, twórca, ikona, liczba ocen i pobrań. Zostają tylko POPULARNE gry
+ * (min. 100 tys. pobrań albo 1000 ocen), żeby nie zasypywać listy mało znanymi grami. */
+type PlayInfo = { id: string; title: string; dev: string; img: string; installs: number; ratings: number };
+const PLAY_ID = /play\.google\.com\/store\/apps\/details\?(?:[^"'\s<>]*&(?:amp;)?)?id=([A-Za-z0-9_.]+)/;
+async function getHtml(url: string, ms = 8000): Promise<{ url: string; html: string } | null> {
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36", "Accept-Language": "en" }, redirect: "follow", signal: AbortSignal.timeout(ms) });
+    if (!r.ok) return null;
+    return { url: r.url, html: (await r.text()).slice(0, 1_500_000) };
+  } catch {
+    return null;
+  }
+}
+/** „1M+”, „100K+”, „5,000+” → liczba. */
+const playNum = (s: string) => {
+  const m = /^([\d.,]+)\s*([KMB])?/i.exec(s.trim());
+  if (!m) return 0;
+  const v = Number(m[1].replace(/,/g, "")) || 0;
+  const mul = ({ K: 1e3, M: 1e6, B: 1e9 } as Record<string, number>)[(m[2] || "").toUpperCase()] || 1;
+  return Math.round(v * mul);
+};
+async function playDetails(id: string): Promise<PlayInfo | null> {
+  const r = await getHtml(`https://play.google.com/store/apps/details?id=${encodeURIComponent(id)}&hl=en&gl=PL`);
+  if (!r) return null;
+  let ld: any = null;
+  for (const m of r.html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+    try {
+      const j = JSON.parse(m[1]);
+      if (j && (j["@type"] === "SoftwareApplication" || j.name)) {
+        ld = j;
+        break;
+      }
+    } catch {
+      /* następny */
+    }
+  }
+  const dec = (t: string) => t.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim();
+  const title = dec(String(ld?.name || /<h1[^>]*>(?:<span[^>]*>)?([^<]+)</.exec(r.html)?.[1] || ""));
+  if (!title) return null;
+  const dev = dec(String(ld?.author?.name || /href="\/store\/apps\/dev(?:eloper)?\?id=[^"]*"[^>]*>(?:<span[^>]*>)?([^<]+)</.exec(r.html)?.[1] || ""));
+  const inst = />([\d.,]+\s*[KMB]?)\+<\/div>\s*<div[^>]*>\s*Downloads/i.exec(r.html)?.[1] || "";
+  const img = String(ld?.image || "");
+  return {
+    id, title, dev, installs: inst ? playNum(inst) : 0,
+    ratings: Number(ld?.aggregateRating?.ratingCount) || 0,
+    img: /^https:\/\/play-lh\.googleusercontent\.com\//.test(img) ? img.replace(/=[^/]*$/, "") + "=w480" : "",
+  };
+}
+async function androidFree(usd: number): Promise<FreeGame[]> {
+  const L = (await gamerpower("android", "&sort-by=popularity")).filter((g) => /android/i.test(g.platforms || "android")).slice(0, 12);
+  const rows = await Promise.all(
+    L.map(async (g) => {
+      // id gry w Google Play: z adresu rozdania (przekierowanie na stronę gry albo link w treści strony)
+      let pid = "";
+      for (const u of [g.open_giveaway_url, g.gamerpower_url]) {
+        if (pid || !u) continue;
+        const r = await getHtml(u, 7000);
+        pid = (r && (PLAY_ID.exec(r.url)?.[1] || PLAY_ID.exec(r.html)?.[1])) || "";
+      }
+      return { g, info: pid ? await playDetails(pid) : null, pid };
+    }),
+  );
+  const known = rows.filter((x) => x.info);
+  const popular = (x: (typeof rows)[number]) => !!x.info && (x.info.installs >= 100_000 || x.info.ratings >= 1000);
+  // gdy Google Play w ogóle nie odpowiada, zostaje 5 najpopularniejszych rozdań wg GamerPower
+  const keep = known.length ? rows.filter(popular) : rows.slice(0, 5);
+  return keep.map(({ g, info, pid }) => {
+    const v = Number(String(g.worth || "").replace(/[^0-9.]/g, ""));
+    return {
+      id: "play-" + (pid || g.id),
+      store: "Google Play" as const,
+      title: info?.title || gpTitle(g.title),
+      dev: info?.dev || "",
+      img: info?.img || g.image || "",
+      url: pid ? `https://play.google.com/store/apps/details?id=${pid}` : g.open_giveaway_url || "https://play.google.com/store/games",
+      until: gpEnd(g.end_date),
+      normal: v > 0 && usd ? Math.round(v * usd * 100) / 100 : 0,
+    };
+  });
+}
 
 async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
   const failed: string[] = [];
@@ -625,6 +709,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     safe("Steam (do przetestowania)", steamTrials()),
     safe("Bety i playtesty", betas()),
   ]);
+  const play = await safe("Google Play", androidFree(usd));
   const worth = (w?: string) => {
     const v = Number(String(w || "").replace(/[^0-9.]/g, ""));
     return v > 0 && usd ? Math.round(v * usd * 100) / 100 : 0;
@@ -672,13 +757,13 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     }),
   );
   // Twórcy dla gier, których źródło ich nie podało (Kamil: każda gra ma mieć twórców)
-  const items: FreeGame[] = [...epic, ...extraEpic, ...steam, ...gog, ...extraGog, ...ea, ...trials, ...beta];
+  const items: FreeGame[] = [...epic, ...extraEpic, ...steam, ...gog, ...extraGog, ...ea, ...play, ...trials, ...beta];
   await Promise.all(
     items.filter((g) => !g.dev || !g.normal).map(async (g) => {
       const s = await steamInfo(g.title);
       if (!g.dev) g.dev = (s?.developers || []).join(", ") || (s?.publishers || []).join(", ");
       if (!g.dev) g.dev = await wikiDevs(g.title);
-      if (!g.normal && s?.price_overview) g.normal = s.price_overview.initial / 100;
+      if (!g.normal && s?.price_overview && g.store !== "Google Play") g.normal = s.price_overview.initial / 100;
     }),
   );
   const now = Date.now();

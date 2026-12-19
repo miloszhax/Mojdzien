@@ -897,6 +897,11 @@ export async function GET(request: Request): Promise<Response> {
       return json({ error: "blad" }, 502);
     }
   }
+  if (sp.get("playdbg")) {
+    const r = await getHtml(sp.get("playdbg")!, 9000);
+    const L = await gamerpower("android", "&sort-by=popularity");
+    return json({ url: r?.url, len: r?.html.length, play: r ? [...r.html.matchAll(/play\.google[^"'\s<>]{0,120}/g)].map((m) => m[0]).slice(0, 5) : [], head: r?.html.slice(0, 600), gp: L.map((g) => [g.title, g.platforms, g.open_giveaway_url]) });
+  }
   if (sp.get("free")) {
     try {
       const r = await freeAll();

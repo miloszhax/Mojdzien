@@ -241,9 +241,11 @@ export const freeTick = internalAction({
     const body = fresh.length === 1
       ? g0.store + (g0.normal > 0 ? " · zwykle " + zl(g0.normal) : "") + (g0.until ? " · do " + day(g0.until) : "")
       : fresh.slice(0, 4).map((g) => g.title + " (" + g.store + ")").join(", ").slice(0, 180);
+    // Kamil 2026-12-19: przy darmowej grze jej grafika (pierwsza gra z obrazkiem)
+    const image = String((fresh.find((g) => /^https:\/\//.test(String(g.img || ""))) || {}).img || "").slice(0, 500);
     for (const k of keysP) {
       const subs = await ctx.runQuery(internal.push.subsFor, { key: k });
-      for (const s of subs) await send(ctx, keys, s, { title, body, tag: "free-" + g0.id, url: "/#gry" });
+      for (const s of subs) await send(ctx, keys, s, { title, body, tag: "free-" + g0.id, url: "/#gry", ...(image ? { image } : {}) });
     }
     console.log("darmowe push", fresh.map((g) => g.id).join(","));
   },

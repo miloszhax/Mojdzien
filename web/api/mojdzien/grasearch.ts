@@ -16,7 +16,7 @@ const WD = "https://www.wikidata.org/w/api.php";
 const BY: Record<string, "mc" | "oc"> = { Q150248: "mc", Q21039459: "oc" };
 // krótkie nazwy platform z etykiet Wikidata
 const SHORT: [RegExp, string][] = [
-  [/windows|^pc$|personal computer/i, "PC"], [/macos|mac os|macintosh/i, "Mac"], [/java.*micro|j2me/i, "Telefon (Java)"], [/przeglądarka|web browser/i, "Przeglądarka"], [/playstation\s*(\d)/i, "PS$1"],
+  [/windows|^pc$|personal computer/i, "PC"], [/macos|mac os|macintosh/i, "Mac"], [/android/i, "Android"], [/^ios$|iphone|ipados/i, "iOS"], [/java.*micro|j2me/i, "Telefon (Java)"], [/przeglądarka|web browser/i, "Przeglądarka"], [/playstation\s*(\d)/i, "PS$1"],
   [/^playstation$/i, "PS1"], [/xbox series/i, "Xbox Series"], [/nintendo switch\s*2/i, "Switch 2"], [/nintendo switch/i, "Switch"],
 ];
 const short = (n: string) => {
@@ -161,6 +161,8 @@ function storeOf(e: any, plats: string[], names: Record<string, string>): string
   if (/rockstar games launcher/i.test(dist)) return "Rockstar";
   if (/microsoft store|xbox app/i.test(dist)) return "Xbox app";
   if (plats.includes("PC")) return "";
+  // Kamil 2026-12-19: gry z Google Play (identyfikator Google Play P3418 albo Android bez PC)
+  if (has("P3418") || (plats.includes("Android") && !plats.some((p) => /^(PS\d|Switch|Xbox)/i.test(p)))) return "Google Play";
   if (plats.some((p) => /^PS\d/.test(p))) return "PlayStation Store";
   if (plats.some((p) => /^Switch/.test(p))) return "Nintendo eShop";
   if (plats.some((p) => /^Xbox/i.test(p))) return "Xbox Store";
@@ -188,8 +190,9 @@ export async function GET(req: Request): Promise<Response> {
       getJson(`${WD}?${new URLSearchParams({ action: "query", format: "json", list: "search", srlimit: "25", srsearch: `${q} ${filter}` })}`)
         .then((d) => ((d?.query?.search ?? []) as any[]).map((x) => String(x.title)).filter((t) => /^Q\d+$/.test(t)))
         .catch(() => [] as string[]);
-    const [qa, qb] = await Promise.all([srch("haswbstatement:P31=Q7889"), srch("haswbstatement:P400")]);
-    const qids = [...new Set([...qa, ...qb])].slice(0, 50);
+    // trzecie: gry z Google Play (P3418), żeby gry na telefon też się znajdowały (Kamil 2026-12-19)
+    const [qa, qb, qc] = await Promise.all([srch("haswbstatement:P31=Q7889"), srch("haswbstatement:P400"), srch("haswbstatement:P3418")]);
+    const qids = [...new Set([...qa, ...qc.slice(0, 10), ...qb])].slice(0, 50);
     if (!qids.length) return json({ list: [] });
     const ent = await getJson(
       `${WD}?${new URLSearchParams({ action: "wbgetentities", format: "json", ids: qids.join("|"), props: "labels|claims|sitelinks", languages: "pl|en|mul" })}`,

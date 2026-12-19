@@ -900,7 +900,6 @@ export async function GET(request: Request): Promise<Response> {
       return json({ error: "blad" }, 502);
     }
   }
-  if (sp.get("playinfo")) return json(await playDetails(sp.get("playinfo")!));
   if (sp.get("free")) {
     try {
       const r = await freeAll();

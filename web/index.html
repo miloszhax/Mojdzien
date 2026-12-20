@@ -399,7 +399,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .fnPos{flex:none;width:64px;height:64px;border-radius:10px;overflow:hidden;background:var(--line);display:grid;place-items:center;font-size:24px}.fnPos img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}.fnRowB{flex:1;min-width:0;display:grid;gap:2px}.fnRowB b{font-weight:700}.fnRowB small{color:var(--soft)}.fnNow{color:#1f9d55!important;font-weight:700}.fnRowB .grBought{justify-self:start;margin-top:4px}#fnL li{align-items:center}#fnBox h2{margin-top:18px}
 .main li.frC{display:block}.frImg{display:block;width:100%;aspect-ratio:460/215;object-fit:cover;border-radius:10px;margin-bottom:8px;background:var(--line)}.frPh{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px;text-align:center;background:linear-gradient(135deg,var(--pen),var(--line));color:#fff;text-shadow:0 1px 3px #0008}.frPh[hidden]{display:none}.frPh span{font-size:34px}.frPh b{font-size:17px}.frPh small{opacity:.9}.frInfo{display:grid;gap:2px;margin:6px 0 2px;font-size:14px}.frInfo b{font-weight:600;color:var(--soft)}.frBtns{display:flex;flex-wrap:wrap;gap:6px}.frBtns .grBought{text-decoration:none;display:inline-flex;align-items:center}.frGo{background:var(--pen)!important;color:#fff!important}.frBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 8px}.frBar .lbl{margin:0;flex:1 1 200px}
 .grPr{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.grPr a,.grPr span{font-size:13px;padding:3px 9px;border-radius:14px;border:1px solid var(--line);text-decoration:none;color:var(--ink);background:var(--paper)}
-.grPr .sale{border-color:var(--late);color:var(--late);font-weight:700}
+.grPr .sale{border-color:var(--late);color:var(--late);font-weight:700}.grPr .grUntil{border-style:dashed;color:var(--soft)}
 #szStyle{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;margin:0 0 8px}
 .szUp{display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
 .szSt{font-size:14px;color:var(--soft);margin:8px 0}
@@ -1823,7 +1823,7 @@ async function grCheck(g){
  const la=grLaunch(g);const dmP=fetch('/api/mojdzien/gra?dm='+encodeURIComponent(g.title)+'&p='+encodeURIComponent(g.platform||'')+'&l='+encodeURIComponent(la==='Brak'?'':la),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>j&&j.difmark||null).catch(()=>null);
  const r=await fetch('/api/mojdzien/gra?q='+encodeURIComponent(g.title),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();const dm=await dmP;
  const t=g.title.toLowerCase(),L=Array.isArray(j.results)?j.results:[];const x=L.find(y=>String(y.title).toLowerCase()===t)||L[0];
- g.price=x?{title:String(x.title).slice(0,120),steam:x.steam||null,deals:Array.isArray(x.deals)?x.deals.slice(0,20):[],at:today(),ts:Date.now(),v:6,la}:{none:true,at:today(),ts:Date.now(),v:6,la};
+ g.price=x?{title:String(x.title).slice(0,120),steam:x.steam||null,deals:Array.isArray(x.deals)?x.deals.slice(0,20):[],at:today(),ts:Date.now(),v:7,la}:{none:true,at:today(),ts:Date.now(),v:7,la};
  // GG.deals (Kamil 2026-12-14): najtańszy keyshop (G2A, Difmark, K4G, Kinguin…), link do listy sklepów
  if(x&&x.gg&&+x.gg.keyshops>0&&/^https:\/\/gg\.deals\//.test(String(x.gg.url||'')))g.price.gg={pln:+x.gg.keyshops,url:String(x.gg.url)};
  if(dm&&/^https:\/\/difmark\.com\//.test(String(dm.url||'')))g.price.dm={url:String(dm.url),price:+dm.price||0,currency:String(dm.currency||'USD').slice(0,3),pln:+dm.pln||0,kind:String(dm.kind||''),none:!!dm.none,code:/^[A-Z0-9_-]{2,30}$/.test(String(dm.code||''))?String(dm.code):'',codePct:+dm.codePct||0,codePln:+dm.codePln||0};
@@ -1835,7 +1835,7 @@ async function grCheckAll(list,quiet){
  grBusy=false;renderGry();if(!quiet)showToastPlain('Ceny zaktualizowane');
 }
 const grTried={};
-function grStale(){if(grView!=='buy'||!grWeb())return;const st=data.games.filter(g=>grIn(g)==='buy'&&(!g.price||g.price.v!==6||g.price.la!==grLaunch(g)||Date.now()-g.price.ts>3600e3||!g.price.dm)&&!(grTried[g.id]>Date.now()-6e5));if(st.length)grCheckAll(st,true)}
+function grStale(){if(grView!=='buy'||!grWeb())return;const st=data.games.filter(g=>grIn(g)==='buy'&&(!g.price||g.price.v!==7||g.price.la!==grLaunch(g)||Date.now()-g.price.ts>3600e3||!g.price.dm)&&!(grTried[g.id]>Date.now()-6e5));if(st.length)grCheckAll(st,true)}
 // Ocena 1-10 (rating10); stare gwiazdki 1-5 liczone ×2.
 function grR10(g){return g.rating10||(g.rating?Math.min(10,g.rating*2):0)}
 function grReset(){grEdit=null;grSeq++;grFound=[];$('#grHint').textContent='';$('#grNow').checked=false;['#grT','#grP','#grN'].forEach(q=>$(q).value='');$('#grR').value='';$('#grLa').value='Steam';$('#grD').value='';$('#grDL').hidden=grView!=='done';$('#grCancel').hidden=true;$('#grBtn').textContent=grLabel()}
@@ -1864,7 +1864,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.grSortW')&&!$('#grS
 function grPriceInfo(g){
  const p=g.price,u=s=>/^https:\/\//.test(String(s||''))?String(s):'';if(!p||p.none)return{};
  const la=grLaunch(g),D=Array.isArray(p.deals)?p.deals.filter(d=>+d.pln>0&&u(d.url)):[];let plat=null;
- if(la==='Steam'){if(p.steam&&!p.steam.none&&u(p.steam.url))plat={store:'Steam',pln:+p.steam.final||0,url:p.steam.url,disc:+p.steam.discount||0};else if(p.steam&&p.steam.none)plat={store:'Steam',none:true}}
+ if(la==='Steam'){if(p.steam&&!p.steam.none&&u(p.steam.url))plat={store:'Steam',pln:+p.steam.final||0,url:p.steam.url,disc:+p.steam.discount||0,until:+p.steam.until||0};else if(p.steam&&p.steam.none)plat={store:'Steam',none:true}}
  else{const d=D.find(d=>d.drm===la&&/^(gog|epic games store|origin|ea app|ea store|uplay|ubisoft store|blizzard shop|microsoft store)$/i.test(String(d.store)));if(d)plat={store:la,pln:+d.pln,url:d.url,disc:+d.savings||0}}
  const offers=[];
  // Kamil 2026-12-14: kod rabatowy z GG.deals liczony w cenie; pokazujemy cenę po kodzie, kod i rabat (bez ceny bez kodu)
@@ -1885,10 +1885,13 @@ function grPriceInfo(g){
  const boff=reg&&best?Math.round((1-best.pln/reg)*100):0;
  return{plat,best,min,off:boff,promo:Math.max(plat&&plat.disc||0,save,off)};
 }
+function grUntilHtml(ms,store){return +ms>Date.now()?`<span class="grUntil">⏳ Promocja do: ${esc(frWhen(+ms))}</span>`:+ms>0?'<span class="grUntil">⏳ Promocja już się skończyła</span>':`<span class="grUntil">⏳ Do kiedy: ${esc(store)} nie podaje daty</span>`}
 function grPriceHtml(g){
  const p=g.price,i=grPriceInfo(g);let h='<div class="grPr">';
  if(i.plat)h+=i.plat.none?`<span>${esc(i.plat.store)}: bez ceny</span>`:`<a href="${esc(i.plat.url)}" target="_blank" rel="noopener" class="${i.plat.disc?'sale':''}">${esc(i.plat.store)}: ${esc(grMoney(i.plat.pln,'PLN'))}${i.plat.disc?' (−'+i.plat.disc+'%)':''}</a>`;
  if(i.best)h+=`<a href="${esc(i.best.url)}" target="_blank" rel="noopener" class="${i.plat&&i.plat.pln>i.best.pln?'sale':''}">Najtaniej: ${esc(i.best.store)} ${esc(grMoney(i.best.pln,'PLN'))}${i.off>0?` (−${i.off}%)`:''}${i.best.code?` z kodem ${esc(i.best.code)} (−${i.best.codePct}%)`:''}</a>`;
+ // Kamil 2026-12-20: przy promocji „do kiedy” (koniec promocji w sklepie launchera; Steam podaje datę)
+ if(i.plat&&!i.plat.none&&i.plat.disc>0)h+=grUntilHtml(i.plat.until,i.plat.store);
  if(p&&!p.none&&!i.plat&&!i.best)h+=`<span>Brak ofert na ${esc(grLaunch(g))}</span>`;
  if(p&&p.none)h+='<span>Nie znalazłem tej gry w sklepach na PC</span>';
  if(!p&&grWeb())h+='<span>Sprawdzam ceny…</span>';
@@ -1912,7 +1915,7 @@ const grRateOpen=new Set();
 function grDlcRows(g){const L=Array.isArray(g.dlc)?g.dlc:[];const px=grDlcPx[g.id],M=px&&px.map;
  return L.map(d=>{const p=M&&M[d.id];let pr='';
   if(!d.own&&Number.isInteger(d.id)){if(!M)pr=grWeb()?'<small>Sprawdzam cenę…</small>':'';else if(p){
-   if(p.steam)pr+=`<a href="${esc(p.steam.url)}" target="_blank" rel="noopener" class="${p.steam.discount?'sale':''}">Steam: ${esc(grMoney(+p.steam.final,'PLN'))}${p.steam.discount?' (−'+(+p.steam.discount)+'%)':''}</a>`;else if(p.free)pr+='<small>Za darmo</small>';
+   if(p.steam)pr+=`<a href="${esc(p.steam.url)}" target="_blank" rel="noopener" class="${p.steam.discount?'sale':''}">Steam: ${esc(grMoney(+p.steam.final,'PLN'))}${p.steam.discount?' (−'+(+p.steam.discount)+'%)':''}</a>${p.steam.discount?grUntilHtml(p.steam.until,'Steam'):''}`;else if(p.free)pr+='<small>Za darmo</small>';
    if(p.best&&(!p.steam||+p.best.pln<+p.steam.final))pr+=`<a href="${esc(p.best.url)}" target="_blank" rel="noopener" class="sale">Taniej: ${esc(p.best.store)} ${esc(grMoney(+p.best.pln,'PLN'))}${/^[A-Z0-9_-]{2,30}$/.test(String(p.best.code||''))?` z kodem ${esc(p.best.code)} (−${+p.best.codePct}%)`:''}</a>`}}
   return`<div class="grDlcR${d.own?' own':''}"><button type="button" class="grDlcCk" data-dlcown="${esc(String(d.id))}" aria-pressed="${!!d.own}" aria-label="${d.own?'Kupione':'Niekupione'}">${d.own?'✓':''}</button><div class="grDlcN">${esc(d.name)}${pr?`<div class="grPr">${pr}</div>`:''}</div>${String(d.id).startsWith('m')?`<button type="button" class="grDlcX" data-dlcdel="${esc(String(d.id))}" aria-label="Usuń">×</button>`:''}</div>`}).join('')}
 function grDlcSheetDraw(){const bg=document.querySelector('.grDlcBg'),g=bg&&data.games.find(x=>x.id===grDlcG);if(!bg||!g)return;const L=g.dlc||[];

@@ -240,6 +240,20 @@ export function hasModel(q: string, title: string): boolean {
   return need.every((w) => unitOk(w, tset));
 }
 
+/* Kamil 2026-12-20 („wpisałem bezprzewodowy, a wysyła mnie do przewodowych”): nazwa z „bezprzewodowy/wireless”
+ * nie może dostać oferty „przewodowy/wired” (i odwrotnie). Tytuł z obiema wersjami („Bluetooth/USB”, „przewodowy i
+ * bezprzewodowy”) zostaje. „bezprzewodowy” zawiera „przewodow”, więc przewodowy liczymy tylko jako osobne słowo. */
+const WIRELESS_RE = /wireless|bezprzewod|bluetooth|2[.,]4\s?ghz/;
+const WIRED_RE = /(^|[^a-z])(wired|przewodow\w*)([^a-z]|$)/;
+export function wireClash(name: string, title: string): boolean {
+  const n = fold(name), t = fold(title);
+  const nWl = WIRELESS_RE.test(n), nWd = WIRED_RE.test(n);
+  const tWl = WIRELESS_RE.test(t), tWd = WIRED_RE.test(t);
+  if (nWl && !nWd) return tWd && !tWl;
+  if (nWd && !nWl) return tWl && !tWd;
+  return false;
+}
+
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
 export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" = "price", limit = 8): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
@@ -250,7 +264,7 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     const t = typeof o.title === "string" ? o.title.slice(0, 160) : "";
     const p = typeof o.extracted_price === "number" ? o.extracted_price : NaN;
     const u = typeof o.product_link === "string" ? o.product_link : typeof o.link === "string" ? o.link : "";
-    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t)) continue;
+    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t) || wireClash(q, t)) continue;
     if (typeof o.source === "string" && /[\u3040-\u9fff\uac00-\ud7af]/.test(o.source)) continue; // sklepy z Azji
     const ft = fold(t);
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
@@ -483,11 +497,15 @@ async function sklepy(tok: string, name: string): Promise<Response> {
     const j = r.j as { product_results?: { stores?: unknown[] }; error?: string };
     const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : null;
     if (!raw) return json({ error: "blad" }, 502);
+    // Kamil 2026-12-20: Google potrafi podpiąć ofertę „Kontroler Xbox bezprzewodowy” pod produkt Hyperkin „Wired”;
+    // wtedy wszystkie sklepy tego produktu są złe i szukamy samą nazwą (niżej, gdy sklepów jest mniej niż 5)
+    const ptitle = typeof (j.product_results as { title?: unknown }).title === "string" ? String((j.product_results as { title?: unknown }).title) : "";
+    const wrongProduct = !!name && !!ptitle && wireClash(name, ptitle);
     // Kamil 2026-12-15: „Aerox 3 (2022) Snow” od SteelSeries to nie Wireless, a Gen 2 to inny model:
     // gdy oferta ma nazwę produktu (słowo modelu z nazwy), musi to być ten sam model i wariant
     const mw = fold(name).split(/[^a-z0-9]+/).filter((w, i, a) => /\d/.test(a[i + 1] || "") && /[a-z]{3,}/.test(w));
     const named = (t: string) => mw.some((w) => fold(t).split(/[^a-z0-9]+/).includes(w));
-    let stores = name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && (!named(o.t) || sameModel(name, o.t))) : pickStores(raw);
+    let stores = wrongProduct ? [] : name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && !wireClash(name, o.t) && (!named(o.t) || sameModel(name, o.t))) : pickStores(raw);
     if (stores.length < 5 && name) {
       try {
         const j2 = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(name), 20_000)).j as {

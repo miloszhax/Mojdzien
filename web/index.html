@@ -3205,8 +3205,10 @@ async function cnFetch(p,force){
 async function cnStale(){if(!API)return;const L=data.prices.filter(p=>!p.bought&&!(Date.now()-(p.chk||0)<CN_EVERY)).slice(0,3);for(const p of L)await cnFetch(p,false)}
 addEventListener('hashchange',()=>{if(location.hash==='#ceny')cnStale()});
 setTimeout(()=>{if(location.hash==='#ceny')cnStale()},3000);
+/* Kamil 2026-12-20: przy promocji piszemy, do kiedy trwa (o.e z opisu oferty albo strony sklepu) */
+const cnUntil=o=>+o.e>Date.now()?'⏳ Promocja do: '+frWhen(+o.e):+o.e>0?'⏳ Promocja już się skończyła':'⏳ Do kiedy: '+(o.s||'sklep').replace(/^\d+\. /,'')+' nie podaje daty';
 const cnDl=o=>o.d===0?'Darmowa dostawa':o.d>0?'z dostawą ('+zl(o.d)+')':'+ dostawa';
-const cnOffer=o=>`<a class="cnO" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}<span class="cnOT"><b>${esc(o.s||'Sklep')}</b>${o.t?`<small>${esc(o.t)}</small>`:''}</span><span class="cnOP"><b>${zl(cnTot(o))}</b><small>${cnDl(o)}</small>${o.n?`<small>📦 zostało ${o.n} szt.</small>`:''}</span></a>`;
+const cnOffer=o=>`<a class="cnO" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}<span class="cnOT"><b>${esc(o.s||'Sklep')}</b>${o.t?`<small>${esc(o.t)}</small>`:''}</span><span class="cnOP"><b>${zl(cnTot(o))}</b><small>${cnDl(o)}</small>${o.n?`<small>📦 zostało ${o.n} szt.</small>`:''}${o.op>o.p?`<small class="cnDeal">🔥 −${Math.round((1-o.p/o.op)*100)}% · ${esc(cnUntil(o).replace('⏳ Promocja do: ','do ').replace('⏳ ',''))}</small>`:''}</span></a>`;
 const cnOffers=(L,n=99)=>L.slice().sort((a,b)=>cnTot(a)-cnTot(b)).slice(0,n).map((o,i)=>cnOffer({...o,s:(i+1)+'. '+(o.s||'Sklep')})).join('');
 /* wyszukiwarka */
 async function cnSearch(){
@@ -3234,7 +3236,7 @@ function cnWatch(x){let p=cnWatched(x);
  if(p){delNow('prices',p,'„'+p.name+'” z obserwowanych');cnPicks();return}
  p=cnNew(x);showToastPlain('Obserwujesz „'+p.name+'”')}
 function cnNew(x){const st=x.k&&Array.isArray(cnSt[x.k])&&cnSt[x.k].length?cnSt[x.k]:null;
- const p={id:'w'+newId(),name:x.t.slice(0,120),img:x.img||'',k:x.k||'',offers:(st||[x]).slice(0,10).map(o=>({t:o.t||'',s:o.s,p:o.p,d:o.d,u:o.u,...(o.op?{op:o.op}:{}),...(o.n?{n:o.n}:{})})),chk:st?Date.now():0,bought:false,created:Date.now()};
+ const p={id:'w'+newId(),name:x.t.slice(0,120),img:x.img||'',k:x.k||'',offers:(st||[x]).slice(0,10).map(o=>({t:o.t||'',s:o.s,p:o.p,d:o.d,u:o.u,...(o.op?{op:o.op}:{}),...(o.n?{n:o.n}:{}),...(o.e?{e:o.e}:{})})),chk:st?Date.now():0,bought:false,created:Date.now()};
  data.prices.push(p);popId=p.id;save('prices',p);renderAll();cnPicks();if(!st)cnFetch(p,false);return p}
 /* Kamil 2026-12-19: 🎁 przy produkcie w Cenach = połącz go z prezentem, który już jest w Prezentach (lista do wyboru,
    podpowiada prezent o podobnej nazwie); na końcu listy „➕ Nowy prezent”. Produkt sam zaczyna być obserwowany, żeby cena się aktualizowała. */
@@ -3301,7 +3303,8 @@ function renderCeny(){
  const card=p=>{const b=cnBest(p),busy=cnBusy.has(p.id),op=cnOpen.has(p.id)&&(p.offers||[]).length;
   const dl=b?(b.d===0?'Darmowa dostawa':b.d>0?'Dostawa +'+zl(b.d):'Dostawa: sklep nie podaje'):'';
   const dd=cnDeal(p),dz=dd?`<span class="cnDeal">${dd.promo?`🔥 Promocja −${dd.pct}% (było ${zl(dd.was)})`:`📉 Taniej niż zwykle o ${dd.pct}% (zwykle ${zl(dd.was)})`}</span>`:'';
-  const sub=busy?'⏳ Szukam cen…':b?`${dz}<span>🏷️ ${esc(b.s||'sklep')}</span><span>🚚 ${dl}</span>${b.n?`<span class="cnDeal">📦 Zostało tylko ${b.n} szt.</span>`:''}${gfOf(p).length?`<span>🎁 Prezent dla: ${esc([...new Set(gfOf(p).map(g=>g.who))].join(', '))}</span>`:''}${shOf(p).length||shOfL(p).length?`<span>🛒 Na liście zakupów: ${esc([...shOf(p).map(s=>s.t),...shOfL(p).map(o=>o.s.t+' (👥 '+o.l.name+')')].join(', '))}</span>`:''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
+  const du=dd&&dd.promo?`<span>${esc(cnUntil(b))}</span>`:'';
+  const sub=busy?'⏳ Szukam cen…':b?`${dz}${du}<span>🏷️ ${esc(b.s||'sklep')}</span><span>🚚 ${dl}</span>${b.n?`<span class="cnDeal">📦 Zostało tylko ${b.n} szt.</span>`:''}${gfOf(p).length?`<span>🎁 Prezent dla: ${esc([...new Set(gfOf(p).map(g=>g.who))].join(', '))}</span>`:''}${shOf(p).length||shOfL(p).length?`<span>🛒 Na liście zakupów: ${esc([...shOf(p).map(s=>s.t),...shOfL(p).map(o=>o.s.t+' (👥 '+o.l.name+')')].join(', '))}</span>`:''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
   return`<li class="dbC${p.bought?' done':''}${fx(p.id)}" data-id="${esc(p.id)}">
   <button class="ck" data-tog aria-label="${p.bought?'Oznacz jako niekupione':'Oznacz jako kupione'}"><span>${p.bought?'✓':''}</span></button>
   ${p.img?`<img class="cnImg" src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}

@@ -1894,7 +1894,9 @@ function grPriceInfo(g){
  const reg=plat&&plat.pln>0?plat.pln/(1-Math.min(plat.disc||0,99)/100):0,off=reg&&min?Math.round((1-min/reg)*100):0;
  // Kamil 2026-12-17/18: przy „Najtaniej” rabat od zwykłej ceny Steama (bez słowa „razem”), żeby było widać, czemu gra jest wyżej w „Promocje na górze”
  const boff=reg&&best?Math.round((1-best.pln/reg)*100):0;
- return{plat,best,min,off:boff,promo:Math.max(plat&&plat.disc||0,save,off)};
+ // Kamil 2026-12-20: regularna (nieprzeceniona) cena w sklepie launchera, pokazywana przy tytule; Steam podaje ją wprost
+ const regular=plat&&plat.pln>0?(la==='Steam'&&+p.steam.initial>=plat.pln?+p.steam.initial:Math.round(reg*100)/100):0;
+ return{plat,best,min,off:boff,promo:Math.max(plat&&plat.disc||0,save,off),regular};
 }
 function grUntilHtml(ms,store){return +ms>Date.now()?`<span class="grUntil">⏳ Promocja do: ${esc(frWhen(+ms))}</span>`:+ms>0?'<span class="grUntil">⏳ Promocja już się skończyła</span>':`<span class="grUntil">⏳ Do kiedy: ${esc(store)} nie podaje daty</span>`}
 function grPriceHtml(g){
@@ -2039,12 +2041,12 @@ function renderGry(){
   else L.sort((a,b)=>(!pr(a))-(!pr(b))||(so==='cheap'?pr(a)-pr(b):pr(b)-pr(a)));}
  if(grView==='buy')setTimeout(grStale,0);
  if(!L.length){$('#grL').innerHTML='<p class="empty">'+(q?'Nic nie pasuje do wyszukiwania.':grView==='done'?'Nic jeszcze nie jest ukończone. Odhacz kółkiem grę z listy „Chcę przejść”.':grView==='buy'?'Lista „Chcę kupić” jest pusta. Dopisz grę powyżej, a sprawdzę, gdzie jest najtaniej. 🛒':'Lista „Chcę przejść” jest pusta. Dopisz grę powyżej. 🎮')+'</p>';return}
- const li=(g,sd)=>{const meta=[grView==='todo'&&g.now&&grLaunch(g)!=='Brak'?'🚀 '+grLaunch(g):'',g.platform&&!/^(pc|komputer|windows)$/i.test(String(g.platform).trim())?'🎮 '+g.platform:'',g.done&&g.doneAt?'ukończona '+nice(g.doneAt)+(String(g.doneAt).slice(0,4)!==today().slice(0,4)?' '+String(g.doneAt).slice(0,4):''):'',].filter(Boolean).join(' · ');const crit=grCrit(g.pub),mine=grR10(g),canR=grView!=='buy',ro=canR&&grRateOpen.has(g.id);
+ const li=(g,sd)=>{const meta=[grView==='todo'&&g.now&&grLaunch(g)!=='Brak'?'🚀 '+grLaunch(g):'',g.platform&&!/^(pc|komputer|windows)$/i.test(String(g.platform).trim())?'🎮 '+g.platform:'',g.done&&g.doneAt?'ukończona '+nice(g.doneAt)+(String(g.doneAt).slice(0,4)!==today().slice(0,4)?' '+String(g.doneAt).slice(0,4):''):'',].filter(Boolean).join(' · ');const crit=grCrit(g.pub),mine=grR10(g),canR=grView!=='buy',ro=canR&&grRateOpen.has(g.id),rgI=grView==='buy'?grPriceInfo(g):null;
   // Kamil 2026-12-09: ocena na karcie, stuknięcie rozwija wybór 1-10 (bez edycji i bez przytrzymania)
   const myB=canR?`<button type="button" class="grRateB" data-rate aria-expanded="${ro}">⭐ ${mine?'Moja ocena '+mine+'/10':'Oceń'} ${ro?'▲':'▼'}</button>`:(mine?`<span>⭐ Moja ocena ${mine}/10</span>`:'');
   const rt=myB||crit?`<div class="grRt">${myB}${crit?`<span>📰 Ocena krytyków ${crit}</span>`:''}</div>${ro?`<div class="grRateG">${[1,2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" data-r="${n}" aria-pressed="${n===mine}">${n}</button>`).join('')}${mine?'<button type="button" data-r="0" class="grRate0">Usuń ocenę</button>':''}</div>`:''}`:'';
   return`<li class="flC grC${g.done?' done':''}${fx(g.id)}" data-id="${esc(g.id)}"><button class="ck" data-tog aria-label="${g.done?'Przenieś do „Chcę przejść”':g.buy?'Kupione, przenieś do „Chcę przejść”':'Oznacz jako ukończoną'}"><span>${g.done?'✓':''}</span></button>
-  ${zmSafe(g.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(g.img))}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body" data-edit title="Kliknij, aby edytować">${sd===true&&grDev(g)?`<div class="grDevT">🏢 ${esc(grDev(g))}</div>`:''}<div class="shopN">${esc(g.title)}</div>${meta?`<div class="when">${esc(meta)}</div>`:''}</div>
+  ${zmSafe(g.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(g.img))}" alt="Powiększ okładkę" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body" data-edit title="Kliknij, aby edytować">${sd===true&&grDev(g)?`<div class="grDevT">🏢 ${esc(grDev(g))}</div>`:''}<div class="shopN">${esc(g.title)}</div>${rgI&&rgI.regular?`<div class="when grReg">💵 Regularna cena: ${esc(grMoney(rgI.regular,'PLN'))}${rgI.plat.disc>0?'':' (teraz bez promocji)'}</div>`:''}${meta?`<div class="when">${esc(meta)}</div>`:''}</div>
   ${Array.isArray(g.dlc)&&g.dlc.length?`<button class="grDlcLp" data-dlcm type="button">🧩 DLC (${g.dlc.filter(d=>d.own).length}/${g.dlc.length} kupione)</button>`:''}<button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button>
   <div class="grFoot">${rt}${g.note?grMoreHtml(`<div class="dtD">${esc(g.note)}</div>`,g.note.length>70||/\n/.test(g.note)):''}${grView==='buy'?grPriceHtml(g)+'<button type="button" class="grBought" data-tog>✅ Kupione → Chcę przejść</button>':''}${grView==='todo'?`<button type="button" class="grBought" data-now>${g.now?'⏸ Już nie gram':'▶️ Teraz w to gram'}</button>`:''}${grDlcHtml(g)}</div></li>`};
  // Każda zakładka: osobna tabelka dla każdego launchera (Kamil 2026-12-09: Steam zamiast „PC”); przy „Brak” platforma

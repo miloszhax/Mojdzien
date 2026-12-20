@@ -202,7 +202,7 @@ export const pricesBatch = internalAction({
       const keys = await vapid(ctx);
       const down = tot(nb) < o.t - 0.5;
       const title = "💰 Ceny: " + (down ? "taniej " : "zmiana ") + res.name.slice(0, 60);
-      const body = zl(tot(nb)) + " w " + (nb.s || "sklepie") + " (było " + zl(o.t) + (o.s && o.s !== nb.s ? " w " + o.s : "") + ")";
+      const body = zl(tot(nb)) + " w " + (nb.s || "sklepie") + " (było " + zl(o.t) + (o.s && o.s !== nb.s ? " w " + o.s : "") + ")" + (nb.op > nb.p && nb.e > Date.now() ? " · promocja do " + endPl(nb.e) : "");
       for (const s of subs) await send(ctx, keys, s, { title, body, tag: "c-" + it.id, url: "/#ceny" });
       console.log("ceny push", it.key, it.id);
     }

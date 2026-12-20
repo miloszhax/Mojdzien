@@ -57,7 +57,7 @@ export function cleanShops(v: unknown): string[] | null {
  * GET ?ceny=<produkt> zwraca {offers:[{t,s,p,d,u,img}]}: t tytuł, s sklep, p cena, d dostawa
  * (0 = darmowa, null = nieznana), u link. Wynik trzyma CDN Vercela 12 h, żeby oszczędzać limit.
  */
-type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string; op?: number; n?: number };
+type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string; op?: number; n?: number; e?: number };
 
 /** Ile sztuk zostało, gdy sklep to podaje („Zostały 3 szt.”, „Only 2 left”, „Ostatnia sztuka”). Kamil 2026-12-17. */
 export function parseStock(v: unknown): number | undefined {
@@ -362,13 +362,75 @@ export function stockFromHtml(html: string): number | undefined {
   const n = m ? +m[1] : 0;
   return n > 0 && n < 50 ? n : undefined;
 }
+/* Kamil 2026-12-20: „Jak są promocje w cenach, to pisz do kiedy one są”. Google Zakupy daty końca nie podają,
+ * więc szukamy jej w opisie oferty i na stronie sklepu: napis „Promocja trwa do 24.12.2026” albo JSON-LD priceValidUntil
+ * (ten tylko przy promocji i najwyżej 62 dni naprzód, bo sklepy wpisują tam też daty „na zapas”, np. koniec przyszłego roku).
+ * Zwraca koniec promocji w ms (sama data = 23:59 tego dnia w Polsce). */
+const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paz", "lis", "gru"];
+function warsawEnd(y: number, m: number, d: number, hh = 23, mm = 59): number {
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31 && hh >= 0 && hh < 24 && mm >= 0 && mm < 60)) return NaN;
+  const utc = Date.UTC(y, m - 1, d, hh, mm);
+  if (new Date(utc).getUTCDate() !== d) return NaN;
+  // przesunięcie strefy Warszawy w tym dniu (zima +1 h, lato +2 h)
+  const wh = +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", hourCycle: "h23" }).format(new Date(utc));
+  const off = (wh - hh + 24) % 24;
+  return utc - off * 3600_000;
+}
+function okEnd(ms: number, now: number, maxDays: number): number | undefined {
+  return Number.isFinite(ms) && ms > now - 3600_000 && ms < now + maxDays * 864e5 ? ms : undefined;
+}
+const DATE_RE = String.raw`(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?|(\d{1,2})\s+([a-z]{3,12})\.?(?:\s+(\d{4}))?`;
+const PROMO_END = new RegExp(
+  String.raw`\b(?:promocj\w*|wyprzedaz\w*|rabat\w*|obnizk\w*|okazj\w*|cena promocyjna|oferta specjalna|oferta wazna|cena obowiazuje|deal|sale)\b` +
+    String.raw`(?:(?!dostaw|wysyl|zamow|odbior|zwrot)[^.;!?]){0,40}?` +
+    String.raw`(?:\bdo\b|\buntil\b|\bends?\b|konczy sie)\s*:?\s*(?:dnia\s*)?(?:` + DATE_RE + String.raw`)(?:,?\s*(?:godz\.?\s*)?(\d{1,2}):(\d{2}))?`,
+  "g",
+);
+export function promoEnd(text: string, now = Date.now()): number | undefined {
+  const t = fold(text).replace(/\s+/g, " ");
+  for (const m of t.matchAll(PROMO_END)) {
+    const ms = dateOf(m, now);
+    if (ms) return ms;
+  }
+  return undefined;
+}
+function dateOf(m: RegExpMatchArray, now: number): number | undefined {
+  const hh = m[10] != null ? +m[10] : 23, mm = m[11] != null ? +m[11] : 59;
+  const thisYear = +new Date(now).toLocaleDateString("sv", { timeZone: "Europe/Warsaw" }).slice(0, 4);
+  // bez roku: najbliższy taki dzień, który jeszcze nie minął
+  const pick = (mo: number, d: number, y?: number) => {
+    if (y != null) return warsawEnd(y < 100 ? 2000 + y : y, mo, d, hh, mm);
+    const a = warsawEnd(thisYear, mo, d, hh, mm);
+    return a > now - 3600_000 ? a : warsawEnd(thisYear + 1, mo, d, hh, mm);
+  };
+  let ms = NaN;
+  if (m[1]) ms = pick(+m[2], +m[3], +m[1]);
+  else if (m[4]) ms = pick(+m[5], +m[4], m[6] ? +m[6] : undefined);
+  else if (m[7]) {
+    const mo = MONTHS.indexOf(m[8].slice(0, 3)) + 1;
+    if (mo > 0) ms = pick(mo, +m[7], m[9] ? +m[9] : undefined);
+  }
+  return okEnd(ms, now, 120);
+}
+export function promoEndFromHtml(html: string, now = Date.now()): number | undefined {
+  const txt = html
+    .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/\s+/g, " ");
+  const fromText = promoEnd(txt, now);
+  if (fromText) return fromText;
+  const v = /"priceValidUntil"\s*:\s*"(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(html);
+  if (!v) return undefined;
+  return okEnd(warsawEnd(+v[1], +v[2], +v[3], v[4] != null ? +v[4] : 23, v[5] != null ? +v[5] : 59), now, 62);
+}
 async function addPageStock(stores: Offer[]): Promise<Offer[]> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 6000);
   try {
     return await Promise.all(
       stores.map(async (o, i) => {
-        if (o.n || i >= 10) return o;
+        if ((o.n && !(o.op && !o.e)) || i >= 10) return o;
         try {
           const r = await fetch(o.u, {
             signal: ctl.signal,
@@ -381,8 +443,9 @@ async function addPageStock(stores: Offer[]): Promise<Offer[]> {
           });
           if (!r.ok || !/html/.test(r.headers.get("content-type") || "")) return o;
           const html = (await r.text()).slice(0, 1_500_000);
-          const n = stockFromHtml(html);
-          return n ? { ...o, n } : o;
+          const n = o.n || stockFromHtml(html);
+          const e = o.op && !o.e ? promoEndFromHtml(html) : o.e;
+          return { ...o, ...(n ? { n } : {}), ...(e ? { e } : {}) };
         } catch {
           return o;
         }
@@ -412,7 +475,8 @@ export function pickStores(raw: unknown[]): Offer[] {
     // cena przed promocją, gdy sklep ją podaje (Kamil 2026-12-15: pokazywać promocje)
     const op = typeof o.extracted_original_price === "number" && o.extracted_original_price > p * 1.01 && o.extracted_original_price < p * 5 ? o.extracted_original_price : undefined;
     const n = parseStock([det, tags, o.stock, o.availability, o.stock_information].flat());
-    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "", ...(op ? { op } : {}), ...(n ? { n } : {}) });
+    const e = op ? promoEnd([det, tags].join(" · ")) : undefined;
+    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "", ...(op ? { op } : {}), ...(n ? { n } : {}), ...(e ? { e } : {}) });
   }
   // jeden wpis na sklep (najtańszy), od najtańszej ceny z dostawą
   const best = new Map<string, Offer>();

@@ -3066,7 +3066,7 @@ function renderFilms(){
   const g='https://www.google.com/search?q='+encodeURIComponent((f.original||f.title)+(f.year?' '+f.year:'')+' gdzie obejrzeć');
   return`<li class="flC grC${f.watched?' done':''}${fx(f.id)}" data-id="${esc(f.id)}">
   <button class="ck" data-tog aria-label="${f.watched?'Oznacz jako nieobejrzane':'Oznacz jako obejrzane'}"><span>${f.watched?'✓':''}</span></button>
-  ${zmSafe(f.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(f.img))}" alt="Powiększ plakat" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(f.title)}</div><div class="when">${esc(meta)}</div>
+  ${zmSafe(f.img)&&grWeb()?`<img class="flCP" src="${esc(zmSafe(f.img))}" alt="Powiększ plakat" loading="lazy" referrerpolicy="no-referrer" data-zoom>`:''}<div class="body"${f.type==='serial'?' data-szb title="Kliknij, aby rozwinąć sezony"':''}><div class="shopN">${esc(f.title)}</div><div class="when">${esc(meta)}</div>
   ${(f.platforms||[]).length?`<div class="flChips">${f.platforms.map(p=>`<span>${esc(p)}</span>`).join('')}</div>`:''}
   ${f.note?`<div class="dtD">${esc(f.note)}</div>`:''}${f.type==='serial'?flSeasonsHtml(f):''}<a href="${esc(g)}" target="_blank" rel="noopener">Sprawdź, gdzie obejrzeć</a></div>
   <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button>
@@ -3100,7 +3100,9 @@ $('#flL').addEventListener('click',e=>{
  if(e.target.closest('[data-del]')){if(flEdit===f.id)flResetForm();delItem('films',f,f.title);return}
  if(e.target.closest('[data-now]')){f.now=f.now?0:Date.now();save('films',f);renderAll();showToastPlain(f.now?'▶️ Na samej górze: teraz to oglądasz':'Przeniesiono z powrotem do listy');return}
  if(e.target.closest('[data-tog]')){f.watched=!f.watched;if(f.watched)f.now=0;save('films',f);renderAll();showToastPlain(f.watched?'Przeniesiono do „Obejrzane”':'Przeniesiono do „Chcę obejrzeć”');return}
- if(e.target.closest('[data-edit]')){flResetForm();flEdit=f.id;$('#flT').value=f.title;$('#flType').value=f.type;$('#flYear').value=f.year||'';$('#flDir').value=f.director||'';$('#flRun').value=f.runtime||'';
+ // Kamil 2026-12-20: kliknięcie w kartę NIE otwiera edycji (edycja: przytrzymanie → Edytuj); w serialu rozwija/zwija sezony
+ if(!e.target.closest('.pen,.grX')&&e.target.closest('[data-szb]')){if(flSzOpen.has(f.id))flSzOpen.delete(f.id);else flSzOpen.add(f.id);renderFilms();return}
+ if(e.target.closest('.pen[data-edit]')){flResetForm();flEdit=f.id;$('#flT').value=f.title;$('#flType').value=f.type;$('#flYear').value=f.year||'';$('#flDir').value=f.director||'';$('#flRun').value=f.runtime||'';
   $('#flPlat').value=(f.platforms||[]).join(', ');$('#flNote').value=f.note||'';$('#flR').value=f.rating10||'';$('#flF').dataset.seasons=f.seasons||'';$('#flF').dataset.original=f.original||'';
   $('#flBtn').textContent='Zapisz zmiany';$('#flCancel').hidden=false;$('#flF').scrollIntoView({behavior:'smooth',block:'center'});$('#flT').focus()}
 });

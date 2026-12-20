@@ -1482,7 +1482,7 @@ function shSetCur(id){shCur=id||'';try{localStorage.setItem(LS+'-shcur',shCur)}c
 function shList(){return shCur&&shLists?shLists.find(l=>l.id===shCur)||null:null}
 function shWatch(){if(!szWeb()){if(shSub){try{shSub()}catch(e){}shSub=null;shTok='';shLists=null}return}
  if(shTok!==webUser.token){if(shSub){try{shSub()}catch(e){}}shTok=webUser.token;shSub=cvx.onUpdate(shApi().mine,{token:shTok},r=>{shLists=Array.isArray(r)?r:[];renderShop()})}}
-async function shDo(op,id,t){const l=shList();if(!l)return;try{const r=await cvx.mutation(shApi().change,{token:webUser.token,lid:l.id,op,...(id?{id}:{}),...(t!=null?{t}:{})});if(!r.ok)showToastPlain(r.status===403||r.status===404?'Tej listy już nie ma albo nie masz do niej dostępu.':'Nie udało się zapisać.')}catch(e){showToastPlain('Brak połączenia. Spróbuj ponownie.')}}
+async function shDo(op,id,t,x,lid){const l=lid?{id:lid}:shList();if(!l)return;try{const r=await cvx.mutation(shApi().change,{token:webUser.token,lid:l.id,op,...(id?{id}:{}),...(t!=null?{t}:{}),...(x||{})});if(!r.ok)showToastPlain(r.status===403||r.status===404?'Tej listy już nie ma albo nie masz do niej dostępu.':'Nie udało się zapisać.')}catch(e){showToastPlain('Brak połączenia. Spróbuj ponownie.')}}
 function shTabsDraw(){const on=szWeb();$('#shTabs').hidden=!on;if(!on){$('#shShare').hidden=true;return}
  const L=shLists||[];if(shCur&&shLists&&!shList())shCur='';
  $('#shTabs').innerHTML=`<button type="button" data-shl="" aria-pressed="${!shCur}">🏠 Moja lista</button>`+L.map(l=>`<button type="button" data-shl="${esc(l.id)}" aria-pressed="${l.id===shCur}">👥 ${esc(l.name)}</button>`).join('')+'<button type="button" data-shnew>➕ Nowa lista</button>';
@@ -1492,14 +1492,18 @@ function shTabsDraw(){const on=szWeb();$('#shTabs').hidden=!on;if(!on){$('#shSha
 var shOpen=new Set();
 function shLink(s){return s&&s.pid?data.prices.find(p=>p.id===s.pid)||null:null}
 function shOf(p,all){return data.shop.filter(s=>s.pid===p.id&&(all||!s.got))}
+/* pozycje wspólnych list połączone z produktem: [{l,s}] */
+function shOfL(p,all){const o=[];(shLists||[]).forEach(l=>l.items.forEach(s=>{if(s.pid===p.id&&(all||!s.got))o.push({l,s})}));return o}
+function shCp(p){const b=cnBest(p);return{n:String(p.name||'').slice(0,200),img:String(p.img||'').slice(0,600),s:b?String(b.s||'').slice(0,80):'',p:b?+b.p||0:0,...(b&&b.d!=null?{d:+b.d}:{}),u:b&&/^https?:\/\//.test(b.u||'')?String(b.u).slice(0,1000):''}}
+function shShowP(lk){location.hash='#ceny';cnOpen.add(lk.id);renderCeny();setTimeout(()=>{const li=[...$('#cnL').querySelectorAll('li')].find(x=>x.dataset.id===lk.id);if(li)li.scrollIntoView({behavior:'smooth',block:'center'})},60)}
 function renderShop(){try{shWatch()}catch(e){}shTabsDraw();const sl=shList();
  const S=sl?sl.items:data.shop;
  if(!S.length){$('#shopL').innerHTML=sl?'<div class="empty"><b>Lista „'+esc(sl.name)+'” jest pusta</b>Dopisz coś powyżej. Każda osoba z tej listy od razu to zobaczy.</div>':'<div class="empty"><b>Lodówka pełna?</b>Dopisz, czego brakuje, a w sklepie odhaczaj kupione.</div>';return}
  const need=S.filter(s=>!s.got).sort((a,b)=>a.created-b.created),got=S.filter(s=>s.got);
- const li=s=>{const lk=sl?null:shLink(s),b=lk&&cnBest(lk),op=lk&&shOpen.has(s.id);
+ const li=s=>{const own=shLink(s),c=!own&&s.cp,lk=own||(c?{name:c.n,img:c.img}:null),b=own?cnBest(own):c?{s:c.s,p:c.p,d:c.d,u:c.u}:null,op=lk&&shOpen.has(s.id);
   return`<li class="${s.got?'done':''}${lk?' shLk':''}${fx(s.id)}" data-id="${esc(s.id)}"><button class="ck" data-tog aria-label="Kupione"><span>${s.got?'✓':''}</span></button><div class="body"${lk?' data-shx title="Kliknij, aby zobaczyć konkretny model"':''}><div class="t">${esc(s.t)}</div>${lk?`<div class="when">💰 konkretny model z Cen ${op?'▴':'▾'}</div>`:''}</div>${b?`<div class="gfP">${zl(cnTot(b))}</div>`:''}${shIcoHtml(s)}
   ${op?`<a class="gfX" ${b&&/^https?:\/\//.test(b.u||'')?`href="${esc(b.u)}" target="_blank" rel="noopener noreferrer"`:''}>${lk.img?`<img class="cnImg" src="${esc(lk.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<span><b>${esc(lk.name)}</b><small>${b?'🏷️ najtaniej: '+esc(b.s||'sklep')+' · '+zl(cnTot(b))+(b.d===0?' z darmową dostawą':b.d>0?' z dostawą':''):'⏳ cena jeszcze się pobiera'}</small><small>🔄 cena aktualizuje się sama codziennie o 10:00</small></span></a>`:''}
-  ${s.got?'<button type="button" data-add data-unbuy aria-label="Wróć do kupienia">↩️ Wróć do kupienia</button>':''}${lk?'<button type="button" data-add data-cshow aria-label="Pokaż w Cenach">💰 Pokaż w Cenach</button><button type="button" data-add data-cunl aria-label="Odłącz od Cen">✂️ Odłącz od Cen</button>':''}<button class="pen" data-pen aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`};
+  ${s.got?'<button type="button" data-add data-unbuy aria-label="Wróć do kupienia">↩️ Wróć do kupienia</button>':''}${own?'<button type="button" data-add data-cshow aria-label="Pokaż w Cenach">💰 Pokaż w Cenach</button>':''}${lk?'<button type="button" data-add data-cunl aria-label="Odłącz od Cen">✂️ Odłącz od Cen</button>':''}<button class="pen" data-pen aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń">×</button></li>`};
  $('#shopL').innerHTML=`<h2>Do kupienia <small>${need.length}</small></h2>`+(need.length?shGroups(need,li):'<p class="empty">Wszystko kupione!</p>')
   +(got.length?`<h2>W koszyku <small>${got.length}</small></h2><ul>${got.map(li).join('')}</ul><div class="tools"><button type="button" data-clear>Wyczyść kupione</button></div>`:'');
 }
@@ -1507,15 +1511,19 @@ $('#shopL').addEventListener('click',e=>{
  if(e.target.closest('[data-clear]')&&shList()){shDo('clear');return}
  if(e.target.closest('[data-clear]')){data.shop.filter(s=>s.got).forEach(s=>remove('shop',s.id));data.shop=data.shop.filter(s=>!s.got);lsWrite();renderAll();return}
  const sl=shList();if(sl){const li=e.target.closest('li');const s=li&&sl.items.find(x=>x.id===li.dataset.id);if(!s)return;
+  if(e.target.closest('a.gfX'))return;const lk=shLink(s);
+  if((lk||s.cp)&&e.target.closest('[data-shx]')){shOpen.has(s.id)?shOpen.delete(s.id):shOpen.add(s.id);renderShop();return}
+  if(e.target.closest('[data-cunl]')){shDo('unlink',s.id);showToastPlain('✂️ Odłączono od Cen');return}
+  if(lk&&e.target.closest('[data-cshow]')){shShowP(lk);return}
   if(e.target.closest('[data-pen]'))edOpen('Edytuj zakup',[{k:'t',label:'Co kupić',val:s.t,max:120}],v=>{if(!v.t)return'Wpisz nazwę.';shDo('edit',s.id,v.t)});
   else if(e.target.closest('[data-del]'))shDo('remove',s.id);
-  else if(e.target.closest('[data-tog],[data-unbuy]')||e.target.closest('.body')){popId=s.id;if(s.got)showToastPlain('↩️ Wróciło do „Do kupienia”');shDo('toggle',s.id)}
+  else if(e.target.closest('[data-tog],[data-unbuy]')||e.target.closest('.body')){popId=s.id;if(s.got)showToastPlain('↩️ Wróciło do „Do kupienia”');if(lk&&lk.bought!==!s.got){lk.bought=!s.got;save('prices',lk);renderCeny()}shDo('toggle',s.id)}
   return}
  if(e.target.closest('a.gfX'))return;
  const li=e.target.closest('li');if(!li)return;const s=data.shop.find(x=>x.id===li.dataset.id);if(!s)return;const lk=shLink(s);
  if(lk&&e.target.closest('[data-shx]')){shOpen.has(s.id)?shOpen.delete(s.id):shOpen.add(s.id);renderShop();return}
  if(e.target.closest('[data-cunl]')){delete s.pid;save('shop',s);renderAll();showToastPlain('✂️ Odłączono od Cen');return}
- if(lk&&e.target.closest('[data-cshow]')){location.hash='#ceny';cnOpen.add(lk.id);renderCeny();setTimeout(()=>{const li=[...$('#cnL').querySelectorAll('li')].find(x=>x.dataset.id===lk.id);if(li)li.scrollIntoView({behavior:'smooth',block:'center'})},60);return}
+ if(lk&&e.target.closest('[data-cshow]')){shShowP(lk);return}
  if(e.target.closest('[data-pen]'))edOpen('Edytuj zakup',[{k:'t',label:'Co kupić',val:s.t,max:120}],v=>{if(!v.t)return'Wpisz nazwę.';s.t=v.t;save('shop',s);renderAll()});
  else if(e.target.closest('[data-del]'))delItem('shop',s,s.t);
  else if(e.target.closest('[data-tog],[data-unbuy]')||e.target.closest('.body')){popId=s.id;s.got=!s.got;save('shop',s);if(lk&&lk.bought!==s.got){lk.bought=s.got;save('prices',lk)}renderAll();if(!s.got)showToastPlain('↩️ Wróciło do „Do kupienia”')}
@@ -3191,7 +3199,7 @@ async function cnFetch(p,force){
    if(x&&x.k){try{L=await cnStores(x.k,force,x.t);p.k=x.k;if(!p.img)p.img=x.img||''}catch(e){if(e==='limit')throw e}}
    if(!L||!L.length)L=Array.isArray(j.offers)?j.offers:[]}
   cnErr='';const y=data.prices.find(q=>q.id===p.id);if(y){y.offers=L.slice(0,10);y.chk=Date.now();cnHist(y);if(p.k)y.k=p.k;if(p.img)y.img=p.img;save('prices',y);gfSync(y)}
- }catch(e){cnErr=cnErrTxt(e)}finally{cnBusy.delete(p.id);renderCeny();if(shOf(p).length)renderShop()}}
+ }catch(e){cnErr=cnErrTxt(e)}finally{cnBusy.delete(p.id);renderCeny();if(shOf(p).length)renderShop();shOfL(p,1).forEach(o=>{const c=shCp(p);if(!o.s.cp||o.s.cp.p!==c.p||o.s.cp.s!==c.s||o.s.cp.d!==c.d)shDo('link',o.s.id,null,{pid:p.id,cp:c},o.l.id)})}}
 async function cnStale(){if(!API)return;const L=data.prices.filter(p=>!p.bought&&!(Date.now()-(p.chk||0)<CN_EVERY)).slice(0,3);for(const p of L)await cnFetch(p,false)}
 addEventListener('hashchange',()=>{if(location.hash==='#ceny')cnStale()});
 setTimeout(()=>{if(location.hash==='#ceny')cnStale()},3000);
@@ -3245,16 +3253,23 @@ function cnGift(x,p){p=p||cnWatched(x);const name=(p?p.name:x.t)||'';
   link(g);showToastPlain('🎁 „'+g.desc.slice(0,40)+'” dla: '+g.who+' · cena z Cen: '+(gfPr(g)?zl(gfPr(g)):'pobiera się'));return null})}
 /* Kamil 2026-12-20: przytrzymanie produktu w Cenach → „🛒 Dodaj do zakupów” = wybór pozycji, która już jest na liście (Moja lista),
    albo nowa. Pozycja dostaje pid i pokazuje konkretny model z Cen + jego aktualną najniższą cenę. */
-function cnShop(p){const name=p.name||'';
- const link=s=>{s.pid=p.id;save('shop',s);if(p.bought){p.bought=false;save('prices',p)}renderAll();showToastPlain('🛒 „'+s.t.slice(0,40)+'” · konkretny model z Cen'+(cnBest(p)?' · '+zl(cnTot(cnBest(p))):''))};
- const nw=()=>edOpen('🛒 Nowy zakup',[{k:'t',label:'Co kupić (możesz skrócić, np. kabel HDMI)',val:name.slice(0,120),max:120}],v=>{const t=String(v.t||'').trim();if(!t)return'Wpisz nazwę.';
+function cnShop(p){const name=p.name||'',L=szWeb()?(shLists||[]):[];
+ // Kamil 2026-12-20: najpierw wybór listy (Moja lista albo wspólna), gdy są wspólne listy
+ if(L.length){edOpen('🛒 Na którą listę?',[{k:'l',label:'Dodaj „'+name.slice(0,60)+'” do listy:',type:'select',val:L.some(l=>l.id===shCur)?shCur:'',opts:[['','🏠 Moja lista'],...L.map(l=>[l.id,'👥 '+l.name])]}],v=>{setTimeout(()=>cnShopIn(p,v.l||''),0);return null});return}
+ cnShopIn(p,'')}
+function cnShopIn(p,lid){const name=p.name||'',l=lid&&(shLists||[]).find(x=>x.id===lid);if(lid&&!l){showToastPlain('Tej listy już nie ma.');return}
+ const where=l?' na liście „'+l.name+'”':'';
+ const done=t=>{if(p.bought){p.bought=false;save('prices',p)}renderAll();showToastPlain('🛒 „'+t.slice(0,40)+'”'+where+' · konkretny model z Cen'+(cnBest(p)?' · '+zl(cnTot(cnBest(p))):''))};
+ const link=s=>{if(l)shDo('link',s.id,null,{pid:p.id,cp:shCp(p)},l.id);else{s.pid=p.id;save('shop',s)}done(s.t)};
+ const nw=()=>edOpen('🛒 Nowy zakup',[{k:'t',label:'Co kupić'+where+' (możesz skrócić, np. kabel HDMI)',val:name.slice(0,120),max:120}],v=>{const t=String(v.t||'').trim();if(!t)return'Wpisz nazwę.';
+  if(l){shDo('add','s'+newId(),t,{pid:p.id,cp:shCp(p)},l.id);done(t);return null}
   const s={id:'s'+newId(),t,got:false,created:Date.now()};data.shop.push(s);link(s);return null});
- const S=data.shop.filter(s=>!s.got).sort((a,b)=>a.t.localeCompare(b.t,'pl'));if(!S.length){nw();return}
+ const S=(l?l.items:data.shop).filter(s=>!s.got).sort((a,b)=>a.t.localeCompare(b.t,'pl'));if(!S.length){nw();return}
  const nm=name.toLowerCase(),sc=s=>String(s.t).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>2&&nm.includes(w)).length;
  const best=S.reduce((m,s)=>sc(s)>sc(m)?s:m,S[0]),pick=sc(best)?best.id:'';
  const lab=s=>s.t.slice(0,60)+(s.pid?(s.pid===p.id?' (już połączony)':' (ma inny produkt)'):'');
- edOpen('🛒 Który to zakup?',[{k:'s',label:'„'+name.slice(0,60)+'” to na liście zakupów:',type:'select',val:pick,opts:[...S.map(s=>[s.id,lab(s)]),['','➕ Nowy zakup…']]}],v=>{
-  if(!v.s){setTimeout(nw,0);return null}const s=data.shop.find(y=>y.id===v.s);if(!s)return'Nie ma już tej pozycji.';link(s);return null})}
+ edOpen('🛒 Który to zakup?',[{k:'s',label:'„'+name.slice(0,60)+'” to'+(where||' na liście zakupów')+':',type:'select',val:pick,opts:[...S.map(s=>[s.id,lab(s)]),['','➕ Nowy zakup…']]}],v=>{
+  if(!v.s){setTimeout(nw,0);return null}const s=S.find(y=>y.id===v.s);if(!s)return'Nie ma już tej pozycji.';link(s);return null})}
 $('#cnF').addEventListener('submit',e=>{e.preventDefault();cnSearch()});
 $('#cnHint').addEventListener('click',e=>{if(e.target.closest('a.cnO'))return;
  const im=e.target.closest('.flPos img');if(im&&$('#cnHint').contains(im)){cnZoom(im.src);return}
@@ -3276,7 +3291,7 @@ function renderCeny(){
  const card=p=>{const b=cnBest(p),busy=cnBusy.has(p.id),op=cnOpen.has(p.id)&&(p.offers||[]).length;
   const dl=b?(b.d===0?'Darmowa dostawa':b.d>0?'Dostawa +'+zl(b.d):'Dostawa: sklep nie podaje'):'';
   const dd=cnDeal(p),dz=dd?`<span class="cnDeal">${dd.promo?`🔥 Promocja −${dd.pct}% (było ${zl(dd.was)})`:`📉 Taniej niż zwykle o ${dd.pct}% (zwykle ${zl(dd.was)})`}</span>`:'';
-  const sub=busy?'⏳ Szukam cen…':b?`${dz}<span>🏷️ ${esc(b.s||'sklep')}</span><span>🚚 ${dl}</span>${b.n?`<span class="cnDeal">📦 Zostało tylko ${b.n} szt.</span>`:''}${gfOf(p).length?`<span>🎁 Prezent dla: ${esc([...new Set(gfOf(p).map(g=>g.who))].join(', '))}</span>`:''}${shOf(p).length?`<span>🛒 Na liście zakupów: ${esc(shOf(p).map(s=>s.t).join(', '))}</span>`:''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
+  const sub=busy?'⏳ Szukam cen…':b?`${dz}<span>🏷️ ${esc(b.s||'sklep')}</span><span>🚚 ${dl}</span>${b.n?`<span class="cnDeal">📦 Zostało tylko ${b.n} szt.</span>`:''}${gfOf(p).length?`<span>🎁 Prezent dla: ${esc([...new Set(gfOf(p).map(g=>g.who))].join(', '))}</span>`:''}${shOf(p).length||shOfL(p).length?`<span>🛒 Na liście zakupów: ${esc([...shOf(p).map(s=>s.t),...shOfL(p).map(o=>o.s.t+' (👥 '+o.l.name+')')].join(', '))}</span>`:''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
   return`<li class="dbC${p.bought?' done':''}${fx(p.id)}" data-id="${esc(p.id)}">
   <button class="ck" data-tog aria-label="${p.bought?'Oznacz jako niekupione':'Oznacz jako kupione'}"><span>${p.bought?'✓':''}</span></button>
   ${p.img?`<img class="cnImg" src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}
@@ -3293,7 +3308,7 @@ $('#cnL').addEventListener('click',e=>{
  if(e.target.closest('a.cnO'))return;
  const li=e.target.closest('li');if(!li)return;const p=data.prices.find(x=>x.id===li.dataset.id);if(!p)return;
  if(e.target.closest('[data-del]')){delItem('prices',p,p.name);if(cnFound.length)setTimeout(cnPicks,0);return}
- if(e.target.closest('[data-tog],[data-unbuy]')){p.bought=!p.bought;save('prices',p);shOf(p,1).forEach(s=>{if(s.got!==p.bought){s.got=p.bought;save('shop',s)}});renderAll();if(cnFound.length)cnPicks();
+ if(e.target.closest('[data-tog],[data-unbuy]')){p.bought=!p.bought;save('prices',p);shOf(p,1).forEach(s=>{if(s.got!==p.bought){s.got=p.bought;save('shop',s)}});shOfL(p,1).forEach(o=>{if(o.s.got!==p.bought)shDo('toggle',o.s.id,null,null,o.l.id)});renderAll();if(cnFound.length)cnPicks();
   if(!p.bought)showToastPlain('↩️ Wróciło do „Obserwowane”');else{showToast('✓ Kupione: „'+p.name.slice(0,40)+'” (na dole w „Kupione”)');lastDeleted={undo:()=>{p.bought=false;save('prices',p)}}}return}
  if(e.target.closest('[data-more]')){cnAll.has(p.id)?cnAll.delete(p.id):cnAll.add(p.id);renderCeny();return}
  if(e.target.closest('[data-fold]')){cnOpen.delete(p.id);renderCeny();return}

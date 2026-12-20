@@ -322,6 +322,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .dtG span{display:inline-block}
 .edB{display:grid;gap:10px;max-height:60vh;overflow:auto}.modal .edB textarea,.modal .edB select{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 12px;font:inherit;min-height:44px}
 .modal .edB textarea{min-height:110px;resize:vertical}
+.edCk{display:grid;gap:2px;max-height:50vh;overflow:auto}.modal .edCk label{display:flex;gap:10px;align-items:center;font-size:15px;padding:6px 2px}.modal .edCk input{min-height:0;width:22px;height:22px;flex:none;padding:0}
 .edIn{display:flex;gap:8px;align-items:center}.edIn input{flex:1;min-width:0}.edB .edClr{flex:none;min-height:44px;padding:8px 12px;border-radius:10px;white-space:nowrap}.edB .edClr[disabled]{opacity:.45}
 .prio{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 8px;border-radius:999px;vertical-align:.1em;color:#fff}.prio.p3{background:#d93025}.prio.p2{background:#e8710a}.prio.p1{background:#1e8e3e}
 .trImg{float:left;width:54px;height:54px;object-fit:cover;border-radius:10px;margin:0 10px 0 0;background:#fff}.trExImg{display:flex;gap:8px;margin:6px 0}.trExImg img{width:84px;height:84px;object-fit:cover;border-radius:10px;background:#fff}.trExImg.big img{flex:1;width:auto;height:auto;max-width:50%;aspect-ratio:1}
@@ -2803,12 +2804,13 @@ let edCb=null;
 function edOpen(title,fields,cb){
  $('#edT').textContent=title;$('#edErr').textContent='';edCb={cb,fields};
  $('#edB').innerHTML=fields.map((f,i)=>{const id='ed'+i,v=f.val??'';
+  if(f.type==='checks')return`<div>${esc(f.label)}<div class="edCk" id="${id}">${f.opts.map(([a,b])=>`<label><input type="checkbox" value="${esc(a)}"${(f.val||[]).includes(a)?' checked':''}><span>${esc(b)}</span></label>`).join('')}</div></div>`;
   const inp=f.type==='textarea'?`<textarea id="${id}" maxlength="${f.max||2000}">${esc(v)}</textarea>`
    :f.type==='select'?`<select id="${id}">${f.opts.map(([a,b])=>`<option value="${esc(a)}"${String(v)===a?' selected':''}>${esc(b)}</option>`).join('')}</select>`
    :`<input id="${id}" type="${f.type||'text'}" value="${esc(v)}"${f.type==='number'?' step="any" min="0" inputmode="decimal"':` maxlength="${f.max||200}"`}>`;
   if(f.clr)return`<label>${esc(f.label)}<span class="edIn">${inp}<button type="button" class="edClr" data-clr="${i}">✕ ${esc(f.clr)}</button></span></label>`;
   return`<label>${esc(f.label)}${inp}</label>`}).join('');edClrSync();
- $('#edM').classList.add('on');setTimeout(()=>{const f=$('#edB input,#edB textarea');if(f)f.focus()},50);
+ $('#edM').classList.add('on');setTimeout(()=>{const f=$('#edB input:not([type=checkbox]),#edB textarea');if(f)f.focus()},50);
 }
 function edClose(){$('#edM').classList.remove('on');edCb=null}
 /* przycisk „Bez terminu” / „Bez godziny”: czyści pole daty/godziny (iPhone nie ma czyszczenia w natywnym wyborze) */
@@ -2821,7 +2823,7 @@ $('#edB').addEventListener('input',edClrSync);$('#edB').addEventListener('change
 $('#edX').addEventListener('click',edClose);
 $('#edM').addEventListener('keydown',e=>{if(e.key==='Escape')edClose()});
 $('#edF').addEventListener('submit',async e=>{e.preventDefault();if(!edCb)return;const v={};
- edCb.fields.forEach((f,i)=>{const el=$('#ed'+i);v[f.k]=f.type==='password'?el.value:String(el.value).trim()});
+ edCb.fields.forEach((f,i)=>{const el=$('#ed'+i);if(f.type==='checks'){v[f.k]=[...el.querySelectorAll('input:checked')].map(x=>x.value);return}v[f.k]=f.type==='password'?el.value:String(el.value).trim()});
  try{const err=await edCb.cb(v);if(err)$('#edErr').textContent=err;else edClose()}catch(x){$('#edErr').textContent='Nie udało się zapisać.'}});
 
 /* ---------- POGODA obok daty (Open-Meteo; na stronie przez /api/mojdzien/pogoda) ---------- */
@@ -3237,20 +3239,28 @@ function cnNew(x){const st=x.k&&Array.isArray(cnSt[x.k])&&cnSt[x.k].length?cnSt[
 /* Kamil 2026-12-19: 🎁 przy produkcie w Cenach = połącz go z prezentem, który już jest w Prezentach (lista do wyboru,
    podpowiada prezent o podobnej nazwie); na końcu listy „➕ Nowy prezent”. Produkt sam zaczyna być obserwowany, żeby cena się aktualizowała. */
 function cnGift(x,p){p=p||cnWatched(x);const name=(p?p.name:x.t)||'';
- const link=g=>{if(!p){p=cnNew(x)}else if(p.bought){p.bought=false;save('prices',p)}g.pid=p.id;g.price=gfPr(g);save('gifts',g);renderAll();if(cnFound.length)cnPicks()};
+ const own=()=>{if(!p){p=cnNew(x)}else if(p.bought){p.bought=false;save('prices',p)}};
+ const link=g=>{own();g.pid=p.id;g.price=gfPr(g);save('gifts',g)};
+ const fin=()=>{renderAll();if(cnFound.length)cnPicks()};
+ /* Kamil 2026-12-20: jeden produkt może być kilkoma prezentami dla różnych osób. „Dla kogo” przyjmuje kilka osób po przecinku
+    (osobny prezent dla każdej), a lista istniejących prezentów pozwala zaznaczyć kilka naraz. */
  const nw=()=>{const last=data.gifts.slice().sort((a,b)=>(b.created||0)-(a.created||0))[0];
-  edOpen('🎁 Nowy prezent',[{k:'who',label:'Dla kogo',val:last?last.who:'',max:60},{k:'occ',label:'Okazja (np. urodziny, Święta)',val:last?last.occasion||'':'',max:60},{k:'desc',label:'Prezent',val:name.slice(0,300),max:300}],v=>{
-   const who=v.who.trim(),desc=v.desc.trim();if(!who)return'Wpisz, dla kogo jest prezent.';if(!desc)return'Wpisz nazwę prezentu.';
-   const g={id:'g'+newId(),who,occasion:v.occ.trim(),desc,price:0,given:false,created:Date.now()};data.gifts.push(g);link(g);
-   showToastPlain('🎁 Prezent dla: '+who+' · '+(gfPr(g)?zl(gfPr(g)):'cena się pobiera'));return null})};
+  edOpen('🎁 Nowy prezent',[{k:'who',label:'Dla kogo (kilka osób oddziel przecinkiem)',val:last?last.who:'',max:200},{k:'occ',label:'Okazja (np. urodziny, Święta)',val:last?last.occasion||'':'',max:60},{k:'desc',label:'Prezent',val:name.slice(0,300),max:300}],v=>{
+   const ws=[...new Set(v.who.split(/[,;]+/).map(w=>w.trim().slice(0,60)).filter(Boolean))],desc=v.desc.trim();if(!ws.length)return'Wpisz, dla kogo jest prezent.';if(!desc)return'Wpisz nazwę prezentu.';
+   ws.forEach(who=>{const g={id:'g'+newId(),who,occasion:v.occ.trim(),desc,price:0,given:false,created:Date.now()};data.gifts.push(g);link(g)});fin();
+   const g0=data.gifts.find(g=>g.pid===p.id);showToastPlain('🎁 Prezent dla: '+ws.join(', ')+' · '+(g0&&gfPr(g0)?zl(gfPr(g0))+(ws.length>1?' każdy':''):'cena się pobiera'));return null})};
  const G=data.gifts.filter(g=>!g.given).sort((a,b)=>a.who.localeCompare(b.who,'pl')||gfCmp(a,b));
  if(!G.length){nw();return}
  const nm=name.toLowerCase(),sc=g=>String(g.desc).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>2&&nm.includes(w)).length;
- const best=G.reduce((m,g)=>sc(g)>sc(m)?g:m,G[0]),pick=sc(best)?best:G.find(g=>!g.pid)||G[0];
- const lab=g=>g.who+(g.occasion?' · '+g.occasion:'')+': '+g.desc.slice(0,50)+(g.pid?(p&&g.pid===p.id?' (już połączony)':' (ma inny produkt)'):'');
- edOpen('🎁 Który to prezent?',[{k:'g',label:'„'+name.slice(0,60)+'” to prezent:',type:'select',val:pick.id,opts:[...G.map(g=>[g.id,lab(g)]),['','➕ Nowy prezent…']]}],v=>{
-  if(!v.g){setTimeout(nw,0);return null}const g=data.gifts.find(y=>y.id===v.g);if(!g)return'Nie ma już tego prezentu.';
-  link(g);showToastPlain('🎁 „'+g.desc.slice(0,40)+'” dla: '+g.who+' · cena z Cen: '+(gfPr(g)?zl(gfPr(g)):'pobiera się'));return null})}
+ const mine=p?G.filter(g=>g.pid===p.id).map(g=>g.id):[],best=G.reduce((m,g)=>sc(g)>sc(m)?g:m,G[0]);
+ const lab=g=>g.who+(g.occasion?' · '+g.occasion:'')+': '+g.desc.slice(0,50)+(g.pid&&!(p&&g.pid===p.id)?' (ma inny produkt)':'');
+ edOpen('🎁 Które to prezenty?',[{k:'g',label:'„'+name.slice(0,60)+'” to prezent dla (możesz zaznaczyć kilka):',type:'checks',val:mine.length?mine:sc(best)?[best.id]:[],opts:[...G.map(g=>[g.id,lab(g)]),['+','➕ Nowy prezent (dla innej osoby)…']]}],v=>{
+  const on=new Set(v.g);if(!on.size&&!mine.length)return'Zaznacz prezent albo „Nowy prezent”.';
+  const add=G.filter(g=>on.has(g.id)&&!(p&&g.pid===p.id)),off=G.filter(g=>!on.has(g.id)&&p&&g.pid===p.id);
+  add.forEach(link);off.forEach(g=>{g.price=gfPr(g);delete g.pid;save('gifts',g)});fin();
+  const n=G.filter(g=>p&&g.pid===p.id);
+  if(add.length||off.length)showToastPlain(n.length?'🎁 Prezent dla: '+[...new Set(n.map(g=>g.who))].join(', ')+(p&&cnBest(p)?' · '+zl(cnTot(cnBest(p))):''):'✂️ Odłączono od prezentów');
+  if(on.has('+'))setTimeout(nw,0);return null})}
 /* Kamil 2026-12-20: przytrzymanie produktu w Cenach → „🛒 Dodaj do zakupów” = wybór pozycji, która już jest na liście (Moja lista),
    albo nowa. Pozycja dostaje pid i pokazuje konkretny model z Cen + jego aktualną najniższą cenę. */
 function cnShop(p){const name=p.name||'',L=szWeb()?(shLists||[]):[];

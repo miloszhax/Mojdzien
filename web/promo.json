@@ -1,35 +1,49 @@
 {
- "updated": "2026-12-21",
+ "updated": "2026-12-22",
  "checked": {
-  "Pandora": "2026-12-21",
-  "Etam": "2026-12-21",
-  "Allegro": "2026-12-21",
-  "Zalando": "2026-12-21",
-  "x-kom": "2026-12-21",
-  "Media Expert": "2026-12-21",
-  "RTV Euro AGD": "2026-12-21",
-  "Rossmann": "2026-12-21",
-  "Empik": "2026-12-21",
-  "Decathlon": "2026-12-21",
-  "IKEA": "2026-12-21",
-  "Komputronik": "2026-12-21",
-  "Reserved": "2026-12-21",
-  "H&M": "2026-12-21",
-  "Smyk": "2026-12-21",
-  "AliExpress": "2026-12-21",
-  "Temu": "2026-12-21",
-  "Instant gaming": "2026-12-21",
-  "McDonald's": "2026-12-21",
-  "Amazon": "2026-12-21",
-  "Ceneo": "2026-12-21"
+  "Pandora": "2026-12-22",
+  "Etam": "2026-12-22",
+  "Allegro": "2026-12-22",
+  "Zalando": "2026-12-22",
+  "x-kom": "2026-12-22",
+  "Media Expert": "2026-12-22",
+  "RTV Euro AGD": "2026-12-22",
+  "Rossmann": "2026-12-22",
+  "Empik": "2026-12-22",
+  "Decathlon": "2026-12-22",
+  "IKEA": "2026-12-22",
+  "Komputronik": "2026-12-22",
+  "Reserved": "2026-12-22",
+  "H&M": "2026-12-22",
+  "Smyk": "2026-12-22",
+  "AliExpress": "2026-12-22",
+  "Temu": "2026-12-22",
+  "Instant gaming": "2026-12-22",
+  "McDonald's": "2026-12-22",
+  "Amazon": "2026-12-22",
+  "Ceneo": "2026-12-22"
  },
  "items": [
+  {
+   "shop": "Allegro",
+   "added": "2026-12-14",
+   "exp": "2026-12-31",
+   "url": "https://allegro.pl/regulaminy/regulamin-promocji-kupon-75-zl-za-zalozenie-karty-allegro-pay-w-okresie-01-12-2026-r-31-12-2026-r-GRXGvkYq7FM",
+   "what": "Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)"
+  },
   {
    "shop": "x-kom",
    "added": "2026-12-15",
    "exp": "2027-03-31",
    "url": "https://www.x-kom.pl/promocje?akcja=mikolajki",
-   "what": "20 zł rabatu na całą ofertę za zapis do newslettera"
+   "what": "20 zł rabatu za zapis do newslettera (zamówienie od 200 zł)"
+  },
+  {
+   "shop": "x-kom",
+   "added": "2026-12-22",
+   "exp": "2026-12-23",
+   "url": "https://www.x-kom.pl/promocje/50-za-kazde-500-rtv",
+   "what": "50 zł taniej za każde wydane 500 zł na wybrane produkty RTV"
   },
   {
    "shop": "Media Expert",
@@ -39,35 +53,62 @@
    "what": "20% rabatu na pierwszy zakup w aplikacji (produkty promocyjne od 499 zł)"
   },
   {
-   "shop": "Allegro",
-   "added": "2026-12-14",
-   "exp": "2026-12-31",
-   "url": "https://allegro.pl/regulaminy/regulamin-promocji-kupon-75-zl-za-zalozenie-karty-allegro-pay-w-okresie-01-12-2026-r-31-12-2026-r-GRXGvkYq7FM",
-   "what": "Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)"
-  },
-  {
-   "shop": "RTV Euro AGD",
-   "added": "2026-12-14",
-   "code": "RKMIDEADAYSDRUGI45PR",
-   "exp": "2026-12-21",
-   "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_Drugi_45pr_taniej.pdf",
-   "what": "Midea Days: drugi (tańszy) produkt Midea 45% taniej"
-  },
-  {
-   "shop": "RTV Euro AGD",
-   "added": "2026-12-14",
-   "code": "RKMIDEADAYSOKAPZA1ZL",
-   "exp": "2026-12-21",
-   "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_piekarnik_plyta_okap_za_1zl.pdf",
-   "what": "Midea Days: okap za 1 zł przy zakupie piekarnika i płyty Midea"
-  },
-  {
    "shop": "RTV Euro AGD",
    "added": "2026-12-14",
    "code": "RKCZYHILTANI",
    "exp": "2026-12-31",
    "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin-srodek-do-czyszczenia-taniej-1226.pdf",
    "what": "Płyn czyszczący Hillmann do golarki za 9,99 zł przy zakupie golarki"
+  },
+  {
+   "shop": "Rossmann",
+   "added": "2026-12-22",
+   "exp": "2026-12-23",
+   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-loreal-paris-maybelline-nyx-pm-elseve-regulamin-17-23-12-2026-1582873598182334464.pdf",
+   "what": "Online: darmowa dostawa od 50 zł za L'Oréal, Maybelline, NYX PM, Elseve"
+  },
+  {
+   "shop": "Rossmann",
+   "added": "2026-12-22",
+   "exp": "2026-12-23",
+   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-old-spice-gillette-regulamin-17-23-12-2026-1582874173603094528.pdf",
+   "what": "Online: darmowa dostawa od 40 zł za wybrane produkty Old Spice i Gillette"
+  },
+  {
+   "shop": "Rossmann",
+   "added": "2026-12-22",
+   "exp": "2026-12-23",
+   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-pantene-hs-regulamin-17-23-12-2026-1582874078673412096.pdf",
+   "what": "Online: darmowa dostawa od 40 zł za wybrane Pantene i Head&Shoulders"
+  },
+  {
+   "shop": "Empik",
+   "added": "2026-12-18",
+   "exp": "2026-12-27",
+   "url": "https://www.empik.com/limitowane-megaokazje-z-kodem/open-100-300",
+   "what": "Limitowane megakody: -100 zł przy zamówieniu od 300 zł (do wyczerpania puli)"
+  },
+  {
+   "shop": "Empik",
+   "added": "2026-12-22",
+   "exp": "2027-01-04",
+   "url": "https://www.empik.com/gry-i-programy/empik-go-max",
+   "what": "Abonamenty Empik Go Max 45% taniej (do 4 stycznia, godz. 10:00)"
+  },
+  {
+   "shop": "Decathlon",
+   "added": "2026-12-20",
+   "code": "APPY50",
+   "exp": "2026-12-31",
+   "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
+   "what": "50 zł rabatu w aplikacji Decathlon przy zakupach od 300 zł"
+  },
+  {
+   "shop": "Decathlon",
+   "added": "2026-12-22",
+   "exp": "2026-12-31",
+   "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
+   "what": "Online: darmowa dostawa sprzętu fitness"
   },
   {
    "shop": "IKEA",
@@ -91,13 +132,6 @@
    "what": "IKEA Family: 100 zł rabatu na szafę PAX po zaplanowaniu"
   },
   {
-   "shop": "Empik",
-   "added": "2026-12-18",
-   "exp": "2026-12-27",
-   "url": "https://www.empik.com/limitowane-megaokazje-z-kodem/open-100-300",
-   "what": "Limitowane megakody: -100 zł przy zamówieniu od 300 zł (do wyczerpania puli)"
-  },
-  {
    "shop": "Komputronik",
    "added": "2026-12-18",
    "exp": "2026-12-23",
@@ -111,29 +145,6 @@
    "exp": "2026-12-24",
    "url": "https://www.komputronik.pl/informacje/promocje/30-zlotych-znizki-na-zakupy-wydaj-300-zlotych-w-aplikacji/",
    "what": "30 zł zniżki w aplikacji od 300 zł (do wyczerpania kodów)"
-  },
-  {
-   "shop": "Decathlon",
-   "added": "2026-12-20",
-   "code": "APPY50",
-   "exp": "2026-12-31",
-   "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
-   "what": "50 zł rabatu w aplikacji Decathlon przy zakupach od 300 zł"
-  },
-  {
-   "shop": "Reserved",
-   "added": "2026-12-20",
-   "code": "RES30",
-   "exp": "2026-12-21",
-   "url": "https://www.reserved.com/pl/pl/promotion-terms",
-   "what": "Tylko online: -30% na oznaczone produkty (min. 2 szt., od 100 zł)"
-  },
-  {
-   "shop": "Pandora",
-   "added": "2026-12-20",
-   "exp": "2026-12-21",
-   "url": "https://pl.pandora.net/pl/bizuteria/oferty/",
-   "what": "Darmowa dostawa zamówień online na pandora.net"
   }
  ]
 }

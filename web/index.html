@@ -382,7 +382,8 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .dtDay{position:relative;min-height:52px;min-width:0;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font:inherit;padding:3px 1px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
 .dtDay{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.dtDay.pick,.dtDay.pick.sk{background:color-mix(in srgb,var(--pen) 32%,transparent);border-color:var(--pen);opacity:1}
 .dtHint{font-size:12px;color:var(--soft);margin:8px 2px 0}
-.dtDay.out{opacity:.35}.dtDay .n{font-size:15px;line-height:1.2}.dtDay.we .n,.dtDay.off .n{color:#d33;font-weight:700}.dtDay.sk{background:color-mix(in srgb,#2e9d57 14%,transparent)}
+.dtDay.oth{opacity:.45}
+.dtPk{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0 4px;padding:10px;border:1px solid var(--pen);border-radius:12px;background:var(--bg);color:var(--ink);box-shadow:0 6px 20px rgba(0,0,0,.22)}.dtPk b{flex:1 1 100%;font-size:15px}.dtPk button{flex:1;min-height:46px;font:inherit;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}.dtPk .ok{flex:2;background:var(--pen);border-color:var(--pen);color:#fff}.dtDay .n{font-size:15px;line-height:1.2}.dtDay.we .n,.dtDay.off .n{color:#d33;font-weight:700}.dtDay.sk{background:color-mix(in srgb,#2e9d57 14%,transparent)}
 .dtDay.tod .n{background:var(--pen);color:#fff;border-radius:999px;min-width:26px;font-weight:700}.dtDay[aria-pressed=true]{border-color:var(--pen);box-shadow:inset 0 0 0 1px var(--pen)}
 .dtDay .mk{font-size:12px;line-height:1.1;letter-spacing:-1px;white-space:nowrap;overflow:hidden;max-width:100%}
 .dtLeg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--soft);margin:8px 2px 0}.dtLeg i{font-style:normal}.dtLeg .r{color:#d33;font-weight:700}.dtLeg .g{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;background:color-mix(in srgb,#2e9d57 28%,transparent)}
@@ -1742,7 +1743,7 @@ function dtHoliday(td){const y=+td.slice(0,4);const h=dtHolidays(y).concat(dtHol
 let dtView='list',dtCalM='',dtCalSel='';try{dtView=localStorage.getItem('mojdzien-dtview')==='cal'?'cal':'list'}catch(e){}
 function dtSegSync(){document.querySelectorAll('#dtSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.dv===dtView)))}
 dtSegSync();
-$('#dtSeg').addEventListener('click',e=>{const b=e.target.closest('[data-dv]');if(!b||b.dataset.dv===dtView)return;dtView=b.dataset.dv;try{localStorage.setItem('mojdzien-dtview',dtView)}catch(e){}dtSegSync();renderDates()});
+$('#dtSeg').addEventListener('click',e=>{const b=e.target.closest('[data-dv]');if(!b||b.dataset.dv===dtView)return;dtView=b.dataset.dv;dtPk=null;try{localStorage.setItem('mojdzien-dtview',dtView)}catch(e){}dtSegSync();renderDates()});
 function renderDates(){
  if(!$('#dtL'))return;if(dtView==='cal'){dtRenderCal();return}const D=data.dates.filter(x=>!x.ov),td=today(),q=$('#dtq').value.trim().toLowerCase();
  // Kamil 2026-12-09: najbliższe Walentynki zawsze widoczne (bez dubla, gdy to akurat najbliższe święto)
@@ -1793,26 +1794,32 @@ function dtRenderCal(){if(dtH){dtH.re=1;return}/* palec na kalendarzu: odśwież
   const mk=[...new Set(ev.map(dtMark).filter(Boolean))],gift=ev.some(hasG);if(gift)mk.push('🎁');
   const sk=ev.some(x=>x.d.sch&&x.d.tag!=='święto'),off=ev.some(x=>x.d.off);
   const lbl=dd.getDate()+' '+MON[dd.getMonth()]+(ev.length?', '+ev.map(x=>x.d.name).join(', '):'');
-  g+=`<button type="button" class="dtDay${dd.getMonth()!==m?' out':''}${wd===0||wd===6?' we':''}${off?' off':''}${sk?' sk':''}${day===td?' tod':''}" data-day="${day}" aria-pressed="${day===dtCalSel}" aria-label="${esc(lbl)}"><span class="n">${dd.getDate()}</span>${mk.length?`<span class="mk">${mk.slice(0,3).join('')}${mk.length>3?'+':''}</span>`:''}</button>`}
+  g+=`<button type="button" class="dtDay${dd.getMonth()!==m?' oth':''}${wd===0||wd===6?' we':''}${off?' off':''}${sk?' sk':''}${day===td?' tod':''}${dtPk&&day>=dtPk.a&&day<=dtPk.b?' pick':''}" data-day="${day}" aria-pressed="${day===dtCalSel}" aria-label="${esc(lbl)}"><span class="n">${dd.getDate()}</span>${mk.length?`<span class="mk">${mk.slice(0,3).join('')}${mk.length>3?'+':''}</span>`:''}</button>`}
  const legend='<div class="dtLeg"><span><i>🎂</i> urodziny</span><span><i>📌</i> Twoje daty</span><span><i>🎁</i> prezenty</span><span><i>🎄🇵🇱</i> święta</span><span><i class="g"></i> wolne w szkole</span><span><i class="r">12</i> dzień wolny</span></div>';
  let list;const m0=dtCalM+'-01',m1=ymd(last);
  if(dtCalSel){const ev=on(dtCalSel).sort((a,b)=>a.d.sch-b.d.sch||a.d.name.localeCompare(b.d.name,'pl'));const dd=parseLocal(dtCalSel);
   list=`<h2>${esc(DAYS[dd.getDay()]+', '+nice(dtCalSel))} <small>${ev.length||''}</small></h2>`+(ev.length?`<ul>${ev.map(x=>dtCard(x,td)).join('')}</ul>`:'<p class="empty">Nic tego dnia. Przytrzymaj dzień w kalendarzu, aby dodać wydarzenie.</p>')}
  else{const ev=items.filter(x=>x.n<=m1&&x.to>=m0).sort((a,b)=>a.n<b.n?-1:a.n>b.n?1:a.d.name.localeCompare(b.d.name,'pl'));
   list=`<h2>W tym miesiącu <small>${ev.length||''}</small></h2>`+(ev.length?`<ul>${ev.map(x=>dtCard(x,td)).join('')}</ul>`:'<p class="empty">Brak wydarzeń w tym miesiącu.</p>')}
- $('#dtL').innerHTML=`<div class="dtCal"><div class="dtCalH"><button type="button" data-cal="-1" aria-label="Poprzedni miesiąc">‹</button><b>${esc(mName)}</b>${dtCalM!==td.slice(0,7)?'<button type="button" class="dtNow" data-cal="0">Dziś</button>':''}<button type="button" data-cal="1" aria-label="Następny miesiąc">›</button></div><div class="dtGrid">${g}</div>${legend}<div class="dtHint">👆 Przytrzymaj dzień, aby dodać wydarzenie. Przesuń palec, aby zaznaczyć kilka dni.</div></div>`+list}
+ $('#dtL').innerHTML=`<div class="dtCal"><div class="dtCalH"><button type="button" data-cal="-1" aria-label="Poprzedni miesiąc">‹</button><b>${esc(mName)}</b>${dtCalM!==td.slice(0,7)?'<button type="button" class="dtNow" data-cal="0">Dziś</button>':''}<button type="button" data-cal="1" aria-label="Następny miesiąc">›</button></div><div class="dtGrid">${g}</div>${dtPkBar()}${legend}<div class="dtHint">${dtPk?'👆 Stuknij inny dzień, aby zmienić zaznaczenie. Możesz przejść do innego miesiąca strzałką.':'👆 Przytrzymaj dzień, aby dodać wydarzenie. Przesuń palec, aby zaznaczyć kilka dni.'}</div></div>`+list}
 function dtCalGo(k){const td=today();if(!k){dtCalM=td.slice(0,7);dtCalSel=td}else{const y=+dtCalM.slice(0,4),m=+dtCalM.slice(5,7)-1+k,d=new Date(y,m,1);dtCalM=ymd(d).slice(0,7);dtCalSel=''}renderDates()}
 (()=>{let sx=0,sy=0,el=null;const L=$('#dtL');
  L.addEventListener('touchstart',e=>{el=e.target.closest('.dtGrid');if(!el)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
  L.addEventListener('touchend',e=>{if(!el)return;el=null;if(Date.now()-dtHEnd<600)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){dtCalSwiped=Date.now();dtCalGo(dx<0?1:-1)}},{passive:true})})();
 var dtCalSwiped=0;
-/* Przytrzymaj dzień = nowe wydarzenie; przytrzymaj i przesuń = kilka dni (Kamil 2026-12-23) */
-var dtH=null,dtHEnd=0;
-function dtHRange(){return dtH.a<=dtH.b?[dtH.a,dtH.b]:[dtH.b,dtH.a]}
-function dtHPaint(){const[a,b]=dtH&&dtH.on?dtHRange():['',''];document.querySelectorAll('#dtL .dtDay').forEach(x=>x.classList.toggle('pick',!!a&&x.dataset.day>=a&&x.dataset.day<=b))}
-function dtHStop(ok){const h=dtH;if(!h)return;clearTimeout(h.t);const[a,b]=dtHRange();dtH=null;dtHPaint();
- if(h.on){dtHEnd=Date.now();setTimeout(()=>{lpFired=0},350);if(ok)dtEvOpen(null,a,b)}
+/* Przytrzymaj dzień = zaznacz; przytrzymaj i przesuń = kilka dni. Zaznaczenie (dtPk) zostaje po puszczeniu,
+   można je dokończyć w innym miesiącu, a okienko wydarzenia otwiera dopiero „Gotowe” (Kamil 2026-12-23) */
+var dtH=null,dtHEnd=0,dtPk=null;
+/* zakres od palca, połączony z tym, co już było zaznaczone */
+function dtHRange(){const d=[dtH.a,dtH.b];if(dtPk)d.push(dtPk.a,dtPk.b);d.sort();return[d[0],d[d.length-1]]}
+function dtHPaint(){const[a,b]=dtH&&dtH.on?dtHRange():dtPk?[dtPk.a,dtPk.b]:['',''];document.querySelectorAll('#dtL .dtDay').forEach(x=>x.classList.toggle('pick',!!a&&x.dataset.day>=a&&x.dataset.day<=b))}
+function dtHStop(ok){const h=dtH;if(!h)return;clearTimeout(h.t);const[a,b]=dtHRange();dtH=null;
+ if(h.on){dtHEnd=Date.now();setTimeout(()=>{lpFired=0},350);if(ok)dtPk={a,b};renderDates();return}
  if(h.re)setTimeout(renderDates,50)}
+/* stuknięcie przy zaznaczeniu: dzień poza zakresem go wydłuża, dzień w środku staje się ostatnim */
+function dtPkTap(day){if(day<dtPk.a)dtPk.a=day;else dtPk.b=day;renderDates()}
+function dtPkBar(){if(!dtPk)return'';const n=dtLen({date:dtPk.a,to:dtPk.b})+1;
+ return`<div class="dtPk"><b>${esc(n>1?nice(dtPk.a)+' – '+nice(dtPk.b)+' · '+n+' dni':nice(dtPk.a))}</b><button type="button" class="ok" data-pk="ok">✓ Gotowe</button><button type="button" data-pk="no">Anuluj</button></div>`}
 $('#dtL').addEventListener('pointerdown',e=>{if(dtH){dtHStop(false);return}const c=e.target.closest('.dtDay');if(!c||e.button>0||!e.isPrimary)return;const day=c.dataset.day;
  dtH={id:e.pointerId,a:day,b:day,x:e.clientX,y:e.clientY,on:false,re:0,t:setTimeout(()=>{if(!dtH)return;dtH.on=true;lpFired=1;dtHPaint();try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}},450)}});
 document.addEventListener('pointermove',e=>{if(!dtH||e.pointerId!==dtH.id)return;if(!dtH.on){if(Math.hypot(e.clientX-dtH.x,e.clientY-dtH.y)>10)dtHStop(false);return}
@@ -1827,7 +1834,7 @@ function dtEvOpen(d,a,b){edOpen(d?'Edytuj wydarzenie':'Nowe wydarzenie',[{k:'nam
   const vals={name:v.name,date:v.date,to:v.to>v.date?v.to:'',desc:v.desc,yearly:v.rep==='y',monthly:v.rep==='m'},len=dtLen(vals);
   if(vals.monthly&&len>27)return'Wydarzenie co miesiąc może trwać najwyżej 28 dni.';if(vals.yearly&&len>364)return'Wydarzenie co roku może trwać najwyżej 365 dni.';
   let x=d&&data.dates.find(y=>y.id===d.id);if(x)Object.assign(x,vals);else{x={id:'d'+newId(),...vals,created:Date.now()};data.dates.push(x)}
-  save('dates',x);if(dtView==='cal'){dtCalM=x.date.slice(0,7);dtCalSel=x.date}renderAll();showToastPlain((d?'Zapisano: ':'Dodano: ')+x.name)})}
+  save('dates',x);if(!d)dtPk=null;if(dtView==='cal'){dtCalM=x.date.slice(0,7);dtCalSel=x.date}renderAll();showToastPlain((d?'Zapisano: ':'Dodano: ')+x.name)})}
 /* poprawki Kamila do wydarzeń ze strony (Kamil 2026-12-12): rekord w data.dates z ov = id wbudowanego; hidden = schowane */
 function dtOv(list){dtSchCur={};return list.map(b=>{dtSchCur[b.id]=b;const o=data.dates.find(x=>x.ov===b.id);if(!o)return b;if(o.hidden)return null;
  return{...b,name:o.name||b.name,date:o.date||b.date,to:o.to&&o.to>=o.date?o.to:o.date||b.to,desc:o.desc||'',ovd:1}}).filter(Boolean)}
@@ -1846,7 +1853,8 @@ function dtSchCard(d,td){const gone=(d.to||d.date)<td,on=!gone&&d.date<=td,left=
   <button class="pen" data-edit aria-label="Edytuj">✏️</button>${d.ovd?'<button data-add data-reset type="button">↩️ Przywróć oryginał</button>':''}<button class="x" data-del aria-label="Ukryj">×</button></li>`}
 $('#dtL').addEventListener('click',e=>{
  const cg=e.target.closest('[data-cal]');if(cg){dtCalGo(+cg.dataset.cal);return}
- const cd=e.target.closest('[data-day]');if(cd){if(Date.now()-dtCalSwiped<400)return;const day=cd.dataset.day;dtCalSel=dtCalSel===day?'':day;if(day.slice(0,7)!==dtCalM)dtCalM=day.slice(0,7);renderDates();return}
+ const pk=e.target.closest('[data-pk]');if(pk){if(!dtPk)return;if(pk.dataset.pk==='ok')dtEvOpen(null,dtPk.a,dtPk.b);else{dtPk=null;renderDates()}return}
+ const cd=e.target.closest('[data-day]');if(cd){if(Date.now()-dtCalSwiped<400)return;const day=cd.dataset.day;if(dtPk){dtPkTap(day);return}dtCalSel=dtCalSel===day?'':day;if(day.slice(0,7)!==dtCalM)dtCalM=day.slice(0,7);renderDates();return}
  const li=e.target.closest('li');if(!li)return;const b=dtSchCur[li.dataset.id];
  if(b&&li.classList.contains('sch')){const o=data.dates.find(x=>x.ov===b.id),cur=o&&!o.hidden?{...b,...o}:b;
   if(e.target.closest('[data-reset]')){if(o){if(dtSchEd&&dtSchEd.id===b.id)dtResetForm();data.dates=data.dates.filter(x=>x!==o);remove('dates',o.id);showToastPlain('Przywrócono: '+b.name);renderAll()}return}

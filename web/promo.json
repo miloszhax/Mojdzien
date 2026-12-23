@@ -1,27 +1,27 @@
 {
- "updated": "2026-12-22",
+ "updated": "2026-12-23",
  "checked": {
-  "Pandora": "2026-12-22",
-  "Etam": "2026-12-22",
-  "Allegro": "2026-12-22",
-  "Zalando": "2026-12-22",
-  "x-kom": "2026-12-22",
-  "Media Expert": "2026-12-22",
-  "RTV Euro AGD": "2026-12-22",
-  "Rossmann": "2026-12-22",
-  "Empik": "2026-12-22",
-  "Decathlon": "2026-12-22",
-  "IKEA": "2026-12-22",
-  "Komputronik": "2026-12-22",
-  "Reserved": "2026-12-22",
-  "H&M": "2026-12-22",
-  "Smyk": "2026-12-22",
-  "AliExpress": "2026-12-22",
-  "Temu": "2026-12-22",
-  "Instant gaming": "2026-12-22",
-  "McDonald's": "2026-12-22",
-  "Amazon": "2026-12-22",
-  "Ceneo": "2026-12-22"
+  "Pandora": "2026-12-23",
+  "Etam": "2026-12-23",
+  "Allegro": "2026-12-23",
+  "Zalando": "2026-12-23",
+  "x-kom": "2026-12-23",
+  "Media Expert": "2026-12-23",
+  "RTV Euro AGD": "2026-12-23",
+  "Rossmann": "2026-12-23",
+  "Empik": "2026-12-23",
+  "Decathlon": "2026-12-23",
+  "IKEA": "2026-12-23",
+  "Komputronik": "2026-12-23",
+  "Reserved": "2026-12-23",
+  "H&M": "2026-12-23",
+  "Smyk": "2026-12-23",
+  "AliExpress": "2026-12-23",
+  "Temu": "2026-12-23",
+  "Instant gaming": "2026-12-23",
+  "McDonald's": "2026-12-23",
+  "Amazon": "2026-12-23",
+  "Ceneo": "2026-12-23"
  },
  "items": [
   {
@@ -46,11 +46,26 @@
    "what": "50 zł taniej za każde wydane 500 zł na wybrane produkty RTV"
   },
   {
+   "shop": "x-kom",
+   "added": "2026-12-23",
+   "exp": "2027-01-17",
+   "url": "https://www.x-kom.pl/promocje/msi-kfc",
+   "what": "MSI: zwrot 100 zł za każde 1000 zł (wybrane produkty, zakupy od 1500 zł)"
+  },
+  {
    "shop": "Media Expert",
    "added": "2026-12-14",
    "exp": "2027-01-14",
    "url": "https://www.mediaexpert.pl/lp,k-5312-rabat-20proc-tylko-w-apce",
    "what": "20% rabatu na pierwszy zakup w aplikacji (produkty promocyjne od 499 zł)"
+  },
+  {
+   "shop": "Media Expert",
+   "added": "2026-12-23",
+   "code": "R0911-311226",
+   "exp": "2026-12-31",
+   "url": "https://www.mediaexpert.pl/lp,k-5312-rabat-20proc-tylko-w-apce",
+   "what": "Niższa cena z kodem na produkty oznaczone „cena z kodem”"
   },
   {
    "shop": "RTV Euro AGD",
@@ -111,6 +126,13 @@
    "what": "Online: darmowa dostawa sprzętu fitness"
   },
   {
+   "shop": "Decathlon",
+   "added": "2026-12-23",
+   "exp": "2026-12-24",
+   "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
+   "what": "Online: rabat na Pomysły na prezent, kod w Decathlon Active (do 10:00)"
+  },
+  {
    "shop": "IKEA",
    "added": "2026-12-14",
    "exp": "2026-12-31",
@@ -145,6 +167,13 @@
    "exp": "2026-12-24",
    "url": "https://www.komputronik.pl/informacje/promocje/30-zlotych-znizki-na-zakupy-wydaj-300-zlotych-w-aplikacji/",
    "what": "30 zł zniżki w aplikacji od 300 zł (do wyczerpania kodów)"
+  },
+  {
+   "shop": "Komputronik",
+   "added": "2026-12-23",
+   "exp": "2027-01-12",
+   "url": "https://www.komputronik.pl/informacje/promocje/wyprzedaz-w-komputronik/",
+   "what": "Wyprzedaż: wybrane produkty do 80% taniej (do wyczerpania zapasów)"
   }
  ]
 }

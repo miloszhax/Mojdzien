@@ -1,35 +1,49 @@
 {
- "updated": "2026-12-23",
+ "updated": "2026-12-24",
  "checked": {
-  "Pandora": "2026-12-23",
-  "Etam": "2026-12-23",
-  "Allegro": "2026-12-23",
-  "Zalando": "2026-12-23",
-  "x-kom": "2026-12-23",
-  "Media Expert": "2026-12-23",
-  "RTV Euro AGD": "2026-12-23",
-  "Rossmann": "2026-12-23",
-  "Empik": "2026-12-23",
-  "Decathlon": "2026-12-23",
-  "IKEA": "2026-12-23",
-  "Komputronik": "2026-12-23",
-  "Reserved": "2026-12-23",
-  "H&M": "2026-12-23",
-  "Smyk": "2026-12-23",
-  "AliExpress": "2026-12-23",
-  "Temu": "2026-12-23",
-  "Instant gaming": "2026-12-23",
-  "McDonald's": "2026-12-23",
-  "Amazon": "2026-12-23",
-  "Ceneo": "2026-12-23"
+  "Pandora": "2026-12-24",
+  "Etam": "2026-12-24",
+  "Allegro": "2026-12-24",
+  "Zalando": "2026-12-24",
+  "x-kom": "2026-12-24",
+  "Media Expert": "2026-12-24",
+  "RTV Euro AGD": "2026-12-24",
+  "Rossmann": "2026-12-24",
+  "Empik": "2026-12-24",
+  "Decathlon": "2026-12-24",
+  "IKEA": "2026-12-24",
+  "Komputronik": "2026-12-24",
+  "Reserved": "2026-12-24",
+  "H&M": "2026-12-24",
+  "Smyk": "2026-12-24",
+  "AliExpress": "2026-12-24",
+  "Temu": "2026-12-24",
+  "Instant gaming": "2026-12-24",
+  "McDonald's": "2026-12-24",
+  "Amazon": "2026-12-24",
+  "Ceneo": "2026-12-24"
  },
  "items": [
+  {
+   "shop": "Pandora",
+   "added": "2026-12-24",
+   "exp": "2026-12-27",
+   "url": "https://pl.pandora.net/pl/",
+   "what": "Pre-sale do -50% na wybrane produkty, online dla członków My Pandora"
+  },
   {
    "shop": "Allegro",
    "added": "2026-12-14",
    "exp": "2026-12-31",
    "url": "https://allegro.pl/regulaminy/regulamin-promocji-kupon-75-zl-za-zalozenie-karty-allegro-pay-w-okresie-01-12-2026-r-31-12-2026-r-GRXGvkYq7FM",
    "what": "Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)"
+  },
+  {
+   "shop": "Allegro",
+   "added": "2026-12-24",
+   "exp": "2027-01-31",
+   "url": "https://allegro.pl/regulaminy/regulamin-promocji-smart-na-6-miesiecy-z-allegro-klik-do-31-01-2027-k154P4PgxfA",
+   "what": "Smart! na 6 miesięcy za 1 zł po włączeniu Allegro Klik (konto w PKO BP)"
   },
   {
    "shop": "x-kom",
@@ -40,17 +54,17 @@
   },
   {
    "shop": "x-kom",
-   "added": "2026-12-22",
-   "exp": "2026-12-23",
-   "url": "https://www.x-kom.pl/promocje/50-za-kazde-500-rtv",
-   "what": "50 zł taniej za każde wydane 500 zł na wybrane produkty RTV"
-  },
-  {
-   "shop": "x-kom",
    "added": "2026-12-23",
    "exp": "2027-01-17",
    "url": "https://www.x-kom.pl/promocje/msi-kfc",
    "what": "MSI: zwrot 100 zł za każde 1000 zł (wybrane produkty, zakupy od 1500 zł)"
+  },
+  {
+   "shop": "x-kom",
+   "added": "2026-12-24",
+   "exp": "2027-01-03",
+   "url": "https://www.x-kom.pl/promocje/hyperx-play-together",
+   "what": "Słuchawki HyperX za 1 zł przy zakupie produktów HyperX"
   },
   {
    "shop": "Media Expert",
@@ -68,6 +82,14 @@
    "what": "Niższa cena z kodem na produkty oznaczone „cena z kodem”"
   },
   {
+   "shop": "Media Expert",
+   "added": "2026-12-24",
+   "code": "K-5335",
+   "exp": "2026-12-31",
+   "url": "https://www.mediaexpert.pl/lp,k-5335-100zl-rabatu-w-apce",
+   "what": "100 zł rabatu w aplikacji na wybrane produkty Philips za min. 700 zł"
+  },
+  {
    "shop": "RTV Euro AGD",
    "added": "2026-12-14",
    "code": "RKCZYHILTANI",
@@ -77,24 +99,17 @@
   },
   {
    "shop": "Rossmann",
-   "added": "2026-12-22",
-   "exp": "2026-12-23",
-   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-loreal-paris-maybelline-nyx-pm-elseve-regulamin-17-23-12-2026-1582873598182334464.pdf",
-   "what": "Online: darmowa dostawa od 50 zł za L'Oréal, Maybelline, NYX PM, Elseve"
+   "added": "2026-12-24",
+   "exp": "2026-12-30",
+   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-pampers-regulamin-24-30-12-2026-1584905392209567744.pdf",
+   "what": "Online: darmowa dostawa od 69 zł za wybrane produkty Pampers"
   },
   {
    "shop": "Rossmann",
-   "added": "2026-12-22",
-   "exp": "2026-12-23",
-   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-old-spice-gillette-regulamin-17-23-12-2026-1582874173603094528.pdf",
-   "what": "Online: darmowa dostawa od 40 zł za wybrane produkty Old Spice i Gillette"
-  },
-  {
-   "shop": "Rossmann",
-   "added": "2026-12-22",
-   "exp": "2026-12-23",
-   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-pantene-hs-regulamin-17-23-12-2026-1582874078673412096.pdf",
-   "what": "Online: darmowa dostawa od 40 zł za wybrane Pantene i Head&Shoulders"
+   "added": "2026-12-24",
+   "exp": "2026-12-30",
+   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-ariel-fairy-lenor-ambi-pur-swiffer-regulamin-24-30-12-2026-1584905519296978944.pdf",
+   "what": "Online: darmowa dostawa od 50 zł za Ariel, Fairy, Lenor, Ambi Pur, Swiffer"
   },
   {
    "shop": "Empik",
@@ -127,10 +142,11 @@
   },
   {
    "shop": "Decathlon",
-   "added": "2026-12-23",
-   "exp": "2026-12-24",
+   "added": "2026-12-24",
+   "code": "SUPLE",
+   "exp": "2026-12-28",
    "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
-   "what": "Online: rabat na Pomysły na prezent, kod w Decathlon Active (do 10:00)"
+   "what": "Online: -10% na wybrane suplementy przy zakupie min. 2 sztuk"
   },
   {
    "shop": "IKEA",
@@ -155,13 +171,6 @@
   },
   {
    "shop": "Komputronik",
-   "added": "2026-12-18",
-   "exp": "2026-12-23",
-   "url": "https://www.komputronik.pl/lp/drugi-produkt-za-1zl/",
-   "what": "Akcesorium za 1 zł przy zakupie smartfona Samsung lub laptopa HP (salony)"
-  },
-  {
-   "shop": "Komputronik",
    "added": "2026-12-19",
    "code": "XMAS30",
    "exp": "2026-12-24",
@@ -174,6 +183,13 @@
    "exp": "2027-01-12",
    "url": "https://www.komputronik.pl/informacje/promocje/wyprzedaz-w-komputronik/",
    "what": "Wyprzedaż: wybrane produkty do 80% taniej (do wyczerpania zapasów)"
+  },
+  {
+   "shop": "Komputronik",
+   "added": "2026-12-24",
+   "exp": "2027-01-31",
+   "url": "https://www.komputronik.pl/informacje/promocje/kup-laptop-i-odbierz-40-rabatu-na-myszke/",
+   "what": "Mysz Endorfy LIV Plus 40% taniej przy zakupie laptopa"
   }
  ]
 }

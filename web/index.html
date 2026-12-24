@@ -378,7 +378,13 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .dtSch{margin:0 0 10px;font-size:.9rem;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dtSch select{max-width:100%;padding:6px 8px;border-radius:10px;border:1px solid var(--line,#ccc);background:var(--card,#fff);color:inherit;font:inherit}
 .dtCal{border:1px solid var(--line);border-radius:14px;background:var(--card,var(--bg));padding:10px 8px 8px;margin:10px 0 6px;touch-action:pan-y}
 .dtCalH{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.dtCalH b{font-size:17px;text-transform:capitalize}.dtCalH button{min-width:44px;min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:inherit;font-size:18px;cursor:pointer}.dtCalH .dtNow{font-size:13px;min-width:0;padding:0 10px}
-.dtGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.dtWd{text-align:center;font-size:12px;font-weight:700;color:var(--soft);padding:2px 0 4px}.dtWd.we{color:#d33}
+.dtGrid{display:grid;gap:3px}.dtWk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:3px}
+/* pasek z nazwą wydarzenia na kilka dni; dotyk przechodzi przez niego do dnia pod spodem */
+.dtBar{position:relative;z-index:1;pointer-events:none;align-self:start;height:16px;min-width:0;margin:0 3px;padding:0 4px;border-radius:8px;background:var(--pen);color:var(--paper);font-size:11px;line-height:16px;font-weight:700;text-align:center;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dtBar.sch{background:color-mix(in srgb,#2e9d57 38%,var(--paper));color:var(--ink)}.dtBar.cl{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}.dtBar.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
+.dtCal .pl{display:inline-block;min-width:14px;height:14px;padding:0 3px;box-sizing:border-box;border-radius:7px;background:var(--late);color:var(--paper);font-size:9px;line-height:14px;font-weight:700;text-align:center}.dtDay .pl{position:absolute;top:-2px;right:-2px;z-index:1}
+#planCal{margin-bottom:10px}#s-plan{scroll-margin-top:22px}
+.dtWd{text-align:center;font-size:12px;font-weight:700;color:var(--soft);padding:2px 0 4px}.dtWd.we{color:#d33}
 .dtDay{position:relative;min-height:52px;min-width:0;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font:inherit;padding:3px 1px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
 .dtDay{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.dtDay.pick,.dtDay.pick.sk{background:color-mix(in srgb,var(--pen) 32%,transparent);border-color:var(--pen);opacity:1}
 .dtHint{font-size:12px;color:var(--soft);margin:8px 2px 0}
@@ -612,12 +618,14 @@ nav a{transition:background-color .25s,color .25s}
  </section>
 
  <section id="s-plan" hidden>
+  <button type="button" id="planCal" hidden>‹ Wróć do kalendarza</button>
   <div class="daynav">
    <button type="button" id="prevD" aria-label="Poprzedni dzień">‹</button>
    <b id="planDay"></b>
    <button type="button" id="todayD">Dziś</button>
    <button type="button" id="nextD" aria-label="Następny dzień">›</button>
   </div>
+  <div id="planEv"></div>
   <div id="noTime"></div>
   <div class="hours" id="hours"></div>
  </section>
@@ -687,6 +695,7 @@ nav a{transition:background-color .25s,color .25s}
    </div>
    <textarea id="dtDesc" rows="2" maxlength="500" placeholder="Opis (nie musisz wpisywać), np. pomysł na prezent: perfumy" aria-label="Opis"></textarea>
    <div class="row">
+    <label class="lbl2 chk"><input type="checkbox" id="dtWeek"> 📆 Co tydzień</label>
     <label class="lbl2 chk"><input type="checkbox" id="dtMon"> 🔁 Co miesiąc</label>
     <label class="lbl2 chk"><input type="checkbox" id="dtYear"> 🎂 Co roku</label>
    </div>
@@ -1384,6 +1393,8 @@ let planDay=today();
 function renderPlan(){
  const d=parseLocal(planDay),td=today();
  $('#planDay').textContent=(planDay===td?'Dziś, ':planDay===shift(td,1)?'Jutro, ':DAYS[d.getDay()]+', ')+d.getDate()+' '+MON[d.getMonth()];
+ const evs=dtDayItems(planDay);
+ $('#planEv').innerHTML=evs.length?`<h2>📅 W kalendarzu <small>${evs.length}</small></h2><ul>${evs.map(x=>dtCard(x,td)).join('')}</ul>`:'';
  const dayT=data.tasks.filter(t=>t.date===planDay);
  const loose=dayT.filter(t=>!t.time);
  $('#noTime').innerHTML=loose.length?`<h2>Bez godziny <small>${loose.length}</small></h2><div class="slot">${loose.map(ev).join('')}</div>`:'';
@@ -1416,6 +1427,12 @@ $('#s-plan').addEventListener('submit',e=>{
 $('#prevD').addEventListener('click',()=>{planDay=shift(planDay,-1);renderPlan()});
 $('#nextD').addEventListener('click',()=>{planDay=shift(planDay,1);renderPlan()});
 $('#todayD').addEventListener('click',()=>{planDay=today();renderPlan()});
+/* Kalendarz ↔ plan dnia (Kamil 2026-12-24): stuknięcie dnia w Datach otwiera jego plan; powrót pokazuje miesiąc oglądanego dnia */
+function goTab(t){location.hash='#'+t;route()}
+function planOpen(day){planDay=day;renderPlan();goTab('plan');$('#planCal').hidden=false;$('#s-plan').scrollIntoView({block:'start'})}
+$('#planCal').addEventListener('click',()=>{dtCalSel=planDay;dtCalM=planDay.slice(0,7);renderDates();goTab('daty');$('#dtL').scrollIntoView({block:'start'})});
+addEventListener('hashchange',()=>{if(location.hash!=='#plan')$('#planCal').hidden=true});
+$('#planEv').addEventListener('click',e=>dtCardClick(e,true));
 
 /* ---------- ZAKUPY ---------- */
 $('#shopF').addEventListener('submit',e=>{
@@ -1656,8 +1673,10 @@ function dtMonDay(date,y,m){const last=new Date(y,m,0).getDate();return y+'-'+St
 function dtMonths(d,n){return(+n.slice(0,4)-+d.date.slice(0,4))*12+(+n.slice(5,7))-(+d.date.slice(5,7))}
 /* wydarzenie na kilka dni (Kamil 2026-12-23): pole to = ostatni dzień; dtLen = ile dni po pierwszym */
 function dtLen(d){return d.to&&d.to>d.date?Math.round((parseLocal(d.to)-parseLocal(d.date))/864e5):0}
+/* powtarzanie co tydzień (Kamil 2026-12-24): pierwsze wystąpienie nie wcześniej niż dzień k */
+function dtWeekFrom(date,k){return date>=k?date:shift(date,Math.ceil(Math.round((parseLocal(k)-parseLocal(date))/864e5)/7)*7)}
 /* początek najbliższego wystąpienia, które się jeszcze nie skończyło */
-function dtNext(d){const td=shift(today(),-dtLen(d));if(d.monthly&&!d.yearly){if(d.date>=td)return d.date;let y=+td.slice(0,4),m=+td.slice(5,7);let n=dtMonDay(d.date,y,m);if(n<td){m++;if(m>12){m=1;y++}n=dtMonDay(d.date,y,m)}return n}
+function dtNext(d){const td=shift(today(),-dtLen(d));if(d.weekly)return dtWeekFrom(d.date,td);if(d.monthly&&!d.yearly){if(d.date>=td)return d.date;let y=+td.slice(0,4),m=+td.slice(5,7);let n=dtMonDay(d.date,y,m);if(n<td){m++;if(m>12){m=1;y++}n=dtMonDay(d.date,y,m)}return n}
  if(!d.yearly)return d.date;const md=d.date.slice(5);let y=+td.slice(0,4);
  const mk=yy=>{let m=md;if(m==='02-29'&&!(yy%4===0&&(yy%100!==0||yy%400===0)))m='02-28';return yy+'-'+m};
  let n=mk(y);if(n<td)n=mk(y+1);return n}
@@ -1669,11 +1688,13 @@ function dtSpan(td,n){const a=parseLocal(td),b=parseLocal(n);let m=(b.getFullYea
 function dtSpanTxt(o){const p=[];if(o.m)p.push(o.m+' '+dtPl(o.m,'miesiąc','miesiące','miesięcy'));if(o.w)p.push(o.w+' '+dtPl(o.w,'tydzień','tygodnie','tygodni'));if(o.d)p.push(o.d+' '+dtPl(o.d,'dzień','dni','dni'));
  return p.length>1?p.slice(0,-1).join(', ')+' i '+p[p.length-1]:p[0]||''}
 function dtLat(n){const a=n%10,b=n%100;return n===1?'rok':(a>=2&&a<=4&&!(b>=12&&b<=14))?'lata':'lat'}
-function dtResetForm(){dtEdit=null;dtSchEd=null;$('#dtYear').disabled=false;$('#dtMon').disabled=false;['#dtName','#dtDate','#dtDesc'].forEach(q=>$(q).value='');$('#dtYear').checked=false;$('#dtMon').checked=false;$('#dtBtn').textContent='Zapisz datę';$('#dtCancel').hidden=true}
+const DT_REP=['#dtWeek','#dtMon','#dtYear'];
+function dtRepSet(d,dis){const on=[!!d.weekly,!!d.monthly&&!d.yearly&&!d.weekly,!!d.yearly&&!d.weekly];DT_REP.forEach((q,i)=>{$(q).checked=on[i];$(q).disabled=!!dis})}
+function dtResetForm(){dtEdit=null;dtSchEd=null;dtRepSet({});['#dtName','#dtDate','#dtDesc'].forEach(q=>$(q).value='');$('#dtBtn').textContent='Zapisz datę';$('#dtCancel').hidden=true}
 $('#dtF').addEventListener('submit',e=>{
  e.preventDefault();const name=$('#dtName').value.trim(),date=$('#dtDate').value;
  if(!name){$('#dtName').focus();return}if(!date){$('#dtDate').focus();return}
- const vals={name,date,desc:$('#dtDesc').value.trim(),yearly:$('#dtYear').checked,monthly:$('#dtMon').checked&&!$('#dtYear').checked};
+ const vals={name,date,desc:$('#dtDesc').value.trim(),yearly:$('#dtYear').checked,monthly:$('#dtMon').checked,weekly:$('#dtWeek').checked};
  // wydarzenie wpisane przez stronę: zapisujemy poprawkę (ov = id wbudowanego), oryginał się chowa
  if(dtSchEd){const b=dtSchEd,o=data.dates.find(x=>x.ov===b.id),shift=Math.round((parseLocal(date)-parseLocal(b.date))/864e5),
    t=parseLocal(b.to);t.setDate(t.getDate()+shift);const to=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
@@ -1684,9 +1705,8 @@ $('#dtF').addEventListener('submit',e=>{
  save('dates',d);dtResetForm();$('#dtName').focus();renderAll();
 });
 $('#dtCancel').addEventListener('click',dtResetForm);
-/* „co miesiąc” i „co roku” wykluczają się */
-$('#dtMon').addEventListener('change',()=>{if($('#dtMon').checked)$('#dtYear').checked=false});
-$('#dtYear').addEventListener('change',()=>{if($('#dtYear').checked)$('#dtMon').checked=false});
+/* powtarzania wykluczają się */
+DT_REP.forEach(q=>$(q).addEventListener('change',()=>{if($(q).checked)DT_REP.forEach(o=>{if(o!==q)$(o).checked=false})}));
 $('#dtq').addEventListener('input',()=>renderDates());
 /* prezenty pasujące do daty. Gdy prezent ma okazję (np. „Święta”), musi ona pasować do wydarzenia;
    sama osoba nie wystarczy (Kamil 2026-12-12: prezent na święta dla Ewuni lądował pod „Urodziny Ewuni”). */
@@ -1761,14 +1781,14 @@ function renderDates(){
 }
 function dtCard({d,n},td){if(d.sch)return dtSchCard(d,td);const left=Math.round((parseLocal(n)-parseLocal(td))/864e5),len=dtLen(d),still=left+len,on=len>0&&left<=0&&still>=0;
   const sp=left>1?dtSpan(td,n):null;const big=on?'trwa':left<0?'minęło':left===0?'dziś!':left===1?'jutro':String(sp.m||sp.w&&left>=14&&sp.w||left);const sm=!sp?'':sp.m?dtPl(sp.m,'miesiąc','miesiące','miesięcy'):left>=14?dtPl(sp.w,'tydzień','tygodnie','tygodni'):'dni';
-  const inT=on?(still?'jeszcze '+(still+1)+' '+dtPl(still+1,'dzień','dni','dni'):'ostatni dzień'):sp&&(sp.m||left>=14)?'za '+dtSpanTxt(sp):'';let info=len?nice(n)+' – '+nice(shift(n,len))+' · '+(len+1)+' dni':nice(n);if(d.yearly){const yrs=+n.slice(0,4)-+d.date.slice(0,4);info+=' · co roku'+(yrs>0?' · '+yrs+' '+dtLat(yrs):'')}
+  const inT=on?(still?'jeszcze '+(still+1)+' '+dtPl(still+1,'dzień','dni','dni'):'ostatni dzień'):sp&&(sp.m||left>=14)?'za '+dtSpanTxt(sp):'';let info=len?nice(n)+' – '+nice(shift(n,len))+' · '+(len+1)+' dni':nice(n);if(d.weekly)info+=' · co tydzień ('+DAYS[parseLocal(n).getDay()]+')';else if(d.yearly){const yrs=+n.slice(0,4)-+d.date.slice(0,4);info+=' · co roku'+(yrs>0?' · '+yrs+' '+dtLat(yrs):'')}
   else if(d.monthly){const mo=dtMonths(d,n);info+=' · co miesiąc'+(mo>0?' · mija '+mo+' '+dtPl(mo,'miesiąc','miesiące','miesięcy'):'')}
   return`<li class="dtC${still<0?' done':''}${fx(d.id)}" data-id="${esc(d.id)}">
   <div class="dtLeft">${esc(big)}${sm?`<small>${sm}</small>`:''}</div>
   <div class="body" data-edit title="Kliknij, aby edytować"><div class="shopN">${esc(d.name)}</div>${inT?`<div class="dtIn">${esc(inT)}</div>`:''}<div class="when ${left>=0&&left<=7?'late':''}">${esc(info)}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}${dtGiftsHtml(dtGifts(d),d)}</div>
   <button class="pen" data-edit aria-label="Edytuj">✏️</button><button class="x" data-del aria-label="Usuń datę">×</button></li>`}
 /* wszystkie wydarzenia z kalendarza w podanych latach (święta, szkoła, Twoje daty), z poprawkami ov */
-function dtCalItems(ys){const q=$('#dtq').value.trim().toLowerCase(),ok=d=>!q||(d.name+' '+(d.desc||'')).toLowerCase().includes(q);
+function dtCalItems(ys,all){const q=all?'':$('#dtq').value.trim().toLowerCase(),ok=d=>!q||(d.name+' '+(d.desc||'')).toLowerCase().includes(q);
  const B=[];for(const y of ys)for(const h of dtHolidays(y))B.push({id:'hol-'+h[0],name:h[1],date:h[0],to:h[0],desc:h[2]?'dzień wolny od pracy':'',sch:1,tag:'święto',off:!!h[2]});
  const mk=([name,from,to,desc],k)=>({id:'sch-'+k+from,name,date:from,to,desc,sch:1});
  if(dtWoj!=='-'){if(dtWoj)for(const [k,ws] of Object.entries(DT_FERIE))if(ws.includes(dtWoj)){const [f,t]=k.split('|');B.push(mk(['❄️ Ferie zimowe',f,t,'województwo '+dtWoj],'f'))}
@@ -1777,9 +1797,20 @@ function dtCalItems(ys){const q=$('#dtq').value.trim().toLowerCase(),ok=d=>!q||(
  const ly=yy=>yy%4===0&&(yy%100!==0||yy%400===0);
  // rok wcześniej też, bo wydarzenie na kilka dni może przechodzić przez Nowy Rok
  for(const y of[ys[0]-1,...ys])for(const d of data.dates){if(d.ov||!d.date||!ok(d))continue;let n=d.date;const len=dtLen(d);
+  if(d.weekly){for(let k=dtWeekFrom(d.date,y+'-01-01');k<=y+'-12-31';k=shift(k,7))out.push({d,n:k,to:shift(k,len)});continue}
   if(d.yearly){if(y<+d.date.slice(0,4))continue;let md=d.date.slice(5);if(md==='02-29'&&!ly(y))md='02-28';n=y+'-'+md}else if(d.monthly){for(let m=1;m<=12;m++){const k=dtMonDay(d.date,y,m);if(k>=d.date)out.push({d,n:k,to:shift(k,len)})}continue}else if(y!==ys[0])continue;
   out.push({d,n,to:shift(n,len)})}
  return out}
+const dtSort=(a,b)=>(a.d.sch||0)-(b.d.sch||0)||a.d.name.localeCompare(b.d.name,'pl');
+/* co jest w kalendarzu danego dnia (dla Planu dnia; bez filtra wyszukiwania z Dat) */
+function dtDayItems(day){return dtCalItems([+day.slice(0,4)],true).filter(x=>x.n<=day&&x.to>=day).sort(dtSort)}
+/* paski wydarzeń na kilka dni w jednym tygodniu: każdy w pierwszym wolnym rzędzie, najwyżej DT_LANES rzędów */
+const DT_LANES=3;
+function dtBars(items,a,b){const lanes=[],bars=[];
+ for(const x of items.filter(x=>x.to>x.n&&x.n<=b&&x.to>=a).sort((p,q)=>p.n<q.n?-1:p.n>q.n?1:p.to>q.to?-1:p.to<q.to?1:dtSort(p,q))){
+  const f=x.n<a?a:x.n,t=x.to>b?b:x.to;let l=lanes.findIndex(e=>e<f);if(l<0){if(lanes.length>=DT_LANES)continue;l=lanes.length}
+  lanes[l]=t;bars.push({x,f,t,l})}
+ return{bars,n:lanes.length}}
 function dtMark(x){const d=x.d;if(d.tag==='święto'){const m=d.name.match(/^(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?)/u);return!m?'⭐':m[0].startsWith('🎁')?'🎄':m[0]}
  if(d.sch)return'';const o=dtOcc(dtNorm(d.name));return o==='bday'?'🎂':o==='name'?'💐':o==='ann'||o==='wed'?'💍':'📌'}
 function dtRenderCal(){if(dtH){dtH.re=1;return}/* palec na kalendarzu: odśwież po puszczeniu */const td=today();if(!dtCalM)dtCalM=td.slice(0,7);const y=+dtCalM.slice(0,4),m=+dtCalM.slice(5,7)-1;
@@ -1788,20 +1819,23 @@ function dtRenderCal(){if(dtH){dtH.re=1;return}/* palec na kalendarzu: odśwież
  const ys=[];for(let yy=+s0.slice(0,4);yy<=+s1.slice(0,4);yy++)ys.push(yy);const items=dtCalItems(ys);
  const giftCache=new Map(),hasG=x=>{if(!giftCache.has(x.d.id))giftCache.set(x.d.id,dtGifts(x.d).length>0);return giftCache.get(x.d.id)};
  const on=day=>items.filter(x=>x.n<=day&&x.to>=day);
+ const plan={};for(const t of data.tasks)if(t.date&&!t.done)plan[t.date]=(plan[t.date]||0)+1;
  const mName=first.toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
- let g='';for(const w of['pn','wt','śr','cz','pt','sb','nd'])g+=`<div class="dtWd${w==='sb'||w==='nd'?' we':''}">${w}</div>`;
- for(let i=0;i<cells;i++){const day=shift(s0,i),dd=parseLocal(day),ev=on(day),wd=dd.getDay();
-  const mk=[...new Set(ev.map(dtMark).filter(Boolean))],gift=ev.some(hasG);if(gift)mk.push('🎁');
+ let g='<div class="dtWk">',wk;for(const w of['pn','wt','śr','cz','pt','sb','nd'])g+=`<div class="dtWd${w==='sb'||w==='nd'?' we':''}">${w}</div>`;g+='</div>';
+ for(let i=0;i<cells;i++){const day=shift(s0,i),col=i%7;if(!col){wk=dtBars(items,day,shift(day,6));g+=`<div class="dtWk"${wk.n?` style="grid-template-rows:minmax(40px,auto) repeat(${wk.n},18px)"`:''}>`}
+  const dd=parseLocal(day),ev=on(day),wd=dd.getDay();
+  const mk=[...new Set(ev.filter(x=>!wk.bars.some(b=>b.x===x)).map(dtMark).filter(Boolean))],gift=ev.some(hasG);if(gift)mk.push('🎁');
   const sk=ev.some(x=>x.d.sch&&x.d.tag!=='święto'),off=ev.some(x=>x.d.off);
-  const lbl=dd.getDate()+' '+MON[dd.getMonth()]+(ev.length?', '+ev.map(x=>x.d.name).join(', '):'');
-  g+=`<button type="button" class="dtDay${dd.getMonth()!==m?' oth':''}${wd===0||wd===6?' we':''}${off?' off':''}${sk?' sk':''}${day===td?' tod':''}${dtPk&&day>=dtPk.a&&day<=dtPk.b?' pick':''}" data-day="${day}" aria-pressed="${day===dtCalSel}" aria-label="${esc(lbl)}"><span class="n">${dd.getDate()}</span>${mk.length?`<span class="mk">${mk.slice(0,3).join('')}${mk.length>3?'+':''}</span>`:''}</button>`}
- const legend='<div class="dtLeg"><span><i>🎂</i> urodziny</span><span><i>📌</i> Twoje daty</span><span><i>🎁</i> prezenty</span><span><i>🎄🇵🇱</i> święta</span><span><i class="g"></i> wolne w szkole</span><span><i class="r">12</i> dzień wolny</span></div>';
- let list;const m0=dtCalM+'-01',m1=ymd(last);
- if(dtCalSel){const ev=on(dtCalSel).sort((a,b)=>a.d.sch-b.d.sch||a.d.name.localeCompare(b.d.name,'pl'));const dd=parseLocal(dtCalSel);
-  list=`<h2>${esc(DAYS[dd.getDay()]+', '+nice(dtCalSel))} <small>${ev.length||''}</small></h2>`+(ev.length?`<ul>${ev.map(x=>dtCard(x,td)).join('')}</ul>`:'<p class="empty">Nic tego dnia. Przytrzymaj dzień w kalendarzu, aby dodać wydarzenie.</p>')}
- else{const ev=items.filter(x=>x.n<=m1&&x.to>=m0).sort((a,b)=>a.n<b.n?-1:a.n>b.n?1:a.d.name.localeCompare(b.d.name,'pl'));
-  list=`<h2>W tym miesiącu <small>${ev.length||''}</small></h2>`+(ev.length?`<ul>${ev.map(x=>dtCard(x,td)).join('')}</ul>`:'<p class="empty">Brak wydarzeń w tym miesiącu.</p>')}
- $('#dtL').innerHTML=`<div class="dtCal"><div class="dtCalH"><button type="button" data-cal="-1" aria-label="Poprzedni miesiąc">‹</button><b>${esc(mName)}</b>${dtCalM!==td.slice(0,7)?'<button type="button" class="dtNow" data-cal="0">Dziś</button>':''}<button type="button" data-cal="1" aria-label="Następny miesiąc">›</button></div><div class="dtGrid">${g}</div>${dtPkBar()}${legend}<div class="dtHint">${dtPk?'👆 Stuknij inny dzień, aby zmienić zaznaczenie. Możesz przejść do innego miesiąca strzałką.':'👆 Przytrzymaj dzień, aby dodać wydarzenie. Przesuń palec, aby zaznaczyć kilka dni.'}</div></div>`+list}
+  const lbl=dd.getDate()+' '+MON[dd.getMonth()]+(ev.length?', '+ev.map(x=>x.d.name).join(', '):'')+(plan[day]?', w planie dnia: '+plan[day]:'');
+  g+=`<button type="button" class="dtDay${dd.getMonth()!==m?' oth':''}${wd===0||wd===6?' we':''}${off?' off':''}${sk?' sk':''}${day===td?' tod':''}${dtPk&&day>=dtPk.a&&day<=dtPk.b?' pick':''}" data-day="${day}" aria-pressed="${day===dtCalSel}" aria-label="${esc(lbl)}" style="grid-row:1/${wk.n+2};grid-column:${col+1}"><span class="n">${dd.getDate()}</span>${plan[day]?`<span class="pl">${plan[day]>9?'9+':plan[day]}</span>`:''}${mk.length?`<span class="mk">${mk.slice(0,3).join('')}${mk.length>3?'+':''}</span>`:''}</button>`;
+  if(col===6)g+=wk.bars.map(b=>{const c=Math.round((parseLocal(b.f)-parseLocal(shift(day,-6)))/864e5)+1;return`<span class="dtBar${b.x.d.sch?' sch':''}${b.x.n<b.f?' cl':''}${b.x.to>b.t?' cr':''}" aria-hidden="true" style="grid-row:${b.l+2};grid-column:${c}/span ${dtLen({date:b.f,to:b.t})+1}">${esc(b.x.d.name)}</span>`}).join('')+'</div>'}
+ const legend='<div class="dtLeg"><span><i class="pl">2</i> zadania w planie dnia</span><span><i>🎂</i> urodziny</span><span><i>📌</i> Twoje daty</span><span><i>🎁</i> prezenty</span><span><i>🎄🇵🇱</i> święta</span><span><i class="g"></i> wolne w szkole</span><span><i class="r">12</i> dzień wolny</span></div>';
+ const m0=dtCalM+'-01',m1=ymd(last),wkly=new Map();
+ // wydarzenie co tydzień raz na liście miesiąca: najbliższe wystąpienie, a gdy wszystkie minęły, ostatnie
+ const ev=items.filter(x=>x.n<=m1&&x.to>=m0).filter(x=>{if(!x.d.weekly)return true;const p=wkly.get(x.d.id);if(!p||p.to<td&&x.n>p.n)wkly.set(x.d.id,x);return true})
+  .filter(x=>!x.d.weekly||wkly.get(x.d.id)===x).sort((a,b)=>a.n<b.n?-1:a.n>b.n?1:a.d.name.localeCompare(b.d.name,'pl'));
+ const list=`<h2>W tym miesiącu <small>${ev.length||''}</small></h2>`+(ev.length?`<ul>${ev.map(x=>dtCard(x,td)).join('')}</ul>`:'<p class="empty">Brak wydarzeń w tym miesiącu.</p>');
+ $('#dtL').innerHTML=`<div class="dtCal"><div class="dtCalH"><button type="button" data-cal="-1" aria-label="Poprzedni miesiąc">‹</button><b>${esc(mName)}</b>${dtCalM!==td.slice(0,7)?'<button type="button" class="dtNow" data-cal="0">Dziś</button>':''}<button type="button" data-cal="1" aria-label="Następny miesiąc">›</button></div><div class="dtGrid">${g}</div>${dtPkBar()}${legend}<div class="dtHint">${dtPk?'👆 Stuknij inny dzień, aby zmienić zaznaczenie. Możesz przejść do innego miesiąca strzałką.':'👆 Stuknij dzień, aby zobaczyć jego plan. Przytrzymaj, aby dodać wydarzenie, i przesuń palec, aby zaznaczyć kilka dni.'}</div></div>`+list}
 function dtCalGo(k){const td=today();if(!k){dtCalM=td.slice(0,7);dtCalSel=td}else{const y=+dtCalM.slice(0,4),m=+dtCalM.slice(5,7)-1+k,d=new Date(y,m,1);dtCalM=ymd(d).slice(0,7);dtCalSel=''}renderDates()}
 (()=>{let sx=0,sy=0,el=null;const L=$('#dtL');
  L.addEventListener('touchstart',e=>{el=e.target.closest('.dtGrid');if(!el)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
@@ -1829,14 +1863,15 @@ document.addEventListener('pointerup',e=>{if(dtH&&e.pointerId===dtH.id)dtHStop(t
 $('#dtL').addEventListener('contextmenu',e=>{if(e.target.closest('.dtDay'))e.preventDefault()});
 /* okienko nowego wydarzenia (d = null) albo edycji wydarzenia na kilka dni */
 function dtEvOpen(d,a,b){edOpen(d?'Edytuj wydarzenie':'Nowe wydarzenie',[{k:'name',label:'Nazwa',val:d?d.name:'',max:80},{k:'date',label:'Od',type:'date',val:a},{k:'to',label:'Do',type:'date',val:b},
-  {k:'rep',label:'Powtarzanie',type:'select',val:d?d.yearly?'y':d.monthly?'m':'':'',opts:[['','Bez powtarzania'],['m','🔁 Co miesiąc'],['y','🎂 Co roku']]},{k:'desc',label:'Opis (nie musisz wpisywać)',type:'textarea',val:d?d.desc:'',max:500}],v=>{
+  {k:'rep',label:'Powtarzanie',type:'select',val:d?d.weekly?'w':d.yearly?'y':d.monthly?'m':'':'',opts:[['','Bez powtarzania'],['w','📆 Co tydzień'],['m','🔁 Co miesiąc'],['y','🎂 Co roku']]},{k:'desc',label:'Opis (nie musisz wpisywać)',type:'textarea',val:d?d.desc:'',max:500}],v=>{
   if(!v.name)return'Wpisz nazwę.';if(!v.date)return'Wybierz dzień.';if(v.to&&v.to<v.date)return'„Do” nie może być wcześniej niż „Od”.';
-  const vals={name:v.name,date:v.date,to:v.to>v.date?v.to:'',desc:v.desc,yearly:v.rep==='y',monthly:v.rep==='m'},len=dtLen(vals);
+  const vals={name:v.name,date:v.date,to:v.to>v.date?v.to:'',desc:v.desc,yearly:v.rep==='y',monthly:v.rep==='m',weekly:v.rep==='w'},len=dtLen(vals);
+  if(vals.weekly&&len>6)return'Wydarzenie co tydzień może trwać najwyżej 7 dni.';
   if(vals.monthly&&len>27)return'Wydarzenie co miesiąc może trwać najwyżej 28 dni.';if(vals.yearly&&len>364)return'Wydarzenie co roku może trwać najwyżej 365 dni.';
   let x=d&&data.dates.find(y=>y.id===d.id);if(x)Object.assign(x,vals);else{x={id:'d'+newId(),...vals,created:Date.now()};data.dates.push(x)}
   save('dates',x);if(!d)dtPk=null;if(dtView==='cal'){dtCalM=x.date.slice(0,7);dtCalSel=x.date}renderAll();showToastPlain((d?'Zapisano: ':'Dodano: ')+x.name)})}
 /* poprawki Kamila do wydarzeń ze strony (Kamil 2026-12-12): rekord w data.dates z ov = id wbudowanego; hidden = schowane */
-function dtOv(list){dtSchCur={};return list.map(b=>{dtSchCur[b.id]=b;const o=data.dates.find(x=>x.ov===b.id);if(!o)return b;if(o.hidden)return null;
+function dtOv(list){return list.map(b=>{dtSchCur[b.id]=b;const o=data.dates.find(x=>x.ov===b.id);if(!o)return b;if(o.hidden)return null;
  return{...b,name:o.name||b.name,date:o.date||b.date,to:o.to&&o.to>=o.date?o.to:o.date||b.to,desc:o.desc||'',ovd:1}}).filter(Boolean)}
 /* prezenty pod wydarzeniem pogrupowane po osobie (Kamil 2026-12-12), gdy jest więcej niż jedna osoba albo to święto */
 function dtGiftsHtml(gs,d){if(!gs.length)return'';const chip=g=>`<span>🎁 ${esc(g.desc)}${gfPr(g)?` · <b>${zl(gfPr(g))}</b>`:''}</span>`,sum=a=>a.reduce((t,g)=>t+gfPr(g),0);
@@ -1854,21 +1889,24 @@ function dtSchCard(d,td){const gone=(d.to||d.date)<td,on=!gone&&d.date<=td,left=
 $('#dtL').addEventListener('click',e=>{
  const cg=e.target.closest('[data-cal]');if(cg){dtCalGo(+cg.dataset.cal);return}
  const pk=e.target.closest('[data-pk]');if(pk){if(!dtPk)return;if(pk.dataset.pk==='ok')dtEvOpen(null,dtPk.a,dtPk.b);else{dtPk=null;renderDates()}return}
- const cd=e.target.closest('[data-day]');if(cd){if(Date.now()-dtCalSwiped<400)return;const day=cd.dataset.day;if(dtPk){dtPkTap(day);return}dtCalSel=dtCalSel===day?'':day;if(day.slice(0,7)!==dtCalM)dtCalM=day.slice(0,7);renderDates();return}
+ const cd=e.target.closest('[data-day]');if(cd){if(Date.now()-dtCalSwiped<400)return;const day=cd.dataset.day;if(dtPk){dtPkTap(day);return}dtCalSel=day;renderDates();planOpen(day);return}
+ dtCardClick(e)});
+/* karta wydarzenia w Datach albo w Planie dnia (inPlan) */
+function dtCardClick(e,inPlan){
  const li=e.target.closest('li');if(!li)return;const b=dtSchCur[li.dataset.id];
  if(b&&li.classList.contains('sch')){const o=data.dates.find(x=>x.ov===b.id),cur=o&&!o.hidden?{...b,...o}:b;
   if(e.target.closest('[data-reset]')){if(o){if(dtSchEd&&dtSchEd.id===b.id)dtResetForm();data.dates=data.dates.filter(x=>x!==o);remove('dates',o.id);showToastPlain('Przywrócono: '+b.name);renderAll()}return}
   if(e.target.closest('[data-del]')){if(dtSchEd&&dtSchEd.id===b.id)dtResetForm();let x=o;if(x)x.hidden=true;else{x={id:'d'+newId(),ov:b.id,name:b.name,date:b.date,to:b.to,desc:b.desc||'',hidden:true,created:Date.now()};data.dates.push(x)}
    save('dates',x);showToast('Ukryto: '+cur.name);lastDeleted={undo:()=>{x.hidden=false;if(x.name===b.name&&x.date===b.date&&x.to===b.to&&(x.desc||'')===(b.desc||'')){data.dates=data.dates.filter(y=>y!==x);remove('dates',x.id)}else save('dates',x)}};renderAll();return}
-  if(e.target.closest('[data-edit]')){dtEdit=null;dtSchEd=b;$('#dtName').value=cur.name;$('#dtDate').value=cur.date;$('#dtDesc').value=cur.desc||'';$('#dtYear').checked=false;$('#dtYear').disabled=true;$('#dtMon').checked=false;$('#dtMon').disabled=true;
+  if(e.target.closest('[data-edit]')){if(inPlan)goTab('daty');dtEdit=null;dtSchEd=b;$('#dtName').value=cur.name;$('#dtDate').value=cur.date;$('#dtDesc').value=cur.desc||'';dtRepSet({},true);
    $('#dtBtn').textContent='Zapisz zmiany';$('#dtCancel').hidden=false;$('#dtF').scrollIntoView({behavior:'smooth',block:'center'});$('#dtName').focus()}
   return}
  const d=data.dates.find(x=>x.id===li.dataset.id);if(!d)return;
  if(e.target.closest('[data-del]')){if(dtEdit===d.id)dtResetForm();delItem('dates',d,d.name);return}
- if(e.target.closest('[data-edit]')&&dtLen(d)){dtResetForm();dtEvOpen(d,d.date,d.to);return}
- if(e.target.closest('[data-edit]')){dtSchEd=null;$('#dtYear').disabled=false;$('#dtMon').disabled=false;dtEdit=d.id;$('#dtName').value=d.name;$('#dtDate').value=d.date;$('#dtDesc').value=d.desc||'';$('#dtYear').checked=!!d.yearly;$('#dtMon').checked=!!d.monthly&&!d.yearly;
+ if(e.target.closest('[data-edit]')&&(inPlan||dtLen(d))){dtResetForm();dtEvOpen(d,d.date,d.to||'');return}
+ if(e.target.closest('[data-edit]')){dtSchEd=null;dtEdit=d.id;$('#dtName').value=d.name;$('#dtDate').value=d.date;$('#dtDesc').value=d.desc||'';dtRepSet(d);
   $('#dtBtn').textContent='Zapisz zmiany';$('#dtCancel').hidden=false;$('#dtF').scrollIntoView({behavior:'smooth',block:'center'});$('#dtName').focus()}
-});
+}
 
 /* ---------- GRY: chcę przejść / ukończone ---------- */
 let grView='todo',grEdit=null,grBusy=false;try{const v=localStorage.getItem('mojdzien-gry-widok');if(v==='done'||v==='buy'||v==='free')grView=v}catch(e){}

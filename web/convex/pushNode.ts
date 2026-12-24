@@ -46,7 +46,13 @@ function monDay(date: string, y: number, m: number): string {
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return y + "-" + String(m).padStart(2, "0") + "-" + String(Math.min(+date.slice(8, 10), last)).padStart(2, "0");
 }
-function nextDate(d: { date: string; yearly: boolean; monthly?: boolean }, today: string): string {
+function nextDate(d: { date: string; yearly: boolean; monthly?: boolean; weekly?: boolean }, today: string): string {
+  if (d.weekly) {
+    if (d.date >= today) return d.date;
+    const from = Date.parse(d.date + "T00:00:00Z");
+    const weeks = Math.ceil((Date.parse(today + "T00:00:00Z") - from) / (7 * 864e5));
+    return new Date(from + weeks * 7 * 864e5).toISOString().slice(0, 10);
+  }
   if (d.monthly && !d.yearly) {
     if (d.date >= today) return d.date;
     let y = +today.slice(0, 4), m = +today.slice(5, 7);

@@ -383,6 +383,13 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 .dtBar{position:relative;z-index:1;pointer-events:none;align-self:start;height:16px;min-width:0;margin:0 3px;padding:0 4px;border-radius:8px;background:var(--pen);color:var(--paper);font-size:11px;line-height:16px;font-weight:700;text-align:center;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dtBar.sch{background:color-mix(in srgb,#2e9d57 38%,var(--paper));color:var(--ink)}.dtBar.cl{margin-left:0;border-top-left-radius:0;border-bottom-left-radius:0}.dtBar.cr{margin-right:0;border-top-right-radius:0;border-bottom-right-radius:0}
 .dtCal .pl{display:inline-block;min-width:14px;height:14px;padding:0 3px;box-sizing:border-box;border-radius:7px;background:var(--late);color:var(--paper);font-size:9px;line-height:14px;font-weight:700;text-align:center}.dtDay .pl{position:absolute;top:-2px;right:-2px;z-index:1}
+/* nazwy wydarzeń jednodniowych w kratce dnia (Kamil 2026-12-24) */
+.dtOne{position:relative;z-index:1;pointer-events:none;container-type:inline-size;align-self:start;display:flex;flex-direction:column;gap:2px;padding:0 1px 3px}.dtOne span{padding:2px 1px;border-radius:6px;background:color-mix(in srgb,var(--pen) 20%,var(--paper));color:var(--ink);font-size:clamp(7.5px,calc(97cqi/(var(--w)*.6)),10.5px);line-height:1.18;font-weight:600;text-align:center;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}
+.dtOne .hol{background:color-mix(in srgb,var(--soft) 16%,var(--paper))}.dtOne .off{background:color-mix(in srgb,#d33 18%,var(--paper))}.dtOne small{text-align:center;font-size:10px;line-height:11px;font-weight:700;color:var(--soft)}.dtOne.oth{opacity:.55}
+/* okienko z informacjami o wydarzeniu */
+.dtInf{max-height:85dvh;overflow-y:auto;overscroll-behavior:contain}.dtInf ul{list-style:none;margin:0;padding:0}.dtInf li{display:flex;gap:12px;align-items:flex-start}.dtInf li .pen,.dtInf li .x,.dtInf li [data-reset]{display:none}.dtInf .body{flex:1;min-width:0;cursor:default}.dtInf .shopN{font-size:19px;font-weight:700;overflow-wrap:anywhere}.dtInf .when{font-size:14px;color:var(--soft)}
+.dtInf h3{margin:6px 0 0;font-size:15px}.dtInf .dtIt{display:flex;gap:10px;font-size:15px;padding:7px 0;border-top:1px solid var(--line)}.dtInf .dtIt span{overflow-wrap:anywhere}.dtInf .dtIt time{flex:none;min-width:44px;color:var(--soft)}.dtInf .dtIt.done span{text-decoration:line-through;opacity:.7}.dtInf p{margin:0;font-size:14px;color:var(--soft)}.lpSheet .dtGo{background:var(--pen);border-color:var(--pen);color:var(--paper);font-weight:700}
+@media(max-width:600px){.dtCal{margin-inline:-12px;padding-inline:6px}}
 #planCal{margin-bottom:10px}#s-plan{scroll-margin-top:22px}
 .dtWd{text-align:center;font-size:12px;font-weight:700;color:var(--soft);padding:2px 0 4px}.dtWd.we{color:#d33}
 .dtDay{position:relative;min-height:52px;min-width:0;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font:inherit;padding:3px 1px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
@@ -1811,6 +1818,8 @@ function dtBars(items,a,b){const lanes=[],bars=[];
   const f=x.n<a?a:x.n,t=x.to>b?b:x.to;let l=lanes.findIndex(e=>e<f);if(l<0){if(lanes.length>=DT_LANES)continue;l=lanes.length}
   lanes[l]=t;bars.push({x,f,t,l})}
  return{bars,n:lanes.length}}
+/* nazwa bez znaczka z przodu (znaczek jest już nad nazwą) */
+function dtShort(n){return n.replace(/^(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}\p{Emoji_Modifier}]*)\s*/u,'')||n}
 function dtMark(x){const d=x.d;if(d.tag==='święto'){const m=d.name.match(/^(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}\uFE0F?)/u);return!m?'⭐':m[0].startsWith('🎁')?'🎄':m[0]}
  if(d.sch)return'';const o=dtOcc(dtNorm(d.name));return o==='bday'?'🎂':o==='name'?'💐':o==='ann'||o==='wed'?'💍':'📌'}
 function dtRenderCal(){if(dtH){dtH.re=1;return}/* palec na kalendarzu: odśwież po puszczeniu */const td=today();if(!dtCalM)dtCalM=td.slice(0,7);const y=+dtCalM.slice(0,4),m=+dtCalM.slice(5,7)-1;
@@ -1822,20 +1831,21 @@ function dtRenderCal(){if(dtH){dtH.re=1;return}/* palec na kalendarzu: odśwież
  const plan={};for(const t of data.tasks)if(t.date&&!t.done)plan[t.date]=(plan[t.date]||0)+1;
  const mName=first.toLocaleDateString('pl-PL',{month:'long',year:'numeric'});
  let g='<div class="dtWk">',wk;for(const w of['pn','wt','śr','cz','pt','sb','nd'])g+=`<div class="dtWd${w==='sb'||w==='nd'?' we':''}">${w}</div>`;g+='</div>';
- for(let i=0;i<cells;i++){const day=shift(s0,i),col=i%7;if(!col){wk=dtBars(items,day,shift(day,6));g+=`<div class="dtWk"${wk.n?` style="grid-template-rows:minmax(40px,auto) repeat(${wk.n},18px)"`:''}>`}
+ for(let i=0;i<cells;i++){const day=shift(s0,i),col=i%7;if(!col){wk=dtBars(items,day,shift(day,6));wk.one='';g+=`<div class="dtWk" style="grid-template-rows:minmax(40px,auto) ${wk.n?`repeat(${wk.n},18px) `:''}auto">`}
   const dd=parseLocal(day),ev=on(day),wd=dd.getDay();
-  const mk=[...new Set(ev.filter(x=>!wk.bars.some(b=>b.x===x)).map(dtMark).filter(Boolean))],gift=ev.some(hasG);if(gift)mk.push('🎁');
+  const one=ev.filter(x=>!wk.bars.some(b=>b.x===x)).sort(dtSort),mk=[...new Set(one.map(dtMark).filter(x=>x&&x!=='📌'))],gift=ev.some(hasG);if(gift)mk.push('🎁');
   const sk=ev.some(x=>x.d.sch&&x.d.tag!=='święto'),off=ev.some(x=>x.d.off);
   const lbl=dd.getDate()+' '+MON[dd.getMonth()]+(ev.length?', '+ev.map(x=>x.d.name).join(', '):'')+(plan[day]?', w planie dnia: '+plan[day]:'');
-  g+=`<button type="button" class="dtDay${dd.getMonth()!==m?' oth':''}${wd===0||wd===6?' we':''}${off?' off':''}${sk?' sk':''}${day===td?' tod':''}${dtPk&&day>=dtPk.a&&day<=dtPk.b?' pick':''}" data-day="${day}" aria-pressed="${day===dtCalSel}" aria-label="${esc(lbl)}" style="grid-row:1/${wk.n+2};grid-column:${col+1}"><span class="n">${dd.getDate()}</span>${plan[day]?`<span class="pl">${plan[day]>9?'9+':plan[day]}</span>`:''}${mk.length?`<span class="mk">${mk.slice(0,3).join('')}${mk.length>3?'+':''}</span>`:''}</button>`;
-  if(col===6)g+=wk.bars.map(b=>{const c=Math.round((parseLocal(b.f)-parseLocal(shift(day,-6)))/864e5)+1;return`<span class="dtBar${b.x.d.sch?' sch':''}${b.x.n<b.f?' cl':''}${b.x.to>b.t?' cr':''}" aria-hidden="true" style="grid-row:${b.l+2};grid-column:${c}/span ${dtLen({date:b.f,to:b.t})+1}">${esc(b.x.d.name)}</span>`}).join('')+'</div>'}
- const legend='<div class="dtLeg"><span><i class="pl">2</i> zadania w planie dnia</span><span><i>🎂</i> urodziny</span><span><i>📌</i> Twoje daty</span><span><i>🎁</i> prezenty</span><span><i>🎄🇵🇱</i> święta</span><span><i class="g"></i> wolne w szkole</span><span><i class="r">12</i> dzień wolny</span></div>';
+  g+=`<button type="button" class="dtDay${dd.getMonth()!==m?' oth':''}${wd===0||wd===6?' we':''}${off?' off':''}${sk?' sk':''}${day===td?' tod':''}${dtPk&&day>=dtPk.a&&day<=dtPk.b?' pick':''}" data-day="${day}" aria-pressed="${day===dtCalSel}" aria-label="${esc(lbl)}" style="grid-row:1/${wk.n+3};grid-column:${col+1}"><span class="n">${dd.getDate()}</span>${plan[day]?`<span class="pl">${plan[day]>9?'9+':plan[day]}</span>`:''}${mk.length?`<span class="mk">${mk.slice(0,3).join('')}${mk.length>3?'+':''}</span>`:''}</button>`;
+  if(one.length)wk.one+=`<div class="dtOne${dd.getMonth()!==m?' oth':''}" aria-hidden="true" style="grid-row:${Math.max(-1,...wk.bars.filter(b=>b.f<=day&&b.t>=day).map(b=>b.l))+3}/${wk.n+3};grid-column:${col+1}">${one.slice(0,3).map(x=>{const t=dtShort(x.d.name);/* --w = najdłuższe słowo, litery zmniejszają się, żeby się nie łamało */return`<span data-ev="${esc(x.d.id+'|'+x.n)}"${x.d.sch?` class="${x.d.off?'off':'hol'}"`:''} style="--w:${Math.max(4,...t.split(/\s+/).map(q=>q.length))}">${esc(t)}</span>`}).join('')}${one.length>3?`<small>+${one.length-3}</small>`:''}</div>`;
+  if(col===6)g+=wk.one+wk.bars.map(b=>{const c=Math.round((parseLocal(b.f)-parseLocal(shift(day,-6)))/864e5)+1;return`<span class="dtBar${b.x.d.sch?' sch':''}${b.x.n<b.f?' cl':''}${b.x.to>b.t?' cr':''}" aria-hidden="true" data-ev="${esc(b.x.d.id+'|'+b.x.n)}" style="grid-row:${b.l+2};grid-column:${c}/span ${dtLen({date:b.f,to:b.t})+1}">${esc(b.x.d.name)}</span>`}).join('')+'</div>'}
+ const legend='<div class="dtLeg"><span><i class="pl">2</i> zadania w planie dnia</span><span><i>🎂</i> urodziny</span><span><i>🎁</i> prezenty</span><span><i>🎄🇵🇱</i> święta</span><span><i class="g"></i> wolne w szkole</span><span><i class="r">12</i> dzień wolny</span></div>';
  const m0=dtCalM+'-01',m1=ymd(last),wkly=new Map();
  // wydarzenie co tydzień raz na liście miesiąca: najbliższe wystąpienie, a gdy wszystkie minęły, ostatnie
  const ev=items.filter(x=>x.n<=m1&&x.to>=m0).filter(x=>{if(!x.d.weekly)return true;const p=wkly.get(x.d.id);if(!p||p.to<td&&x.n>p.n)wkly.set(x.d.id,x);return true})
   .filter(x=>!x.d.weekly||wkly.get(x.d.id)===x).sort((a,b)=>a.n<b.n?-1:a.n>b.n?1:a.d.name.localeCompare(b.d.name,'pl'));
  const list=`<h2>W tym miesiącu <small>${ev.length||''}</small></h2>`+(ev.length?`<ul>${ev.map(x=>dtCard(x,td)).join('')}</ul>`:'<p class="empty">Brak wydarzeń w tym miesiącu.</p>');
- $('#dtL').innerHTML=`<div class="dtCal"><div class="dtCalH"><button type="button" data-cal="-1" aria-label="Poprzedni miesiąc">‹</button><b>${esc(mName)}</b>${dtCalM!==td.slice(0,7)?'<button type="button" class="dtNow" data-cal="0">Dziś</button>':''}<button type="button" data-cal="1" aria-label="Następny miesiąc">›</button></div><div class="dtGrid">${g}</div>${dtPkBar()}${legend}<div class="dtHint">${dtPk?'👆 Stuknij inny dzień, aby zmienić zaznaczenie. Możesz przejść do innego miesiąca strzałką.':'👆 Stuknij dzień, aby zobaczyć jego plan. Przytrzymaj, aby dodać wydarzenie, i przesuń palec, aby zaznaczyć kilka dni.'}</div></div>`+list}
+ $('#dtL').innerHTML=`<div class="dtCal"><div class="dtCalH"><button type="button" data-cal="-1" aria-label="Poprzedni miesiąc">‹</button><b>${esc(mName)}</b>${dtCalM!==td.slice(0,7)?'<button type="button" class="dtNow" data-cal="0">Dziś</button>':''}<button type="button" data-cal="1" aria-label="Następny miesiąc">›</button></div><div class="dtGrid">${g}</div>${dtPkBar()}${legend}<div class="dtHint">${dtPk?'👆 Stuknij inny dzień, aby zmienić zaznaczenie. Możesz przejść do innego miesiąca strzałką.':'👆 Stuknij wydarzenie, aby zobaczyć informacje, albo dzień, aby zobaczyć jego plan. Przytrzymaj, aby dodać wydarzenie, i przesuń palec, aby zaznaczyć kilka dni.'}</div></div>`+list}
 function dtCalGo(k){const td=today();if(!k){dtCalM=td.slice(0,7);dtCalSel=td}else{const y=+dtCalM.slice(0,4),m=+dtCalM.slice(5,7)-1+k,d=new Date(y,m,1);dtCalM=ymd(d).slice(0,7);dtCalSel=''}renderDates()}
 (()=>{let sx=0,sy=0,el=null;const L=$('#dtL');
  L.addEventListener('touchstart',e=>{el=e.target.closest('.dtGrid');if(!el)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
@@ -1889,8 +1899,20 @@ function dtSchCard(d,td){const gone=(d.to||d.date)<td,on=!gone&&d.date<=td,left=
 $('#dtL').addEventListener('click',e=>{
  const cg=e.target.closest('[data-cal]');if(cg){dtCalGo(+cg.dataset.cal);return}
  const pk=e.target.closest('[data-pk]');if(pk){if(!dtPk)return;if(pk.dataset.pk==='ok')dtEvOpen(null,dtPk.a,dtPk.b);else{dtPk=null;renderDates()}return}
- const cd=e.target.closest('[data-day]');if(cd){if(Date.now()-dtCalSwiped<400)return;const day=cd.dataset.day;if(dtPk){dtPkTap(day);return}dtCalSel=day;renderDates();planOpen(day);return}
+ const cd=e.target.closest('[data-day]');if(cd){if(Date.now()-dtCalSwiped<400)return;const day=cd.dataset.day;if(dtPk){dtPkTap(day);return}dtCalSel=day;const ev=dtEvAt(e,day);renderDates();if(ev)dtInfo(ev,day);else planOpen(day);return}
  dtCardClick(e)});
+/* Stuknięcie nazwy wydarzenia w kalendarzu (Kamil 2026-12-24): nazwy przepuszczają dotyk do dnia
+   (żeby działało przytrzymanie), więc trafioną nazwę szukamy po miejscu stuknięcia */
+function dtEvAt(e,day){const el=[...document.querySelectorAll('#dtL [data-ev]')].find(b=>{const r=b.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top-1&&e.clientY<=r.bottom+1});
+ return el&&dtDayItems(day).find(x=>x.d.id+'|'+x.n===el.dataset.ev)}
+/* informacje o wydarzeniu, plan tego dnia i przejście do pełnego Planu dnia */
+function dtInfo(x,day){const T=data.tasks.filter(t=>t.date===day).sort((a,b)=>(a.time||'')<(b.time||'')?-1:(a.time||'')>(b.time||'')?1:a.created-b.created),dd=parseLocal(day);
+ const bg=document.createElement('div');bg.className='lpBg';bg.innerHTML=`<div class="lpSheet dtInf" role="dialog" aria-label="Informacje o wydarzeniu"><ul>${dtCard(x,today())}</ul>
+ <h3>🕒 Plan dnia: ${esc(DAYS[dd.getDay()]+', '+nice(day))}</h3><div>${T.length?T.map(t=>`<div class="dtIt${t.done?' done':''}"><time>${esc(t.time||'–')}</time><span>${esc(t.t)}</span></div>`).join(''):'<p>Nic jeszcze nie zaplanowano.</p>'}</div>
+ <button type="button" class="dtGo">🕒 Otwórz plan dnia</button><button type="button" class="dtEd">✏️ Edytuj wydarzenie</button><button type="button" class="lpNo">Zamknij</button></div>`;
+ bg.addEventListener('click',e=>{const go=e.target.closest('.dtGo'),ed=e.target.closest('.dtEd');if(!go&&!ed&&e.target!==bg&&!e.target.closest('.lpNo'))return;
+  bg.remove();if(go)planOpen(day);else if(ed)dtCardClick({target:bg.querySelector('li .pen')},true)});
+ document.body.appendChild(bg);bg.querySelector('.dtGo').focus({preventScroll:true})}
 /* karta wydarzenia w Datach albo w Planie dnia (inPlan) */
 function dtCardClick(e,inPlan){
  const li=e.target.closest('li');if(!li)return;const b=dtSchCur[li.dataset.id];

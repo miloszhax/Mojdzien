@@ -295,7 +295,7 @@ async function dlcList(title: string, sid: number) {
 type BestOffer = { store: string; pln: number; url: string; code?: string; codePct?: number; full?: number };
 
 async function dlcPrices(ids: number[], names: string[] = []) {
-  const out: Record<string, { steam: { final: number; discount: number; url: string } | null; free?: boolean; best: BestOffer | null }> = {};
+  const out: Record<string, { steam: { final: number; discount: number; url: string; until?: number } | null; free?: boolean; best: BestOffer | null }> = {};
   // Kamil 2026-12-14: przy DLC tak samo jak przy grach: keyshopy z GG.deals oraz Difmark z kodem rabatowym (ceny z opłatami)
   const ggP = ggdeals(ids).catch(() => ({}) as Record<number, { keyshops: number; retail: number; url: string } | null>);
   const dmP = Promise.all(
@@ -307,7 +307,10 @@ async function dlcPrices(ids: number[], names: string[] = []) {
   } catch {
     /* bez cen Steama */
   }
+  const disc = ids.filter((x) => { const d = po?.[x]?.data; return d && !Array.isArray(d) && (d.price_overview?.discount_percent || 0) > 0; });
+  const endsP = steamEnds(disc);
   const dl = await Promise.all(ids.map((x, i) => (i < 20 ? deals(x) : Promise.resolve([]))));
+  const ends = await endsP;
   const [gg, dm] = await Promise.all([ggP, dmP]);
   ids.forEach((x, i) => {
     const d = po?.[x]?.data;
@@ -329,7 +332,7 @@ async function dlcPrices(ids: number[], names: string[] = []) {
     }
     cand.sort((a, b) => a.pln - b.pln);
     out[x] = {
-      steam: p ? { final: p.final / 100, discount: p.discount_percent || 0, url: `https://store.steampowered.com/app/${x}/` } : null,
+      steam: p ? { final: p.final / 100, discount: p.discount_percent || 0, url: `https://store.steampowered.com/app/${x}/`, ...(ends[x] ? { until: ends[x] } : {}) } : null,
       free: po?.[x]?.success === true && !p ? true : undefined,
       best: cand[0] || null,
     };
@@ -344,7 +347,7 @@ async function dlcPrices(ids: number[], names: string[] = []) {
  * nie podaje, dociągamy ze Steama albo z katalogu GOG. Nic tu nie loguje się na konta: „Odbierz” otwiera sklep. */
 type FreeGame = {
   id: string;
-  store: "Epic Games" | "Steam" | "GOG" | "EA app" | "Ubisoft Connect" | "Battle.net" | "itch.io" | "PC";
+  store: "Epic Games" | "Steam" | "GOG" | "EA app" | "Ubisoft Connect" | "Battle.net" | "itch.io" | "Google Play" | "PC";
   title: string;
   dev: string;
   img: string;
@@ -444,6 +447,38 @@ async function steamEnd(id: number): Promise<number> {
   }
 }
 
+/** Kamil 2026-12-20: „do kiedy jest promocja”. IStoreBrowseService/GetItems (bez klucza) podaje przy ofercie
+ *  active_discounts[].discount_end_date (sekundy). Zwraca appid → koniec promocji w ms (brak = gra bez daty). */
+async function steamEnds(ids: number[]): Promise<Record<number, number>> {
+  const out: Record<number, number> = {};
+  if (!ids.length) return out;
+  type AD = { discount_end_date?: number | string };
+  type PO = { active_discounts?: AD[]; discount_pct?: number };
+  type SI = { appid?: number; id?: number; best_purchase_option?: PO; purchase_options?: PO[] };
+  const chunks: number[][] = [];
+  for (let i = 0; i < ids.length; i += 30) chunks.push(ids.slice(i, i + 30));
+  try {
+    const res = await Promise.all(chunks.map((c) => {
+      const q = { ids: c.map((appid) => ({ appid })), context: { language: "polish", country_code: "PL" },
+        data_request: { include_all_purchase_options: true } };
+      return (getT("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" + encodeURIComponent(JSON.stringify(q)), 7000) as Promise<{ response?: { store_items?: SI[] } }>)
+        .catch(() => ({}) as { response?: { store_items?: SI[] } });
+    }));
+    for (const it of res.flatMap((j) => j?.response?.store_items || [])) {
+      const id = it.appid || it.id || 0;
+      const opts = [it.best_purchase_option, ...(it.purchase_options || [])].filter(Boolean) as PO[];
+      const ends = opts.flatMap((o) => (o.active_discounts || []).map((d) => Number(d.discount_end_date) || 0)).filter((x) => x > Date.now() / 1000);
+      // koniec promocji najlepszej oferty (pierwsza), inaczej najwcześniejszy z pozostałych
+      const best = (it.best_purchase_option?.active_discounts || []).map((d) => Number(d.discount_end_date) || 0).find((x) => x > Date.now() / 1000);
+      const e = best || (ends.length ? Math.min(...ends) : 0);
+      if (id && e) out[id] = e * 1000;
+    }
+  } catch {
+    /* bez dat */
+  }
+  return out;
+}
+
 async function steamFree(): Promise<FreeGame[]> {
   const j = (await getT(
     "https://store.steampowered.com/search/results/?query&start=0&count=50&maxprice=free&specials=1&category1=998&infinite=1&cc=pl&l=polish",
@@ -462,7 +497,7 @@ async function steamFree(): Promise<FreeGame[]> {
     found.push({ id, title, normal: plPrice(orig) });
   }
   const top = found.slice(0, 12);
-  const [det, ends] = await Promise.all([Promise.all(top.map((x) => steamDetails(x.id))), Promise.all(top.map((x) => steamEnd(x.id)))]);
+  const [det, ends, api] = await Promise.all([Promise.all(top.map((x) => steamDetails(x.id))), Promise.all(top.map((x) => steamEnd(x.id))), steamEnds(top.map((x) => x.id))]);
   return top.map((x, i) => {
     const d = det[i];
     return {
@@ -472,7 +507,7 @@ async function steamFree(): Promise<FreeGame[]> {
       dev: (d?.developers || []).join(", ") || (d?.publishers || []).join(", "),
       img: d?.header_image || `https://cdn.cloudflare.steamstatic.com/steam/apps/${x.id}/header.jpg`,
       url: `https://store.steampowered.com/app/${x.id}/`,
-      until: ends[i],
+      until: api[x.id] || ends[i],
       normal: x.normal || (d?.price_overview ? d.price_overview.initial / 100 : 0),
     };
   });
@@ -589,18 +624,105 @@ async function wikiDevs(title: string): Promise<string> {
   }
 }
 
-type GP = { id: number; title: string; worth?: string; image?: string; open_giveaway_url?: string; gamerpower_url?: string; end_date?: string; type?: string; status?: string; platforms?: string };
-async function gamerpower(platform: string): Promise<GP[]> {
+type GP = { id: number; title: string; users?: number; worth?: string; image?: string; open_giveaway_url?: string; gamerpower_url?: string; end_date?: string; type?: string; status?: string; platforms?: string };
+async function gamerpower(platform: string, extra = ""): Promise<GP[]> {
   try {
-    const j = await getT(`https://www.gamerpower.com/api/giveaways?platform=${platform}&type=game`);
+    const j = await getT(`https://www.gamerpower.com/api/giveaways?platform=${platform}&type=game${extra}`);
     return Array.isArray(j) ? (j as GP[]).filter((g) => g && g.title && (!g.status || /active/i.test(g.status))) : [];
   } catch {
     return [];
   }
 }
-const gpTitle = (t: string) => t.replace(/\s*\((?:GOG|Steam|Epic Games|EA app|Origin|PC)[^)]*\)\s*/gi, " ").replace(/\s*(Giveaway|Free Game|Free)\s*$/i, "").replace(/\s+/g, " ").trim();
+const gpTitle = (t: string) => t.replace(/\s*\((?:GOG|Steam|Epic Games|EA app|Origin|PC|Android|Google Play|Play Store|iOS)[^)]*\)\s*/gi, " ").replace(/\s*(Giveaway|Free Game|Free)\s*$/i, "").replace(/\s+/g, " ").trim();
 /** Data końca GamerPower ("2026-12-20 23:59:00", czas UTC). */
 const gpEnd = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}/.test(s) ? Date.parse(s.replace(" ", "T") + "Z") || 0 : 0);
+
+/* ---------- Google Play (Kamil 2026-12-19: „w darmowych grach bierzmy też pod uwagę popularne gry na Google Play”) ----------
+ * Płatne gry na Androida rozdawane teraz za darmo (GamerPower platform=android, od najpopularniejszych).
+ * Dane gry ze strony gry w Google Play (/store/apps/details nie jest zablokowane w robots.txt; wyszukiwarki Play nie używamy,
+ * bo /store/search jest zablokowane): nazwa, twórca, ikona, liczba ocen i pobrań. Zostają tylko POPULARNE gry
+ * (min. 100 tys. pobrań albo 1000 ocen), żeby nie zasypywać listy mało znanymi grami. */
+type PlayInfo = { id: string; title: string; dev: string; img: string; installs: number; ratings: number };
+const PLAY_ID = /play\.google\.com\/store\/apps\/details\?(?:[^"'\s<>]*&(?:amp;)?)?id=([A-Za-z0-9_.]+)/;
+async function getHtml(url: string, ms = 8000): Promise<{ url: string; html: string } | null> {
+  try {
+    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Mobile Safari/537.36", "Accept-Language": "en" }, redirect: "follow", signal: AbortSignal.timeout(ms) });
+    if (!r.ok) return null;
+    return { url: r.url, html: (await r.text()).slice(0, 1_500_000) };
+  } catch {
+    return null;
+  }
+}
+/** „1M+”, „100K+”, „5,000+” → liczba. */
+const playNum = (s: string) => {
+  const m = /^([\d.,]+)\s*([KMB])?/i.exec(s.trim());
+  if (!m) return 0;
+  const v = Number(m[1].replace(/,/g, "")) || 0;
+  const mul = ({ K: 1e3, M: 1e6, B: 1e9 } as Record<string, number>)[(m[2] || "").toUpperCase()] || 1;
+  return Math.round(v * mul);
+};
+async function playDetails(id: string): Promise<PlayInfo | null> {
+  const r = await getHtml(`https://play.google.com/store/apps/details?id=${encodeURIComponent(id)}&hl=en&gl=PL`);
+  if (!r) return null;
+  let ld: any = null;
+  for (const m of r.html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
+    try {
+      const j = JSON.parse(m[1]);
+      if (j && (j["@type"] === "SoftwareApplication" || j.name)) {
+        ld = j;
+        break;
+      }
+    } catch {
+      /* następny */
+    }
+  }
+  const dec = (t: string) => t.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim();
+  const title = dec(String(ld?.name || /<h1[^>]*>(?:<span[^>]*>)?([^<]+)</.exec(r.html)?.[1] || ""));
+  if (!title) return null;
+  const dev = dec(String(ld?.author?.name || /href="\/store\/apps\/dev(?:eloper)?\?id=[^"]*"[^>]*>(?:<span[^>]*>)?([^<]+)</.exec(r.html)?.[1] || ""));
+  const inst = />([\d.,]+\s*[KMB]?)\+<\/div>\s*<div[^>]*>\s*Downloads/i.exec(r.html)?.[1] || "";
+  const img = String(ld?.image || "");
+  return {
+    id, title, dev, installs: inst ? playNum(inst) : 0,
+    ratings: Number(ld?.aggregateRating?.ratingCount) || 0,
+    img: /^https:\/\/play-lh\.googleusercontent\.com\//.test(img) ? img.replace(/=[^/]*$/, "") + "=w480" : "",
+  };
+}
+async function androidFree(usd: number): Promise<FreeGame[]> {
+  // rozdania ze sklepu Epic na telefon (np. The Dark Meadow) to nie Google Play: pomijamy, jak w Epic Games
+  const L = (await gamerpower("android", "&sort-by=popularity"))
+    .filter((g) => /android/i.test(g.platforms || "android") && !/epic games/i.test(g.platforms || ""))
+    .slice(0, 12);
+  const rows = await Promise.all(
+    L.map(async (g) => {
+      // id gry w Google Play: z adresu rozdania (przekierowanie na stronę gry albo link w treści strony)
+      let pid = "";
+      for (const u of [g.open_giveaway_url, g.gamerpower_url]) {
+        if (pid || !u) continue;
+        const r = await getHtml(u, 7000);
+        pid = (r && (PLAY_ID.exec(r.url)?.[1] || PLAY_ID.exec(r.html)?.[1])) || "";
+      }
+      return { g, info: pid ? await playDetails(pid) : null, pid };
+    }),
+  );
+  const known = rows.filter((x) => x.info);
+  const popular = (x: (typeof rows)[number]) => !!x.info && (x.info.installs >= 100_000 || x.info.ratings >= 1000);
+  // gdy Google Play w ogóle nie odpowiada, zostaje 5 najpopularniejszych rozdań wg GamerPower
+  const keep = known.length ? rows.filter(popular) : rows.slice(0, 5);
+  return keep.map(({ g, info, pid }) => {
+    const v = Number(String(g.worth || "").replace(/[^0-9.]/g, ""));
+    return {
+      id: "play-" + (pid || g.id),
+      store: "Google Play" as const,
+      title: info?.title || gpTitle(g.title),
+      dev: info?.dev || "",
+      img: info?.img || g.image || "",
+      url: pid ? `https://play.google.com/store/apps/details?id=${pid}` : g.open_giveaway_url || "https://play.google.com/store/games",
+      until: gpEnd(g.end_date),
+      normal: v > 0 && usd ? Math.round(v * usd * 100) / 100 : 0,
+    };
+  });
+}
 
 async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
   const failed: string[] = [];
@@ -625,6 +747,7 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     safe("Steam (do przetestowania)", steamTrials()),
     safe("Bety i playtesty", betas()),
   ]);
+  const play = await safe("Google Play", androidFree(usd));
   const worth = (w?: string) => {
     const v = Number(String(w || "").replace(/[^0-9.]/g, ""));
     return v > 0 && usd ? Math.round(v * usd * 100) / 100 : 0;
@@ -672,13 +795,13 @@ async function freeAll(): Promise<{ items: FreeGame[]; failed: string[] }> {
     }),
   );
   // Twórcy dla gier, których źródło ich nie podało (Kamil: każda gra ma mieć twórców)
-  const items: FreeGame[] = [...epic, ...extraEpic, ...steam, ...gog, ...extraGog, ...ea, ...trials, ...beta];
+  const items: FreeGame[] = [...epic, ...extraEpic, ...steam, ...gog, ...extraGog, ...ea, ...play, ...trials, ...beta];
   await Promise.all(
     items.filter((g) => !g.dev || !g.normal).map(async (g) => {
       const s = await steamInfo(g.title);
       if (!g.dev) g.dev = (s?.developers || []).join(", ") || (s?.publishers || []).join(", ");
       if (!g.dev) g.dev = await wikiDevs(g.title);
-      if (!g.normal && s?.price_overview) g.normal = s.price_overview.initial / 100;
+      if (!g.normal && s?.price_overview && g.store !== "Google Play") g.normal = s.price_overview.initial / 100;
     }),
   );
   const now = Date.now();
@@ -856,7 +979,13 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const s = (await get(`https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(q)}&cc=pl&l=polish`)) as { items?: SteamItem[] };
     const items = (s.items || []).filter((x) => !x.type || x.type === "app").slice(0, 5);
-    const gg = await ggdeals(items.slice(0, 2).map((x) => x.id));
+    const [gg, ends] = await Promise.all([
+      ggdeals(items.slice(0, 2).map((x) => x.id)),
+      steamEnds(items.filter((x) => x.price && x.price.initial > x.price.final).map((x) => x.id)),
+    ]);
+    // promocja dnia (Daily Deal) bywa bez daty w API: licznik ze strony gry
+    const noEnd = items.filter((x) => x.price && x.price.initial > x.price.final && !ends[x.id]).slice(0, 2);
+    (await Promise.all(noEnd.map((x) => steamEnd(x.id)))).forEach((e, i) => { if (e > Date.now()) ends[noEnd[i].id] = e; });
     const results = await Promise.all(
       items.map(async (x, i) => ({
         title: x.name,
@@ -869,6 +998,7 @@ export async function GET(request: Request): Promise<Response> {
               discount: x.price.initial > x.price.final ? Math.round((1 - x.price.final / x.price.initial) * 100) : 0,
               currency: x.price.currency,
               url: `https://store.steampowered.com/app/${x.id}/`,
+              ...(ends[x.id] ? { until: ends[x.id] } : {}),
             }
           : { final: 0, initial: 0, discount: 0, currency: "PLN", url: `https://store.steampowered.com/app/${x.id}/`, none: true },
         deals: i < 2 ? await deals(x.id) : [],

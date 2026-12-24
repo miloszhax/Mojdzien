@@ -46,7 +46,18 @@ export default defineSchema({
   lists: defineTable({
     owner: v.string(),
     name: v.string(),
-    items: v.array(v.object({ id: v.string(), t: v.string(), got: v.boolean(), created: v.number() })),
+    // pid/pk/cp: pozycja połączona z produktem z Cen (Kamil 2026-12-20); cp = konkretny model i najniższa cena dla wszystkich członków
+    items: v.array(
+      v.object({
+        id: v.string(),
+        t: v.string(),
+        got: v.boolean(),
+        created: v.number(),
+        pid: v.optional(v.string()),
+        pk: v.optional(v.string()),
+        cp: v.optional(v.object({ n: v.string(), img: v.string(), s: v.string(), p: v.number(), d: v.optional(v.number()), u: v.string() })),
+      }),
+    ),
     updated: v.number(),
   }),
   listMembers: defineTable({

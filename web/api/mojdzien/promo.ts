@@ -57,7 +57,7 @@ export function cleanShops(v: unknown): string[] | null {
  * GET ?ceny=<produkt> zwraca {offers:[{t,s,p,d,u,img}]}: t tytuł, s sklep, p cena, d dostawa
  * (0 = darmowa, null = nieznana), u link. Wynik trzyma CDN Vercela 12 h, żeby oszczędzać limit.
  */
-type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string; op?: number; n?: number };
+type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string; op?: number; n?: number; e?: number };
 
 /** Ile sztuk zostało, gdy sklep to podaje („Zostały 3 szt.”, „Only 2 left”, „Ostatnia sztuka”). Kamil 2026-12-17. */
 export function parseStock(v: unknown): number | undefined {
@@ -240,6 +240,20 @@ export function hasModel(q: string, title: string): boolean {
   return need.every((w) => unitOk(w, tset));
 }
 
+/* Kamil 2026-12-20 („wpisałem bezprzewodowy, a wysyła mnie do przewodowych”): nazwa z „bezprzewodowy/wireless”
+ * nie może dostać oferty „przewodowy/wired” (i odwrotnie). Tytuł z obiema wersjami („Bluetooth/USB”, „przewodowy i
+ * bezprzewodowy”) zostaje. „bezprzewodowy” zawiera „przewodow”, więc przewodowy liczymy tylko jako osobne słowo. */
+const WIRELESS_RE = /wireless|bezprzewod|bluetooth|2[.,]4\s?ghz/;
+const WIRED_RE = /(^|[^a-z])(wired|przewodow\w*)([^a-z]|$)/;
+export function wireClash(name: string, title: string): boolean {
+  const n = fold(name), t = fold(title);
+  const nWl = WIRELESS_RE.test(n), nWd = WIRED_RE.test(n);
+  const tWl = WIRELESS_RE.test(t), tWd = WIRED_RE.test(t);
+  if (nWl && !nWd) return tWd && !tWl;
+  if (nWd && !nWl) return tWl && !tWd;
+  return false;
+}
+
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
 export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" = "price", limit = 8): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
@@ -250,7 +264,7 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     const t = typeof o.title === "string" ? o.title.slice(0, 160) : "";
     const p = typeof o.extracted_price === "number" ? o.extracted_price : NaN;
     const u = typeof o.product_link === "string" ? o.product_link : typeof o.link === "string" ? o.link : "";
-    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t)) continue;
+    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t) || wireClash(q, t)) continue;
     if (typeof o.source === "string" && /[\u3040-\u9fff\uac00-\ud7af]/.test(o.source)) continue; // sklepy z Azji
     const ft = fold(t);
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
@@ -348,13 +362,75 @@ export function stockFromHtml(html: string): number | undefined {
   const n = m ? +m[1] : 0;
   return n > 0 && n < 50 ? n : undefined;
 }
+/* Kamil 2026-12-20: „Jak są promocje w cenach, to pisz do kiedy one są”. Google Zakupy daty końca nie podają,
+ * więc szukamy jej w opisie oferty i na stronie sklepu: napis „Promocja trwa do 24.12.2026” albo JSON-LD priceValidUntil
+ * (ten tylko przy promocji i najwyżej 62 dni naprzód, bo sklepy wpisują tam też daty „na zapas”, np. koniec przyszłego roku).
+ * Zwraca koniec promocji w ms (sama data = 23:59 tego dnia w Polsce). */
+const MONTHS = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paz", "lis", "gru"];
+function warsawEnd(y: number, m: number, d: number, hh = 23, mm = 59): number {
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31 && hh >= 0 && hh < 24 && mm >= 0 && mm < 60)) return NaN;
+  const utc = Date.UTC(y, m - 1, d, hh, mm);
+  if (new Date(utc).getUTCDate() !== d) return NaN;
+  // przesunięcie strefy Warszawy w tym dniu (zima +1 h, lato +2 h)
+  const wh = +new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", hourCycle: "h23" }).format(new Date(utc));
+  const off = (wh - hh + 24) % 24;
+  return utc - off * 3600_000;
+}
+function okEnd(ms: number, now: number, maxDays: number): number | undefined {
+  return Number.isFinite(ms) && ms > now - 3600_000 && ms < now + maxDays * 864e5 ? ms : undefined;
+}
+const DATE_RE = String.raw`(\d{4})-(\d{1,2})-(\d{1,2})|(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?|(\d{1,2})\s+([a-z]{3,12})\.?(?:\s+(\d{4}))?`;
+const PROMO_END = new RegExp(
+  String.raw`\b(?:promocj\w*|wyprzedaz\w*|rabat\w*|obnizk\w*|okazj\w*|cena promocyjna|oferta specjalna|oferta wazna|cena obowiazuje|deal|sale)\b` +
+    String.raw`(?:(?!dostaw|wysyl|zamow|odbior|zwrot)[^.;!?]){0,40}?` +
+    String.raw`(?:\bdo\b|\buntil\b|\bends?\b|konczy sie)\s*:?\s*(?:dnia\s*)?(?:` + DATE_RE + String.raw`)(?:,?\s*(?:godz\.?\s*)?(\d{1,2}):(\d{2}))?`,
+  "g",
+);
+export function promoEnd(text: string, now = Date.now()): number | undefined {
+  const t = fold(text).replace(/\s+/g, " ");
+  for (const m of t.matchAll(PROMO_END)) {
+    const ms = dateOf(m, now);
+    if (ms) return ms;
+  }
+  return undefined;
+}
+function dateOf(m: RegExpMatchArray, now: number): number | undefined {
+  const hh = m[10] != null ? +m[10] : 23, mm = m[11] != null ? +m[11] : 59;
+  const thisYear = +new Date(now).toLocaleDateString("sv", { timeZone: "Europe/Warsaw" }).slice(0, 4);
+  // bez roku: najbliższy taki dzień, który jeszcze nie minął
+  const pick = (mo: number, d: number, y?: number) => {
+    if (y != null) return warsawEnd(y < 100 ? 2000 + y : y, mo, d, hh, mm);
+    const a = warsawEnd(thisYear, mo, d, hh, mm);
+    return a > now - 3600_000 ? a : warsawEnd(thisYear + 1, mo, d, hh, mm);
+  };
+  let ms = NaN;
+  if (m[1]) ms = pick(+m[2], +m[3], +m[1]);
+  else if (m[4]) ms = pick(+m[5], +m[4], m[6] ? +m[6] : undefined);
+  else if (m[7]) {
+    const mo = MONTHS.indexOf(m[8].slice(0, 3)) + 1;
+    if (mo > 0) ms = pick(mo, +m[7], m[9] ? +m[9] : undefined);
+  }
+  return okEnd(ms, now, 120);
+}
+export function promoEndFromHtml(html: string, now = Date.now()): number | undefined {
+  const txt = html
+    .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/g, " ")
+    .replace(/\s+/g, " ");
+  const fromText = promoEnd(txt, now);
+  if (fromText) return fromText;
+  const v = /"priceValidUntil"\s*:\s*"(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(html);
+  if (!v) return undefined;
+  return okEnd(warsawEnd(+v[1], +v[2], +v[3], v[4] != null ? +v[4] : 23, v[5] != null ? +v[5] : 59), now, 62);
+}
 async function addPageStock(stores: Offer[]): Promise<Offer[]> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 6000);
   try {
     return await Promise.all(
       stores.map(async (o, i) => {
-        if (o.n || i >= 10) return o;
+        if ((o.n && !(o.op && !o.e)) || i >= 10) return o;
         try {
           const r = await fetch(o.u, {
             signal: ctl.signal,
@@ -367,8 +443,9 @@ async function addPageStock(stores: Offer[]): Promise<Offer[]> {
           });
           if (!r.ok || !/html/.test(r.headers.get("content-type") || "")) return o;
           const html = (await r.text()).slice(0, 1_500_000);
-          const n = stockFromHtml(html);
-          return n ? { ...o, n } : o;
+          const n = o.n || stockFromHtml(html);
+          const e = o.op && !o.e ? promoEndFromHtml(html) : o.e;
+          return { ...o, ...(n ? { n } : {}), ...(e ? { e } : {}) };
         } catch {
           return o;
         }
@@ -398,7 +475,8 @@ export function pickStores(raw: unknown[]): Offer[] {
     // cena przed promocją, gdy sklep ją podaje (Kamil 2026-12-15: pokazywać promocje)
     const op = typeof o.extracted_original_price === "number" && o.extracted_original_price > p * 1.01 && o.extracted_original_price < p * 5 ? o.extracted_original_price : undefined;
     const n = parseStock([det, tags, o.stock, o.availability, o.stock_information].flat());
-    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "", ...(op ? { op } : {}), ...(n ? { n } : {}) });
+    const e = op ? promoEnd([det, tags].join(" · ")) : undefined;
+    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "", ...(op ? { op } : {}), ...(n ? { n } : {}), ...(e ? { e } : {}) });
   }
   // jeden wpis na sklep (najtańszy), od najtańszej ceny z dostawą
   const best = new Map<string, Offer>();
@@ -483,11 +561,15 @@ async function sklepy(tok: string, name: string): Promise<Response> {
     const j = r.j as { product_results?: { stores?: unknown[] }; error?: string };
     const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : null;
     if (!raw) return json({ error: "blad" }, 502);
+    // Kamil 2026-12-20: Google potrafi podpiąć ofertę „Kontroler Xbox bezprzewodowy” pod produkt Hyperkin „Wired”;
+    // wtedy wszystkie sklepy tego produktu są złe i szukamy samą nazwą (niżej, gdy sklepów jest mniej niż 5)
+    const ptitle = typeof (j.product_results as { title?: unknown }).title === "string" ? String((j.product_results as { title?: unknown }).title) : "";
+    const wrongProduct = !!name && !!ptitle && wireClash(name, ptitle);
     // Kamil 2026-12-15: „Aerox 3 (2022) Snow” od SteelSeries to nie Wireless, a Gen 2 to inny model:
     // gdy oferta ma nazwę produktu (słowo modelu z nazwy), musi to być ten sam model i wariant
     const mw = fold(name).split(/[^a-z0-9]+/).filter((w, i, a) => /\d/.test(a[i + 1] || "") && /[a-z]{3,}/.test(w));
     const named = (t: string) => mw.some((w) => fold(t).split(/[^a-z0-9]+/).includes(w));
-    let stores = name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && (!named(o.t) || sameModel(name, o.t))) : pickStores(raw);
+    let stores = wrongProduct ? [] : name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && !wireClash(name, o.t) && (!named(o.t) || sameModel(name, o.t))) : pickStores(raw);
     if (stores.length < 5 && name) {
       try {
         const j2 = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(name), 20_000)).j as {

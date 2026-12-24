@@ -166,7 +166,22 @@ export const setPrices = internalMutation({
     }
     const next = [...P];
     next[i] = p;
-    await ctx.db.patch(d._id, { data: { ...data, prices: next }, updated: Date.now() });
+    // Kamil 2026-12-19: prezenty połączone z tym produktem (pid) dostają nową najniższą cenę (Prezenty i Daty)
+    const G = Array.isArray(data.gifts) ? data.gifts : null;
+    const val = nb ? Math.round(tot(nb) * 100) / 100 : null;
+    const mine = (g: any) => g && String(g.pid || "") === id && !g.given;
+    const gifts = G && val != null && G.some((g: any) => mine(g) && +g.price !== val) ? G.map((g: any) => (mine(g) ? { ...g, price: val } : g)) : null;
+    await ctx.db.patch(d._id, { data: { ...data, prices: next, ...(gifts ? { gifts } : {}) }, updated: Date.now() });
+    // Kamil 2026-12-20: pozycje wspólnych list zakupów połączone z tym produktem dostają nową najniższą cenę
+    if (nb) {
+      const ms = await ctx.db.query("listMembers").withIndex("by_key", (q) => q.eq("key", key)).collect();
+      for (const m of ms) {
+        const l = await ctx.db.get(m.lid);
+        if (!l || !l.items.some((x) => x.pid === id && x.pk === key)) continue;
+        const cp = { n: String(p.name || "").slice(0, 200), img: String(p.img || "").slice(0, 600), s: String(nb.s || "").slice(0, 80), p: +nb.p || 0, ...(nb.d != null ? { d: +nb.d } : {}), u: /^https?:\/\//.test(String(nb.u || "")) ? String(nb.u).slice(0, 1000) : "" };
+        await ctx.db.patch(l._id, { items: l.items.map((x) => (x.pid === id && x.pk === key ? { ...x, cp } : x)), updated: Date.now() });
+      }
+    }
     return { old: old ? { s: String(old.s || ""), t: tot(old) } : null, name: String(p.name || "") };
   },
 });

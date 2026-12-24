@@ -1,108 +1,195 @@
 {
- "updated": "2026-12-18",
+ "updated": "2026-12-24",
  "checked": {
-  "Pandora": "2026-12-18",
-  "Etam": "2026-12-18",
-  "Allegro": "2026-12-18",
-  "Zalando": "2026-12-18",
-  "x-kom": "2026-12-18",
-  "Media Expert": "2026-12-18",
-  "RTV Euro AGD": "2026-12-18",
-  "Rossmann": "2026-12-18",
-  "Empik": "2026-12-18",
-  "Decathlon": "2026-12-18",
-  "IKEA": "2026-12-18",
-  "Komputronik": "2026-12-18",
-  "Reserved": "2026-12-18",
-  "H&M": "2026-12-18",
-  "Smyk": "2026-12-18",
-  "AliExpress": "2026-12-18",
-  "Temu": "2026-12-18",
-  "Instant gaming": "2026-12-18",
-  "McDonald's": "2026-12-18",
-  "Amazon": "2026-12-18",
-  "Ceneo": "2026-12-18"
+  "Pandora": "2026-12-24",
+  "Etam": "2026-12-24",
+  "Allegro": "2026-12-24",
+  "Zalando": "2026-12-24",
+  "x-kom": "2026-12-24",
+  "Media Expert": "2026-12-24",
+  "RTV Euro AGD": "2026-12-24",
+  "Rossmann": "2026-12-24",
+  "Empik": "2026-12-24",
+  "Decathlon": "2026-12-24",
+  "IKEA": "2026-12-24",
+  "Komputronik": "2026-12-24",
+  "Reserved": "2026-12-24",
+  "H&M": "2026-12-24",
+  "Smyk": "2026-12-24",
+  "AliExpress": "2026-12-24",
+  "Temu": "2026-12-24",
+  "Instant gaming": "2026-12-24",
+  "McDonald's": "2026-12-24",
+  "Amazon": "2026-12-24",
+  "Ceneo": "2026-12-24"
  },
  "items": [
   {
-   "shop": "x-kom",
-   "what": "20 zł rabatu na całą ofertę za zapis do newslettera",
-   "exp": "2027-03-31",
-   "url": "https://www.x-kom.pl/promocje?akcja=mikolajki",
-   "added": "2026-12-15"
-  },
-  {
-   "shop": "Media Expert",
-   "what": "20% rabatu na pierwszy zakup w aplikacji (produkty promocyjne od 499 zł)",
-   "exp": "2027-01-14",
-   "url": "https://www.mediaexpert.pl/lp,k-5312-rabat-20proc-tylko-w-apce",
-   "added": "2026-12-14"
+   "shop": "Pandora",
+   "added": "2026-12-24",
+   "exp": "2026-12-27",
+   "url": "https://pl.pandora.net/pl/",
+   "what": "Pre-sale do -50% na wybrane produkty, online dla członków My Pandora"
   },
   {
    "shop": "Allegro",
-   "what": "Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)",
+   "added": "2026-12-14",
    "exp": "2026-12-31",
    "url": "https://allegro.pl/regulaminy/regulamin-promocji-kupon-75-zl-za-zalozenie-karty-allegro-pay-w-okresie-01-12-2026-r-31-12-2026-r-GRXGvkYq7FM",
-   "added": "2026-12-14"
+   "what": "Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)"
+  },
+  {
+   "shop": "Allegro",
+   "added": "2026-12-24",
+   "exp": "2027-01-31",
+   "url": "https://allegro.pl/regulaminy/regulamin-promocji-smart-na-6-miesiecy-z-allegro-klik-do-31-01-2027-k154P4PgxfA",
+   "what": "Smart! na 6 miesięcy za 1 zł po włączeniu Allegro Klik (konto w PKO BP)"
+  },
+  {
+   "shop": "x-kom",
+   "added": "2026-12-15",
+   "exp": "2027-03-31",
+   "url": "https://www.x-kom.pl/promocje?akcja=mikolajki",
+   "what": "20 zł rabatu za zapis do newslettera (zamówienie od 200 zł)"
+  },
+  {
+   "shop": "x-kom",
+   "added": "2026-12-23",
+   "exp": "2027-01-17",
+   "url": "https://www.x-kom.pl/promocje/msi-kfc",
+   "what": "MSI: zwrot 100 zł za każde 1000 zł (wybrane produkty, zakupy od 1500 zł)"
+  },
+  {
+   "shop": "x-kom",
+   "added": "2026-12-24",
+   "exp": "2027-01-03",
+   "url": "https://www.x-kom.pl/promocje/hyperx-play-together",
+   "what": "Słuchawki HyperX za 1 zł przy zakupie produktów HyperX"
+  },
+  {
+   "shop": "Media Expert",
+   "added": "2026-12-14",
+   "exp": "2027-01-14",
+   "url": "https://www.mediaexpert.pl/lp,k-5312-rabat-20proc-tylko-w-apce",
+   "what": "20% rabatu na pierwszy zakup w aplikacji (produkty promocyjne od 499 zł)"
+  },
+  {
+   "shop": "Media Expert",
+   "added": "2026-12-23",
+   "code": "R0911-311226",
+   "exp": "2026-12-31",
+   "url": "https://www.mediaexpert.pl/lp,k-5312-rabat-20proc-tylko-w-apce",
+   "what": "Niższa cena z kodem na produkty oznaczone „cena z kodem”"
+  },
+  {
+   "shop": "Media Expert",
+   "added": "2026-12-24",
+   "code": "K-5335",
+   "exp": "2026-12-31",
+   "url": "https://www.mediaexpert.pl/lp,k-5335-100zl-rabatu-w-apce",
+   "what": "100 zł rabatu w aplikacji na wybrane produkty Philips za min. 700 zł"
   },
   {
    "shop": "RTV Euro AGD",
-   "what": "Midea Days: drugi (tańszy) produkt Midea 45% taniej",
-   "code": "RKMIDEADAYSDRUGI45PR",
-   "exp": "2026-12-21",
-   "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_Drugi_45pr_taniej.pdf",
-   "added": "2026-12-14"
-  },
-  {
-   "shop": "RTV Euro AGD",
-   "what": "Midea Days: okap za 1 zł przy zakupie piekarnika i płyty Midea",
-   "code": "RKMIDEADAYSOKAPZA1ZL",
-   "exp": "2026-12-21",
-   "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin_Midea_Days_piekarnik_plyta_okap_za_1zl.pdf",
-   "added": "2026-12-14"
-  },
-  {
-   "shop": "RTV Euro AGD",
-   "what": "Płyn czyszczący Hillmann do golarki za 9,99 zł przy zakupie golarki",
+   "added": "2026-12-14",
    "code": "RKCZYHILTANI",
    "exp": "2026-12-31",
    "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin-srodek-do-czyszczenia-taniej-1226.pdf",
-   "added": "2026-12-14"
+   "what": "Płyn czyszczący Hillmann do golarki za 9,99 zł przy zakupie golarki"
   },
   {
-   "shop": "IKEA",
-   "what": "IKEA Family: -15% na zastawę, sztućce i szkło przy zakupach od 100 zł",
-   "exp": "2026-12-31",
-   "url": "https://www.ikea.com/pl/pl/offers/",
-   "added": "2026-12-14"
+   "shop": "Rossmann",
+   "added": "2026-12-24",
+   "exp": "2026-12-30",
+   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-pampers-regulamin-24-30-12-2026-1584905392209567744.pdf",
+   "what": "Online: darmowa dostawa od 69 zł za wybrane produkty Pampers"
   },
   {
-   "shop": "IKEA",
-   "what": "Oddaj i Zyskaj: 75 zł rabatu za oddanie używanych mebli (zakupy od 300 zł)",
-   "exp": "2027-01-31",
-   "url": "https://www.ikea.com/pl/pl/offers/",
-   "added": "2026-12-14"
-  },
-  {
-   "shop": "IKEA",
-   "what": "IKEA Family: 100 zł rabatu na szafę PAX po zaplanowaniu",
-   "exp": "2027-01-18",
-   "url": "https://www.ikea.com/pl/pl/offers/",
-   "added": "2026-12-17"
+   "shop": "Rossmann",
+   "added": "2026-12-24",
+   "exp": "2026-12-30",
+   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-ariel-fairy-lenor-ambi-pur-swiffer-regulamin-24-30-12-2026-1584905519296978944.pdf",
+   "what": "Online: darmowa dostawa od 50 zł za Ariel, Fairy, Lenor, Ambi Pur, Swiffer"
   },
   {
    "shop": "Empik",
-   "what": "Limitowane megakody: -100 zł przy zamówieniu od 300 zł (do wyczerpania puli)",
+   "added": "2026-12-18",
    "exp": "2026-12-27",
    "url": "https://www.empik.com/limitowane-megaokazje-z-kodem/open-100-300",
-   "added": "2026-12-18"
+   "what": "Limitowane megakody: -100 zł przy zamówieniu od 300 zł (do wyczerpania puli)"
+  },
+  {
+   "shop": "Empik",
+   "added": "2026-12-22",
+   "exp": "2027-01-04",
+   "url": "https://www.empik.com/gry-i-programy/empik-go-max",
+   "what": "Abonamenty Empik Go Max 45% taniej (do 4 stycznia, godz. 10:00)"
+  },
+  {
+   "shop": "Decathlon",
+   "added": "2026-12-20",
+   "code": "APPY50",
+   "exp": "2026-12-31",
+   "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
+   "what": "50 zł rabatu w aplikacji Decathlon przy zakupach od 300 zł"
+  },
+  {
+   "shop": "Decathlon",
+   "added": "2026-12-22",
+   "exp": "2026-12-31",
+   "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
+   "what": "Online: darmowa dostawa sprzętu fitness"
+  },
+  {
+   "shop": "Decathlon",
+   "added": "2026-12-24",
+   "code": "SUPLE",
+   "exp": "2026-12-28",
+   "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
+   "what": "Online: -10% na wybrane suplementy przy zakupie min. 2 sztuk"
+  },
+  {
+   "shop": "IKEA",
+   "added": "2026-12-14",
+   "exp": "2026-12-31",
+   "url": "https://www.ikea.com/pl/pl/offers/",
+   "what": "IKEA Family: -15% na zastawę, sztućce i szkło przy zakupach od 100 zł"
+  },
+  {
+   "shop": "IKEA",
+   "added": "2026-12-14",
+   "exp": "2027-01-31",
+   "url": "https://www.ikea.com/pl/pl/offers/",
+   "what": "Oddaj i Zyskaj: 75 zł rabatu za oddanie używanych mebli (zakupy od 300 zł)"
+  },
+  {
+   "shop": "IKEA",
+   "added": "2026-12-17",
+   "exp": "2027-01-18",
+   "url": "https://www.ikea.com/pl/pl/offers/",
+   "what": "IKEA Family: 100 zł rabatu na szafę PAX po zaplanowaniu"
   },
   {
    "shop": "Komputronik",
-   "what": "Akcesorium za 1 zł przy zakupie smartfona Samsung lub laptopa HP (salony)",
-   "exp": "2026-12-23",
-   "url": "https://www.komputronik.pl/lp/drugi-produkt-za-1zl/",
-   "added": "2026-12-18"
+   "added": "2026-12-19",
+   "code": "XMAS30",
+   "exp": "2026-12-24",
+   "url": "https://www.komputronik.pl/informacje/promocje/30-zlotych-znizki-na-zakupy-wydaj-300-zlotych-w-aplikacji/",
+   "what": "30 zł zniżki w aplikacji od 300 zł (do wyczerpania kodów)"
+  },
+  {
+   "shop": "Komputronik",
+   "added": "2026-12-23",
+   "exp": "2027-01-12",
+   "url": "https://www.komputronik.pl/informacje/promocje/wyprzedaz-w-komputronik/",
+   "what": "Wyprzedaż: wybrane produkty do 80% taniej (do wyczerpania zapasów)"
+  },
+  {
+   "shop": "Komputronik",
+   "added": "2026-12-24",
+   "exp": "2027-01-31",
+   "url": "https://www.komputronik.pl/informacje/promocje/kup-laptop-i-odbierz-40-rabatu-na-myszke/",
+   "what": "Mysz Endorfy LIV Plus 40% taniej przy zakupie laptopa"
   }
  ]
 }

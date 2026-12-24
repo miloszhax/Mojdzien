@@ -89,10 +89,12 @@ export const leave = mutation({
   },
 });
 
-// Zmiany pozycji: add / toggle / edit / remove / clear (usuń kupione).
+const cpV = v.object({ n: v.string(), img: v.string(), s: v.string(), p: v.number(), d: v.optional(v.number()), u: v.string() });
+const cpClean = (c: any) => ({ n: String(c.n).slice(0, 200), img: String(c.img).slice(0, 600), s: String(c.s).slice(0, 80), p: +c.p || 0, ...(c.d != null ? { d: +c.d } : {}), u: /^https?:\/\//.test(c.u) ? String(c.u).slice(0, 1000) : "" });
+// Zmiany pozycji: add / toggle / edit / remove / clear (usuń kupione) / link / unlink (produkt z Cen).
 export const change = mutation({
-  args: { token: v.string(), lid: v.string(), op: v.string(), id: v.optional(v.string()), t: v.optional(v.string()) },
-  handler: async (ctx, { token, lid, op, id, t }) => {
+  args: { token: v.string(), lid: v.string(), op: v.string(), id: v.optional(v.string()), t: v.optional(v.string()), pid: v.optional(v.string()), cp: v.optional(cpV) },
+  handler: async (ctx, { token, lid, op, id, t, pid, cp }) => {
     const a = await access(ctx, token, lid);
     if ("err" in a) return { ok: false, status: a.err };
     let items = a.l.items.slice();
@@ -100,7 +102,17 @@ export const change = mutation({
       const tt = clean(t || "");
       if (!tt) return { ok: false, status: 400 };
       if (items.length >= MAX_ITEMS) return { ok: false, status: 429 };
-      items.push({ id: (id || "").slice(0, 40) || "i" + Date.now().toString(36), t: tt, got: false, created: Date.now() });
+      const ln = pid && cp ? { pid: pid.slice(0, 40), pk: a.key, cp: cpClean(cp) } : {};
+      items.push({ id: (id || "").slice(0, 40) || "i" + Date.now().toString(36), t: tt, got: false, created: Date.now(), ...ln });
+    } else if (op === "link") {
+      if (!pid || !cp) return { ok: false, status: 400 };
+      items = items.map((x) => (x.id === id ? { ...x, pid: pid.slice(0, 40), pk: a.key, cp: cpClean(cp) } : x));
+    } else if (op === "unlink") {
+      items = items.map((x) => {
+        if (x.id !== id) return x;
+        const { pid: _p, pk: _k, cp: _c, ...rest } = x as any;
+        return rest;
+      });
     } else if (op === "toggle") items = items.map((x) => (x.id === id ? { ...x, got: !x.got } : x));
     else if (op === "edit") {
       const tt = clean(t || "");

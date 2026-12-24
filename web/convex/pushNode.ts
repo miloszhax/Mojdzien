@@ -157,6 +157,8 @@ export const tick = internalAction({
 // Partiami po PRICE_BATCH (czas jednej akcji Convex jest ograniczony), następna partia od razu po poprzedniej.
 // Gdy zmieni się najtańszy sklep albo cena, powiadomienie „Ceny”.
 const PRICE_BATCH = 8;
+// Kamil 2026-12-20: w powiadomieniu o promocji też do kiedy trwa (czas polski)
+const endPl = (ms: number) => new Date(ms).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw", weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const zl = (n: number) => n.toLocaleString("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " zł";
 export const pricesTick = internalAction({
   args: {},
@@ -164,9 +166,9 @@ export const pricesTick = internalAction({
     const now = Date.now();
     const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(now));
     const day = todayWarsaw(now);
-    // jednorazowe odświeżenie wszystkich obserwowanych po dodaniu liczby sztuk (Kamil 2026-12-17: „zaktualizuj teraz”; sztuki2 = liczba ze stron sklepów)
-    if ((await ctx.runQuery(internal.push.getConfig, { name: "pricesOnce" })) !== "sztuki2") {
-      await ctx.runMutation(internal.push.setConfig, { name: "pricesOnce", value: "sztuki2" });
+    // jednorazowe odświeżenie wszystkich obserwowanych po zmianie filtrów (Kamil 2026-12-17: sztuki; 2026-12-20: przewodowe ≠ bezprzewodowe)
+    if ((await ctx.runQuery(internal.push.getConfig, { name: "pricesOnce" })) !== "przewod1") {
+      await ctx.runMutation(internal.push.setConfig, { name: "pricesOnce", value: "przewod1" });
       await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, { before: now });
       return;
     }
@@ -200,7 +202,7 @@ export const pricesBatch = internalAction({
       const keys = await vapid(ctx);
       const down = tot(nb) < o.t - 0.5;
       const title = "💰 Ceny: " + (down ? "taniej " : "zmiana ") + res.name.slice(0, 60);
-      const body = zl(tot(nb)) + " w " + (nb.s || "sklepie") + " (było " + zl(o.t) + (o.s && o.s !== nb.s ? " w " + o.s : "") + ")";
+      const body = zl(tot(nb)) + " w " + (nb.s || "sklepie") + " (było " + zl(o.t) + (o.s && o.s !== nb.s ? " w " + o.s : "") + ")" + (nb.op > nb.p && nb.e > Date.now() ? " · promocja do " + endPl(nb.e) : "");
       for (const s of subs) await send(ctx, keys, s, { title, body, tag: "c-" + it.id, url: "/#ceny" });
       console.log("ceny push", it.key, it.id);
     }
@@ -241,9 +243,11 @@ export const freeTick = internalAction({
     const body = fresh.length === 1
       ? g0.store + (g0.normal > 0 ? " · zwykle " + zl(g0.normal) : "") + (g0.until ? " · do " + day(g0.until) : "")
       : fresh.slice(0, 4).map((g) => g.title + " (" + g.store + ")").join(", ").slice(0, 180);
+    // Kamil 2026-12-19: przy darmowej grze jej grafika (pierwsza gra z obrazkiem)
+    const image = String((fresh.find((g) => /^https:\/\//.test(String(g.img || ""))) || {}).img || "").slice(0, 500);
     for (const k of keysP) {
       const subs = await ctx.runQuery(internal.push.subsFor, { key: k });
-      for (const s of subs) await send(ctx, keys, s, { title, body, tag: "free-" + g0.id, url: "/#gry" });
+      for (const s of subs) await send(ctx, keys, s, { title, body, tag: "free-" + g0.id, url: "/#gry", ...(image ? { image } : {}) });
     }
     console.log("darmowe push", fresh.map((g) => g.id).join(","));
   },
@@ -278,7 +282,7 @@ export const gamesTick = internalAction({
       let seen: Record<string, number> = {};
       try { seen = raw ? JSON.parse(raw) : {}; } catch { seen = {}; }
       const next: Record<string, number> = {};
-      const hits: { title: string; disc: number; steam: number; min: number; store: string; off: number }[] = [];
+      const hits: { title: string; disc: number; steam: number; min: number; store: string; off: number; until: number }[] = [];
       for (const g of p.games) {
         const q = px[String(g.sid)];
         if (!q) { if (seen[g.id]) next[g.id] = seen[g.id]; continue; }
@@ -289,7 +293,7 @@ export const gamesTick = internalAction({
         const reg = st.final / (1 - Math.min(st.discount, 99) / 100);
         next[g.id] = seen[g.id] && seen[g.id] <= min ? seen[g.id] : min;
         if (seen[g.id] && min > seen[g.id] - 0.5) continue; // już powiadomione, cena nie spadła
-        hits.push({ title: g.title, disc: st.discount, steam: st.final, min, store: best ? String(best.store) : "Steam", off: Math.round((1 - min / reg) * 100) });
+        hits.push({ title: g.title, disc: st.discount, steam: st.final, min, store: best ? String(best.store) : "Steam", off: Math.round((1 - min / reg) * 100), until: Number(st.until) || 0 });
       }
       await ctx.runMutation(internal.push.setConfig, { name, value: JSON.stringify(next) });
       if (!hits.length) continue;
@@ -300,7 +304,7 @@ export const gamesTick = internalAction({
       const h = hits[0];
       const title = hits.length === 1 ? "🔥 Promocja: " + h.title + " −" + h.disc + "%" : "🔥 " + hits.length + " gry z „Chcę kupić” w promocji";
       const body = hits.length === 1
-        ? "Steam " + zl(h.steam) + (h.store !== "Steam" ? " · najtaniej " + zl(h.min) + " (" + h.store + ")" : "")
+        ? "Steam " + zl(h.steam) + (h.store !== "Steam" ? " · najtaniej " + zl(h.min) + " (" + h.store + ")" : "") + (h.until ? " · do " + endPl(h.until) : "")
         : hits.slice(0, 5).map((x) => x.title + " −" + x.disc + "%").join(", ").slice(0, 180);
       for (const s of subs) await send(ctx, keys, s, { title, body, tag: "gp-" + p.key, url: "/#gry" });
       console.log("gry promo push", p.key, hits.length);

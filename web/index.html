@@ -3135,9 +3135,9 @@ var flSzOpen=new Set(),flSeOpen=new Set();
 var flEpC={};
 function flEpLoad(f){const k=f.id;if(flEpC[k]||!grWeb())return;flEpC[k]={st:'load'};
  const sp=new URLSearchParams({ep:'1',t:f.title||'',o:f.original||'',y:f.year||'',s:'1'});
- fetch('/api/mojdzien/filminfo?v=12&'+sp).then(r=>r.ok?r.json():Promise.reject()).then(j=>{flEpC[k]={st:'ok',list:j&&j.list&&typeof j.list==='object'?j.list:{}}}).catch(()=>{flEpC[k]={st:'err'}}).then(()=>renderFilms())}
+ fetch('/api/mojdzien/filminfo?v=13&'+sp).then(r=>r.ok?r.json():Promise.reject()).then(j=>{flEpC[k]={st:'ok',list:j&&j.list&&typeof j.list==='object'?j.list:{}}}).catch(()=>{flEpC[k]={st:'err'}}).then(()=>renderFilms())}
 function flEpsHtml(f,s,c){const W=flSeW(f,s),C=flEpC[f.id],L=C&&C.st==='ok'&&Array.isArray(C.list[s])?C.list[s].filter(x=>Array.isArray(x)&&+x[0]>0):[];
- if(L.length)return`<div class="flEpL">${L.map(([n,nm,m])=>`<button type="button" data-ep="${s}:${+n}" aria-pressed="${W.includes(+n)}"><span class="flEpK">${W.includes(+n)?'✓':''}</span><span class="flEpN">${+n}. ${esc(nm||'Odcinek '+n)}</span>${+m>0?`<small>${esc(flTime(+m))}</small>`:''}</button>`).join('')}</div>`;
+ if(L.length)return`<div class="flEpL">${L.map(([n,nm,m,ok])=>`<button type="button" data-ep="${s}:${+n}" aria-pressed="${W.includes(+n)}"><span class="flEpK">${W.includes(+n)?'✓':''}</span><span class="flEpN">${+n}. ${esc(nm||'Odcinek '+n)}</span>${+m>0?`<small>${ok?'ok. ':''}${esc(flTime(+m))}</small>`:''}</button>`).join('')}</div>`;
  return(C&&C.st==='load'?'<div class="flEpI"><small>Wczytuję nazwy odcinków…</small></div>':'')+`<div class="flEps">${Array.from({length:c},(_,j)=>`<button type="button" data-ep="${s}:${j+1}" aria-pressed="${W.includes(j+1)}">${j+1}</button>`).join('')}</div>`}
 function flSeList(f){const E=Array.isArray(f.eps)?f.eps:[],n=Math.min(60,Math.max(+f.seasons||0,E.length));return Array.from({length:n},(_,i)=>+E[i]||0)}
 const flSeW=(f,s)=>Array.isArray(f.we&&f.we[s])?f.we[s]:[];

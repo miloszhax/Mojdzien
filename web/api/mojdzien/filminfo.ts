@@ -60,19 +60,69 @@ async function tvShow(name: string, year: string): Promise<any> {
   return show?.id ? show : null;
 }
 
-/** Kamil 2026-12-19: po rozwinięciu sezonu nazwa i długość każdego odcinka. { "1": [[nr, nazwa, minuty], ...] } */
-async function tvEpisodes(names: string[], year: string): Promise<Record<string, [number, string, number][]> | null> {
+/** „44 min”, „1h 5min”, „1 h” → minuty. */
+function minutes(s: unknown): number {
+  const x = String(s ?? "").toLowerCase();
+  const h = Number((/(\d+)\s*h/.exec(x) || [])[1]) || 0;
+  const m = Number((/(\d+)\s*m/.exec(x) || [])[1]) || (h ? 0 : Number((/^\s*(\d+)\s*$/.exec(x) || [])[1]) || 0);
+  const v = h * 60 + m;
+  return v > 0 && v < 1000 ? v : 0;
+}
+
+/** Typowa długość odcinka bez reklam (IMDb przez Cinemeta). 0 = serial bez podanej długości; błąd sieci leci dalej. */
+async function typicalRuntime(imdb: string, names: string[], year: string): Promise<number> {
+  let id = /^tt\d+$/.test(imdb) ? imdb : "";
+  for (const n of id ? [] : names) {
+    const want = norm(n);
+    if (!want) continue;
+    const d = await getJson(`${CM}/catalog/series/top/search=${encodeURIComponent(n)}.json`);
+    const m = ((d?.metas ?? []) as any[]).find((x) => norm(String(x?.name || "")) === want && (!year || String(x?.releaseInfo || x?.year || "").startsWith(year)));
+    id = String(m?.imdb_id || m?.id || "");
+    if (/^tt\d+$/.test(id)) break;
+    id = "";
+  }
+  return id ? minutes((await getJson(`${CM}/meta/series/${id}.json`))?.meta?.runtime) : 0;
+}
+
+/**
+ * Kamil 2026-12-25 („wpisuj tu minuty i godziny”): TVmaze przy serialach z telewizji podaje pasmo w ramówce razem
+ * z reklamami (The Rookie: wszędzie 60 min, a odcinek ma ok. 44). Przeliczamy je według typowej długości z IMDb;
+ * podwójny odcinek dostaje odpowiednio więcej. Wynik jest przybliżony (true), więc aplikacja pisze „ok.”.
+ */
+function realRuntime(slot: number, usual: number, typical: number): [number, boolean] {
+  if (!slot || !usual || !typical || typical >= usual || typical < usual / 2) return [slot, false];
+  if (slot <= typical * 1.1) return [slot, false]; // już dokładny czas
+  return [Math.round((slot * typical) / usual), true];
+}
+
+/** Kamil 2026-12-19: po rozwinięciu sezonu nazwa i długość każdego odcinka. { "1": [[nr, nazwa, minuty, 1 = czas przybliżony], ...] } */
+type Ep = [number, string, number, 1?];
+async function tvEpisodes(names: string[], year: string): Promise<{ list: Record<string, Ep[]>; full: boolean } | null> {
   for (const n of names) {
     const show = await tvShow(n, year).catch(() => null);
     if (!show) continue;
-    const out: Record<string, [number, string, number][]> = {};
+    const out: Record<string, Ep[]> = {};
     for (const e of ((await getJson(`https://api.tvmaze.com/shows/${show.id}/episodes`)) ?? []) as any[]) {
       const sn = Number(e?.season);
       const nr = Number(e?.number);
       if (!(sn > 0) || !(nr > 0)) continue; // odcinki specjalne bez numeru pomijamy
       (out[sn] ||= []).push([nr, String(e?.name || "").slice(0, 150), Math.max(0, Math.min(999, Number(e?.runtime ?? show.averageRuntime) || 0))]);
     }
-    return out;
+    const all = Object.values(out).flat();
+    const cnt = new Map<number, number>();
+    for (const e of all) if (e[2]) cnt.set(e[2], (cnt.get(e[2]) || 0) + 1);
+    const usual = [...cnt].sort((a, b) => b[1] - a[1])[0]?.[0] || 0;
+    // serwisy streamingowe mają w TVmaze zwykle prawdziwe czasy; równe dla wszystkich odcinków to znów tylko zaokrąglenie
+    let full = true;
+    if (usual && (show.network || cnt.size === 1)) {
+      const typical = await typicalRuntime(String(show.externals?.imdb || ""), names, year).catch(() => ((full = false), 0));
+      for (const e of all) {
+        const [m, approx] = realRuntime(e[2], usual, typical);
+        e[2] = m;
+        if (approx) e[3] = 1;
+      }
+    }
+    return { list: out, full };
   }
   return null;
 }
@@ -292,8 +342,8 @@ export async function GET(req: Request): Promise<Response> {
   if (!t && !o) return json({ img: "", ratings: {} }, 400);
   if (u.get("ep") === "1") {
     try {
-      const list = await tvEpisodes([...new Set([o, t, t.split(/\s*[:–—]\s*/)[0]].filter(Boolean))], y);
-      return json({ list: list || {} }, 200, !list);
+      const r = await tvEpisodes([...new Set([o, t, t.split(/\s*[:–—]\s*/)[0]].filter(Boolean))], y);
+      return json({ list: r?.list || {} }, 200, !r?.full);
     } catch {
       return json({ list: {} }, 502);
     }

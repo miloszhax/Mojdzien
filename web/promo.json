@@ -1,27 +1,27 @@
 {
- "updated": "2026-12-24",
+ "updated": "2026-12-25",
  "checked": {
-  "Pandora": "2026-12-24",
-  "Etam": "2026-12-24",
-  "Allegro": "2026-12-24",
-  "Zalando": "2026-12-24",
-  "x-kom": "2026-12-24",
-  "Media Expert": "2026-12-24",
-  "RTV Euro AGD": "2026-12-24",
-  "Rossmann": "2026-12-24",
-  "Empik": "2026-12-24",
-  "Decathlon": "2026-12-24",
-  "IKEA": "2026-12-24",
-  "Komputronik": "2026-12-24",
-  "Reserved": "2026-12-24",
-  "H&M": "2026-12-24",
-  "Smyk": "2026-12-24",
-  "AliExpress": "2026-12-24",
-  "Temu": "2026-12-24",
-  "Instant gaming": "2026-12-24",
-  "McDonald's": "2026-12-24",
-  "Amazon": "2026-12-24",
-  "Ceneo": "2026-12-24"
+  "Pandora": "2026-12-25",
+  "Etam": "2026-12-25",
+  "Allegro": "2026-12-25",
+  "Zalando": "2026-12-25",
+  "x-kom": "2026-12-25",
+  "Media Expert": "2026-12-25",
+  "RTV Euro AGD": "2026-12-25",
+  "Rossmann": "2026-12-25",
+  "Empik": "2026-12-25",
+  "Decathlon": "2026-12-25",
+  "IKEA": "2026-12-25",
+  "Komputronik": "2026-12-25",
+  "Reserved": "2026-12-25",
+  "H&M": "2026-12-25",
+  "Smyk": "2026-12-25",
+  "AliExpress": "2026-12-25",
+  "Temu": "2026-12-25",
+  "Instant gaming": "2026-12-25",
+  "McDonald's": "2026-12-25",
+  "Amazon": "2026-12-25",
+  "Ceneo": "2026-12-25"
  },
  "items": [
   {
@@ -75,11 +75,11 @@
   },
   {
    "shop": "Media Expert",
-   "added": "2026-12-23",
-   "code": "R0911-311226",
+   "added": "2026-12-25",
+   "code": "R2212-311226",
    "exp": "2026-12-31",
-   "url": "https://www.mediaexpert.pl/lp,k-5312-rabat-20proc-tylko-w-apce",
-   "what": "Niższa cena z kodem na produkty oznaczone „cena z kodem”"
+   "url": "https://www.mediaexpert.pl/lp,k-5335-100zl-rabatu-w-apce",
+   "what": "Niższa cena na produkty oznaczone „cena z kodem: R2212-311226”"
   },
   {
    "shop": "Media Expert",
@@ -124,6 +124,13 @@
    "exp": "2027-01-04",
    "url": "https://www.empik.com/gry-i-programy/empik-go-max",
    "what": "Abonamenty Empik Go Max 45% taniej (do 4 stycznia, godz. 10:00)"
+  },
+  {
+   "shop": "Empik",
+   "added": "2026-12-25",
+   "exp": "2027-01-27",
+   "url": "https://www.empik.com/promocje",
+   "what": "Wyprzedaż: zabawki, elektronika, gaming i kosmetyki do -70%"
   },
   {
    "shop": "Decathlon",
@@ -171,14 +178,6 @@
   },
   {
    "shop": "Komputronik",
-   "added": "2026-12-19",
-   "code": "XMAS30",
-   "exp": "2026-12-24",
-   "url": "https://www.komputronik.pl/informacje/promocje/30-zlotych-znizki-na-zakupy-wydaj-300-zlotych-w-aplikacji/",
-   "what": "30 zł zniżki w aplikacji od 300 zł (do wyczerpania kodów)"
-  },
-  {
-   "shop": "Komputronik",
    "added": "2026-12-23",
    "exp": "2027-01-12",
    "url": "https://www.komputronik.pl/informacje/promocje/wyprzedaz-w-komputronik/",
@@ -190,6 +189,13 @@
    "exp": "2027-01-31",
    "url": "https://www.komputronik.pl/informacje/promocje/kup-laptop-i-odbierz-40-rabatu-na-myszke/",
    "what": "Mysz Endorfy LIV Plus 40% taniej przy zakupie laptopa"
+  },
+  {
+   "shop": "Komputronik",
+   "added": "2026-12-25",
+   "exp": "2027-01-06",
+   "url": "https://www.komputronik.pl/informacje/promocje/promocja-lenovo-cashback/",
+   "what": "Lenovo: zwrot 60 zł za każde 500 zł przy zakupie min. 2 produktów z akcji"
   }
  ]
 }

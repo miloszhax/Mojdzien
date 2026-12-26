@@ -121,6 +121,7 @@ export const tick = internalAction({
     const now = Date.now();
     const all = await ctx.runQuery(internal.push.plan, {});
     if (!all.length) return;
+    for (const p of all) if (p.missing) await ctx.runMutation(internal.push.fillReminders, { key: p.key });
     const keys = await vapid(ctx);
     const today = todayWarsaw(now);
     for (const p of all) {
@@ -187,17 +188,29 @@ export const pricesBatch = internalAction({
   args: { before: v.optional(v.number()) },
   handler: async (ctx, { before }): Promise<void> => {
     const todo = await ctx.runQuery(internal.push.stalePrices, { max: PRICE_BATCH, before });
+    const got: { it: (typeof todo)[number]; stores: any[] }[] = [];
+    let limit = false;
     for (const it of todo) {
       let stores: any[] = [];
       try {
         const r = await fetch(SUBJECT + "/api/mojdzien/promo?sklepy=" + encodeURIComponent(it.k) + "&q=" + encodeURIComponent(it.name) + (before ? "&f=" + before : ""), { signal: AbortSignal.timeout(60_000) });
         const j: any = await r.json().catch(() => ({}));
-        if (j.error === "limit") { console.log("ceny: limit wyszukiwan"); return; }
+        if (j.error === "limit") { console.log("ceny: limit wyszukiwan"); limit = true; break; }
         stores = Array.isArray(j.stores) ? j.stores.filter((o: any) => o && typeof o.p === "number" && typeof o.u === "string") : [];
       } catch (e) {
         console.log("ceny blad", String(e).slice(0, 120));
       }
-      const res = await ctx.runMutation(internal.push.setPrices, { key: it.key, id: it.id, offers: stores.length ? stores : undefined });
+      got.push({ it, stores });
+    }
+    // zapis raz na profil, nie raz na produkt
+    const results = new Map<string, { old: { s: string; t: number } | null; name: string } | null>();
+    for (const key of new Set(got.map((g) => g.it.key))) {
+      const mine = got.filter((g) => g.it.key === key);
+      const r = await ctx.runMutation(internal.push.setPrices, { key, items: mine.map((g) => ({ id: g.it.id, offers: g.stores.length ? g.stores : undefined })) });
+      mine.forEach((g, i) => results.set(key + "\n" + g.it.id, r[i]));
+    }
+    for (const { it, stores } of got) {
+      const res = results.get(it.key + "\n" + it.id);
       if (!res || !stores.length) continue;
       const tot = (o: any) => o.p + (o.d || 0);
       const nb = [...stores].sort((a, b) => tot(a) - tot(b))[0];
@@ -212,7 +225,7 @@ export const pricesBatch = internalAction({
       for (const s of subs) await send(ctx, keys, s, { title, body, tag: "c-" + it.id, url: "/#ceny" });
       console.log("ceny push", it.key, it.id);
     }
-    if (todo.length >= PRICE_BATCH) await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, { before });
+    if (!limit && todo.length >= PRICE_BATCH) await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, { before });
   },
 });
 

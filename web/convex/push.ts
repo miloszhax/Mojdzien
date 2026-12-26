@@ -1,5 +1,6 @@
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { putReminders, remindersOf, type Reminders } from "./reminders";
 
 // Powiadomienia: zapis subskrypcji telefonu i pomocnicze funkcje dla pushNode.ts (wysyłka co 5 minut).
 async function keyOf(ctx: any, token: string): Promise<string | null> {
@@ -80,16 +81,26 @@ export const plan = internalQuery({
     const keys = [...new Set(subs.map((s) => s.key))];
     const out = [];
     for (const key of keys) {
-      const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
-      const data = (d?.data || {}) as any;
+      const r = await ctx.db.query("reminders").withIndex("by_key", (q) => q.eq("key", key)).unique();
+      // profil sprzed tabeli reminders: pierwszy raz z pełnych wpisów, tick zaraz uzupełni kopię (fillReminders)
+      const rem = r
+        ? (JSON.parse(r.json) as Reminders)
+        : remindersOf((await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique())?.data);
       out.push({
         key,
+        missing: !r,
         subs: subs.filter((s) => s.key === key).map((s) => ({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth })),
-        tasks: (Array.isArray(data.tasks) ? data.tasks : []).filter((t: any) => t && !t.done && t.date && t.time).map((t: any) => ({ id: String(t.id), t: String(t.t || ""), date: String(t.date), time: String(t.time) })),
-        dates: (Array.isArray(data.dates) ? data.dates : []).filter((x: any) => x && !x.ov).map((x: any) => ({ id: String(x.id), name: String(x.name || ""), date: String(x.date || ""), yearly: !!x.yearly, monthly: !!x.monthly, weekly: !!x.weekly })),
+        ...rem,
       });
     }
     return out;
+  },
+});
+export const fillReminders = internalMutation({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) => {
+    const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    if (d) await putReminders(ctx, key, d.data);
   },
 });
 export const sentAlready = internalQuery({
@@ -144,45 +155,50 @@ export const subsFor = internalQuery({
   handler: async (ctx, { key }) =>
     (await ctx.db.query("pushSubs").withIndex("by_key", (q) => q.eq("key", key)).collect()).map((s) => ({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth })),
 });
-// Zapisuje nowe oferty i zwraca poprzednią najtańszą (do porównania).
+// Zapisuje nowe oferty (kilka produktów jednego profilu jednym zapisem, bo każdy zapis przepisuje wszystkie wpisy)
+// i zwraca dla każdego poprzednią najtańszą (do porównania); null = produktu już nie ma.
 export const setPrices = internalMutation({
-  args: { key: v.string(), id: v.string(), offers: v.optional(v.array(v.any())) },
-  handler: async (ctx, { key, id, offers }) => {
+  args: { key: v.string(), items: v.array(v.object({ id: v.string(), offers: v.optional(v.array(v.any())) })) },
+  handler: async (ctx, { key, items }) => {
     const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
     const data = (d?.data || {}) as any;
-    const P = Array.isArray(data.prices) ? data.prices : [];
-    const i = P.findIndex((p: any) => p && String(p.id) === id);
-    if (!d || i < 0) return null;
+    const next = Array.isArray(data.prices) ? [...data.prices] : [];
+    let gifts: any[] | null = Array.isArray(data.gifts) ? data.gifts : null;
     const tot = (o: any) => (+o.p || 0) + (+o.d || 0);
     const best = (L: any[]) => (Array.isArray(L) ? [...L].sort((a, b) => tot(a) - tot(b))[0] : null) || null;
-    const old = best(P[i].offers);
-    const p = { ...P[i], chk: Date.now(), ...(offers && offers.length ? { offers: offers.slice(0, 10) } : {}) };
-    // historia najniższej ceny, jeden wpis na dzień (do „Taniej niż zwykle”)
-    const nb = best(p.offers);
-    if (nb) {
-      const day = new Date().toLocaleDateString("sv", { timeZone: "Europe/Warsaw" });
-      const h = (Array.isArray(p.h) ? p.h : []).filter((e: any) => Array.isArray(e) && e[0] !== day);
-      p.h = [...h, [day, Math.round(tot(nb) * 100) / 100]].slice(-60);
+    const day = new Date().toLocaleDateString("sv", { timeZone: "Europe/Warsaw" });
+    const out: ({ old: { s: string; t: number } | null; name: string } | null)[] = [];
+    const cps: { id: string; cp: any }[] = [];
+    for (const { id, offers } of items) {
+      const i = next.findIndex((p: any) => p && String(p.id) === id);
+      if (!d || i < 0) { out.push(null); continue; }
+      const old = best(next[i].offers);
+      const p = { ...next[i], chk: Date.now(), ...(offers && offers.length ? { offers: offers.slice(0, 10) } : {}) };
+      // historia najniższej ceny, jeden wpis na dzień (do „Taniej niż zwykle”)
+      const nb = best(p.offers);
+      if (nb) {
+        const h = (Array.isArray(p.h) ? p.h : []).filter((e: any) => Array.isArray(e) && e[0] !== day);
+        p.h = [...h, [day, Math.round(tot(nb) * 100) / 100]].slice(-60);
+        // Kamil 2026-12-19: prezenty połączone z tym produktem (pid) dostają nową najniższą cenę (Prezenty i Daty)
+        const val = Math.round(tot(nb) * 100) / 100;
+        if (gifts) gifts = gifts.map((g: any) => (g && String(g.pid || "") === id && !g.given && +g.price !== val ? { ...g, price: val } : g));
+        cps.push({ id, cp: { n: String(p.name || "").slice(0, 200), img: String(p.img || "").slice(0, 600), s: String(nb.s || "").slice(0, 80), p: +nb.p || 0, ...(nb.d != null ? { d: +nb.d } : {}), u: /^https?:\/\//.test(String(nb.u || "")) ? String(nb.u).slice(0, 1000) : "" } });
+      }
+      next[i] = p;
+      out.push({ old: old ? { s: String(old.s || ""), t: tot(old) } : null, name: String(p.name || "") });
     }
-    const next = [...P];
-    next[i] = p;
-    // Kamil 2026-12-19: prezenty połączone z tym produktem (pid) dostają nową najniższą cenę (Prezenty i Daty)
-    const G = Array.isArray(data.gifts) ? data.gifts : null;
-    const val = nb ? Math.round(tot(nb) * 100) / 100 : null;
-    const mine = (g: any) => g && String(g.pid || "") === id && !g.given;
-    const gifts = G && val != null && G.some((g: any) => mine(g) && +g.price !== val) ? G.map((g: any) => (mine(g) ? { ...g, price: val } : g)) : null;
-    await ctx.db.patch(d._id, { data: { ...data, prices: next, ...(gifts ? { gifts } : {}) }, updated: Date.now() });
+    if (d && out.some((x) => x)) await ctx.db.patch(d._id, { data: { ...data, prices: next, ...(gifts ? { gifts } : {}) }, updated: Date.now() });
     // Kamil 2026-12-20: pozycje wspólnych list zakupów połączone z tym produktem dostają nową najniższą cenę
-    if (nb) {
+    if (cps.length) {
       const ms = await ctx.db.query("listMembers").withIndex("by_key", (q) => q.eq("key", key)).collect();
       for (const m of ms) {
         const l = await ctx.db.get(m.lid);
-        if (!l || !l.items.some((x) => x.pid === id && x.pk === key)) continue;
-        const cp = { n: String(p.name || "").slice(0, 200), img: String(p.img || "").slice(0, 600), s: String(nb.s || "").slice(0, 80), p: +nb.p || 0, ...(nb.d != null ? { d: +nb.d } : {}), u: /^https?:\/\//.test(String(nb.u || "")) ? String(nb.u).slice(0, 1000) : "" };
-        await ctx.db.patch(l._id, { items: l.items.map((x) => (x.pid === id && x.pk === key ? { ...x, cp } : x)), updated: Date.now() });
+        const cpOf = (x: { pid?: string; pk?: string }) => (x.pk === key ? cps.find((c) => c.id === x.pid)?.cp : undefined);
+        if (!l || !l.items.some((x) => cpOf(x))) continue;
+        await ctx.db.patch(l._id, { items: l.items.map((x) => { const cp = cpOf(x); return cp ? { ...x, cp } : x; }), updated: Date.now() });
       }
     }
-    return { old: old ? { s: String(old.s || ""), t: tot(old) } : null, name: String(p.name || "") };
+    return out;
   },
 });
 export const setConfig = internalMutation({

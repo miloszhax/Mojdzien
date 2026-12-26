@@ -1,6 +1,7 @@
 import { internalMutation, internalQuery, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { putReminders, remindersOf, type Reminders } from "./reminders";
+import type { Reminders } from "./reminders";
+import { migrate, readPart, writeParts } from "./parts";
 
 // Powiadomienia: zapis subskrypcji telefonu i pomocnicze funkcje dla pushNode.ts (wysyłka co 5 minut).
 async function keyOf(ctx: any, token: string): Promise<string | null> {
@@ -82,13 +83,9 @@ export const plan = internalQuery({
     const out = [];
     for (const key of keys) {
       const r = await ctx.db.query("reminders").withIndex("by_key", (q) => q.eq("key", key)).unique();
-      // profil sprzed tabeli reminders: pierwszy raz z pełnych wpisów, tick zaraz uzupełni kopię (fillReminders)
-      const rem = r
-        ? (JSON.parse(r.json) as Reminders)
-        : remindersOf((await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique())?.data);
+      const rem: Reminders = r ? JSON.parse(r.json) : { tasks: [], dates: [] };
       out.push({
         key,
-        missing: !r,
         subs: subs.filter((s) => s.key === key).map((s) => ({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth })),
         ...rem,
       });
@@ -96,11 +93,11 @@ export const plan = internalQuery({
     return out;
   },
 });
-export const fillReminders = internalMutation({
-  args: { key: v.string() },
-  handler: async (ctx, { key }) => {
-    const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
-    if (d) await putReminders(ctx, key, d.data);
+// Profile w starym formacie (jeden duży dokument) przenosi do parts; potem tabela data jest pusta.
+export const migrateLegacy = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    for (const d of await ctx.db.query("data").take(5)) await migrate(ctx, d.key);
   },
 });
 export const sentAlready = internalQuery({
@@ -137,11 +134,11 @@ const PRICE_EVERY = 20 * 3600e3; // raz dziennie (Kamil 2026-12-15: codziennie o
 export const stalePrices = internalQuery({
   args: { max: v.number(), before: v.optional(v.number()) },
   handler: async (ctx, { max, before }) => {
-    const docs = await ctx.db.query("data").collect();
+    const docs = await ctx.db.query("parts").withIndex("by_kind", (q) => q.eq("kind", "prices")).collect();
     const now = Date.now();
     const out: { key: string; id: string; name: string; k: string; chk: number }[] = [];
     for (const d of docs) {
-      const P = (d.data as any)?.prices;
+      const P = d.items;
       if (!Array.isArray(P)) continue;
       for (const p of P)
         if (p && !p.bought && typeof p.k === "string" && p.k && typeof p.name === "string" && (+p.chk || 0) <= (before ?? now - PRICE_EVERY))
@@ -160,10 +157,8 @@ export const subsFor = internalQuery({
 export const setPrices = internalMutation({
   args: { key: v.string(), items: v.array(v.object({ id: v.string(), offers: v.optional(v.array(v.any())) })) },
   handler: async (ctx, { key, items }) => {
-    const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
-    const data = (d?.data || {}) as any;
-    const next = Array.isArray(data.prices) ? [...data.prices] : [];
-    let gifts: any[] | null = Array.isArray(data.gifts) ? data.gifts : null;
+    const next = [...(await readPart(ctx, key, "prices"))];
+    let gifts = await readPart(ctx, key, "gifts");
     const tot = (o: any) => (+o.p || 0) + (+o.d || 0);
     const best = (L: any[]) => (Array.isArray(L) ? [...L].sort((a, b) => tot(a) - tot(b))[0] : null) || null;
     const day = new Date().toLocaleDateString("sv", { timeZone: "Europe/Warsaw" });
@@ -171,7 +166,7 @@ export const setPrices = internalMutation({
     const cps: { id: string; cp: any }[] = [];
     for (const { id, offers } of items) {
       const i = next.findIndex((p: any) => p && String(p.id) === id);
-      if (!d || i < 0) { out.push(null); continue; }
+      if (i < 0) { out.push(null); continue; }
       const old = best(next[i].offers);
       const p = { ...next[i], chk: Date.now(), ...(offers && offers.length ? { offers: offers.slice(0, 10) } : {}) };
       // historia najniższej ceny, jeden wpis na dzień (do „Taniej niż zwykle”)
@@ -181,13 +176,13 @@ export const setPrices = internalMutation({
         p.h = [...h, [day, Math.round(tot(nb) * 100) / 100]].slice(-60);
         // Kamil 2026-12-19: prezenty połączone z tym produktem (pid) dostają nową najniższą cenę (Prezenty i Daty)
         const val = Math.round(tot(nb) * 100) / 100;
-        if (gifts) gifts = gifts.map((g: any) => (g && String(g.pid || "") === id && !g.given && +g.price !== val ? { ...g, price: val } : g));
+        gifts = gifts.map((g: any) => (g && String(g.pid || "") === id && !g.given && +g.price !== val ? { ...g, price: val } : g));
         cps.push({ id, cp: { n: String(p.name || "").slice(0, 200), img: String(p.img || "").slice(0, 600), s: String(nb.s || "").slice(0, 80), p: +nb.p || 0, ...(nb.d != null ? { d: +nb.d } : {}), u: /^https?:\/\//.test(String(nb.u || "")) ? String(nb.u).slice(0, 1000) : "" } });
       }
       next[i] = p;
       out.push({ old: old ? { s: String(old.s || ""), t: tot(old) } : null, name: String(p.name || "") });
     }
-    if (d && out.some((x) => x)) await ctx.db.patch(d._id, { data: { ...data, prices: next, ...(gifts ? { gifts } : {}) }, updated: Date.now() });
+    if (out.some((x) => x)) await writeParts(ctx, key, { prices: next, gifts });
     // Kamil 2026-12-20: pozycje wspólnych list zakupów połączone z tym produktem dostają nową najniższą cenę
     if (cps.length) {
       const ms = await ctx.db.query("listMembers").withIndex("by_key", (q) => q.eq("key", key)).collect();
@@ -255,8 +250,7 @@ export const gameWatch = internalQuery({
     const keys = [...new Set(subs.map((s) => s.key))];
     const out: { key: string; games: { id: string; title: string; sid: number }[] }[] = [];
     for (const key of keys) {
-      const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
-      const G = Array.isArray((d?.data as any)?.games) ? (d!.data as any).games : [];
+      const G = await readPart(ctx, key, "games");
       const games: { id: string; title: string; sid: number }[] = G.filter((g: any) => g && g.buy && !g.done && (!g.launcher || g.launcher === "Steam"))
         .map((g: any): { id: string; title: string; sid: number } => {
           const m = /store\.steampowered\.com\/app\/(\d+)/.exec(String(g.price?.steam?.url || ""));
@@ -270,14 +264,14 @@ export const gameWatch = internalQuery({
   },
 });
 
-// Fortnite (Kamil 2026-12-18): obserwowane przedmioty ze sklepu Fortnite (data.fortnite) u wszystkich profili.
+// Fortnite (Kamil 2026-12-18): obserwowane przedmioty ze sklepu Fortnite (zakładka fortnite) u wszystkich profili.
 export const fnWatch = internalQuery({
   args: {},
   handler: async (ctx) => {
-    const docs = await ctx.db.query("data").collect();
+    const docs = await ctx.db.query("parts").withIndex("by_kind", (q) => q.eq("kind", "fortnite")).collect();
     const out: { key: string; items: { id: string; fid: string; name: string }[] }[] = [];
     for (const d of docs) {
-      const F = (d.data as any)?.fortnite;
+      const F = d.items;
       if (!Array.isArray(F)) continue;
       const items = F.filter((f: any) => f && typeof f.fid === "string" && f.fid).map((f: any) => ({ id: String(f.id), fid: String(f.fid).toLowerCase(), name: String(f.name || "").slice(0, 80) }));
       if (items.length) out.push({ key: d.key, items });
@@ -289,11 +283,10 @@ export const fnWatch = internalQuery({
 export const fnSet = internalMutation({
   args: { key: v.string(), day: v.string(), hits: v.any() },
   handler: async (ctx, { key, day, hits }) => {
-    const d = await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
-    const data = (d?.data || {}) as any;
-    if (!d || !Array.isArray(data.fortnite)) return;
+    const list = await readPart(ctx, key, "fortnite");
+    if (!list.length) return;
     const H = (hits || {}) as Record<string, { p: number; r: number; out: string }>;
-    const next = data.fortnite.map((f: any) => {
+    const next = list.map((f: any) => {
       if (!f || typeof f.fid !== "string") return f;
       const h = H[f.fid.toLowerCase()];
       const g = { ...f, chk: day };
@@ -301,6 +294,6 @@ export const fnSet = internalMutation({
       delete g.shop;
       return g;
     });
-    await ctx.db.patch(d._id, { data: { ...data, fortnite: next }, updated: Date.now() });
+    await writeParts(ctx, key, { fortnite: next });
   },
 });

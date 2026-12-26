@@ -1,8 +1,7 @@
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
-import { putReminders } from "./reminders";
+import { KINDS, migrate, readAll, readPart, readVers, removeAll, writeParts, type Kind } from "./parts";
 
-const KINDS = ["tasks", "shop", "habits", "codes", "logins", "dates", "debts", "films", "gifts", "wardrobe", "meals", "games", "recipes", "workouts", "prices", "routine", "fortnite"] as const;
 const MAX_DATA = 800_000;
 const MAX_FAILS = 8;
 const LOCK_MS = 15 * 60 * 1000;
@@ -49,9 +48,6 @@ async function hashPin(pin: string, salt: string): Promise<string> {
 async function profileOf(ctx: QueryCtx, key: string) {
   return await ctx.db.query("profiles").withIndex("by_key", (q) => q.eq("key", key)).unique();
 }
-async function dataOf(ctx: QueryCtx, key: string) {
-  return await ctx.db.query("data").withIndex("by_key", (q) => q.eq("key", key)).unique();
-}
 async function newSession(ctx: MutationCtx, key: string): Promise<string> {
   const token = randomHex(24);
   await ctx.db.insert("sessions", { token, key, created: Date.now() });
@@ -87,9 +83,8 @@ export const create = mutation({
     const clean = cleanData(data);
     if (JSON.stringify(clean).length > MAX_DATA) return { ok: false, status: 413 };
     await ctx.db.insert("profiles", { key, name: cleanName(name), salt, hash: await hashPin(pin, salt), fails: 0, lockUntil: 0, created: Date.now() });
-    await ctx.db.insert("data", { key, data: clean, updated: Date.now() });
-    await putReminders(ctx, key, clean);
-    return { ok: true, status: 200, name: cleanName(name), data: clean, token: await newSession(ctx, key) };
+    const vers = await writeParts(ctx, key, clean);
+    return { ok: true, status: 200, name: cleanName(name), data: clean, v: vers, token: await newSession(ctx, key) };
   },
 });
 
@@ -100,34 +95,50 @@ export const login = mutation({
     if (!key || !validPin(pin)) return { ok: false, status: 400 };
     const c = await checkPin(ctx, key, pin);
     if (!c.ok) return { ok: false, status: c.status, missing: c.status === 401 && !(await profileOf(ctx, key)) };
-    const d = await dataOf(ctx, key);
-    return { ok: true, status: 200, name: c.p.name, data: cleanData(d?.data), token: await newSession(ctx, key) };
+    await migrate(ctx, key);
+    return { ok: true, status: 200, name: c.p.name, data: await readAll(ctx, key), v: await readVers(ctx, key), token: await newSession(ctx, key) };
   },
 });
 
-/** Wpisy profilu na żywo (subskrypcja). */
+/** Wszystkie wpisy na żywo. Tylko dla stron otwartych przed podziałem na zakładki; nowe używają vers + parts. */
 export const get = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const key = await sessionKey(ctx, token);
     if (!key) return null;
-    const d = await dataOf(ctx, key);
-    return { data: cleanData(d?.data), updated: d?.updated ?? 0 };
+    return { data: await readAll(ctx, key), updated: 0 };
   },
 });
 
+/** Numery wersji zakładek (subskrypcja): telefon widzi, co się zmieniło. */
+export const vers = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const key = await sessionKey(ctx, token);
+    return key ? { v: await readVers(ctx, key) } : null;
+  },
+});
+
+/** Wybrane zakładki razem z ich wersjami. */
+export const parts = query({
+  args: { token: v.string(), kinds: v.array(v.string()) },
+  handler: async (ctx, { token, kinds }) => {
+    const key = await sessionKey(ctx, token);
+    if (!key) return null;
+    const data: Record<string, unknown[]> = {};
+    for (const k of KINDS) if (kinds.includes(k)) data[k] = await readPart(ctx, key, k as Kind);
+    return { data, v: await readVers(ctx, key) };
+  },
+});
+
+/** Zapis zmienionych zakładek; tych, których nie ma w data, nie rusza. */
 export const save = mutation({
   args: { token: v.string(), data: v.any() },
   handler: async (ctx, { token, data }) => {
     const key = await sessionKey(ctx, token);
     if (!key) return { ok: false, status: 401 };
-    const clean = cleanData(data);
-    if (JSON.stringify(clean).length > MAX_DATA) return { ok: false, status: 413 };
-    const d = await dataOf(ctx, key);
-    if (d) await ctx.db.patch(d._id, { data: clean, updated: Date.now() });
-    else await ctx.db.insert("data", { key, data: clean, updated: Date.now() });
-    await putReminders(ctx, key, clean);
-    return { ok: true, status: 200 };
+    if (JSON.stringify(data ?? {}).length > MAX_DATA) return { ok: false, status: 413 };
+    return { ok: true, status: 200, v: await writeParts(ctx, key, data) };
   },
 });
 
@@ -139,10 +150,7 @@ export const remove = mutation({
     const c = await checkPin(ctx, key, pin);
     if (!c.ok) return { ok: false, status: c.status };
     await ctx.db.delete(c.p._id);
-    const d = await dataOf(ctx, key);
-    if (d) await ctx.db.delete(d._id);
-    const rem = await ctx.db.query("reminders").withIndex("by_key", (q) => q.eq("key", key)).unique();
-    if (rem) await ctx.db.delete(rem._id);
+    await removeAll(ctx, key);
     const ss = await ctx.db.query("sessions").withIndex("by_key", (q) => q.eq("key", key)).collect();
     for (const s of ss) await ctx.db.delete(s._id);
     const sh1 = await ctx.db.query("shares").withIndex("by_from", (q) => q.eq("from", key)).collect();

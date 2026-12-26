@@ -12,6 +12,26 @@ export default defineSchema({
     lockUntil: v.number(),
     created: v.number(),
   }).index("by_key", ["key"]),
+  // Wpisy profilu, osobno dla każdej zakładki (parts.ts).
+  parts: defineTable({
+    key: v.string(),
+    kind: v.string(),
+    items: v.any(),
+    updated: v.number(),
+  })
+    .index("by_key_kind", ["key", "kind"])
+    .index("by_kind", ["kind"]),
+  // Numery wersji zakładek profilu: { tasks: 12, shop: 40, ... }.
+  vers: defineTable({
+    key: v.string(),
+    v: v.any(),
+  }).index("by_key", ["key"]),
+  // Stary format: wszystkie wpisy w jednym dokumencie. Po przeniesieniu tabela data jest pusta, a oryginał leży w backup.
+  backup: defineTable({
+    key: v.string(),
+    data: v.any(),
+    updated: v.number(),
+  }).index("by_key", ["key"]),
   data: defineTable({
     key: v.string(),
     data: v.any(),

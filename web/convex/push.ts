@@ -55,6 +55,8 @@ export const subscribe = mutation({
     if (!key) return { ok: false, status: 401 };
     if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || p256dh.length > 200 || auth.length > 100) return { ok: false, status: 400 };
     const old = await ctx.db.query("pushSubs").withIndex("by_endpoint", (q) => q.eq("endpoint", endpoint)).collect();
+    // telefon zgłasza się przy każdym otwarciu; bez zmian nie ma czego zapisywać
+    if (old.length === 1 && old[0].key === key && old[0].p256dh === p256dh && old[0].auth === auth) return { ok: true, status: 200 };
     for (const o of old) await ctx.db.delete(o._id);
     const mine = await ctx.db.query("pushSubs").withIndex("by_key", (q) => q.eq("key", key)).collect();
     if (mine.length >= 10) await ctx.db.delete(mine[0]._id);

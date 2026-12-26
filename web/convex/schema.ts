@@ -66,6 +66,11 @@ export default defineSchema({
   })
     .index("by_key", ["key"])
     .index("by_lid", ["lid"]),
+  // Zadania z godziną i daty w skrócie (JSON), tylko dla crona przypomnień (reminders.ts).
+  reminders: defineTable({
+    key: v.string(),
+    json: v.string(),
+  }).index("by_key", ["key"]),
   // Powiadomienia push: subskrypcje telefonów, wysłane przypomnienia, klucze VAPID (tylko serwer).
   pushSubs: defineTable({
     key: v.string(),

@@ -1,5 +1,6 @@
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { v } from "convex/values";
+import { putReminders } from "./reminders";
 
 const KINDS = ["tasks", "shop", "habits", "codes", "logins", "dates", "debts", "films", "gifts", "wardrobe", "meals", "games", "recipes", "workouts", "prices", "routine", "fortnite"] as const;
 const MAX_DATA = 800_000;
@@ -87,6 +88,7 @@ export const create = mutation({
     if (JSON.stringify(clean).length > MAX_DATA) return { ok: false, status: 413 };
     await ctx.db.insert("profiles", { key, name: cleanName(name), salt, hash: await hashPin(pin, salt), fails: 0, lockUntil: 0, created: Date.now() });
     await ctx.db.insert("data", { key, data: clean, updated: Date.now() });
+    await putReminders(ctx, key, clean);
     return { ok: true, status: 200, name: cleanName(name), data: clean, token: await newSession(ctx, key) };
   },
 });
@@ -124,6 +126,7 @@ export const save = mutation({
     const d = await dataOf(ctx, key);
     if (d) await ctx.db.patch(d._id, { data: clean, updated: Date.now() });
     else await ctx.db.insert("data", { key, data: clean, updated: Date.now() });
+    await putReminders(ctx, key, clean);
     return { ok: true, status: 200 };
   },
 });
@@ -138,6 +141,8 @@ export const remove = mutation({
     await ctx.db.delete(c.p._id);
     const d = await dataOf(ctx, key);
     if (d) await ctx.db.delete(d._id);
+    const rem = await ctx.db.query("reminders").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    if (rem) await ctx.db.delete(rem._id);
     const ss = await ctx.db.query("sessions").withIndex("by_key", (q) => q.eq("key", key)).collect();
     for (const s of ss) await ctx.db.delete(s._id);
     const sh1 = await ctx.db.query("shares").withIndex("by_from", (q) => q.eq("from", key)).collect();

@@ -20,6 +20,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!m || m._type !== "location") return out([]); // inne wiadomości (np. stan baterii) pomijamy
   const lat = Number(m.lat), lon = Number(m.lon), acc = Number(m.acc) || 0;
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return out([]);
+  // Zaległe położenia (telefon wysyła je seriami po przerwie) pomijamy: liczy się tylko aktualne, a każde kosztuje ruch bazy.
+  const tst = Number(m.tst) || 0;
+  if (tst && Date.now() / 1000 - tst > 15 * 60) return out([]);
   try {
     const r = await fetch(CONVEX + "/api/mutation", {
       method: "POST",

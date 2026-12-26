@@ -1045,6 +1045,8 @@ const LS='moj-dzien-v1';
 function lsWrite(){try{localStorage.setItem(LS,JSON.stringify(data))}catch(e){}}
 function saveErr(){$('#status').textContent='Nie udało się zapisać zmiany. Sprawdź internet i spróbuj ponownie.'}
 function save(kind,item){if(mode==='web'){webQueue();return}if(mode==='cloud')cols[kind].doc(item.id).set(item).catch(saveErr);else lsWrite()}
+/* zmiany robione same z siebie (ceny, okładki, oceny): zbierane i zapisywane razem, a nie po jednej pozycji */
+function saveBg(kind,item){if(mode==='web'&&CVX_URL&&webBackend==='remote')webBgQueue();else save(kind,item)}
 function remove(kind,id){if(mode==='web'){webQueue();return}if(mode==='cloud')cols[kind].doc(id).delete().catch(saveErr);else lsWrite()}
 let unsubs=[],gen=0;
 const ZKEY=LS+'-zapis';
@@ -1223,18 +1225,30 @@ function cvxWatch(){
 /* Oszczędzanie bazy: webVers = wersje zakładek, które mamy; webBase = ich treść z ostatniej synchronizacji (JSON);
    webRemote = wersje na serwerze. Pobieramy i zapisujemy tylko zakładki, które się różnią. */
 let webVers={},webBase={},webRemote={},webSyncing=false;
-function webMark(v){webVers={...(v||{})};webRemote={...webVers};KINDS.forEach(k=>webBase[k]=JSON.stringify(data[k]))}
+/* Kopia zsynchronizowanych wpisów na urządzeniu: przy otwarciu pobieramy tylko zakładki, które się zmieniły. Znika przy wylogowaniu. */
+const CKEY=LS+'-kopia';let webKeepT=0;
+function webKeep(){clearTimeout(webKeepT);webKeepT=setTimeout(()=>{if(mode!=='web'||!CVX_URL||!webUser||!webUser.token)return;
+ try{localStorage.setItem(CKEY,JSON.stringify({token:webUser.token,v:webVers,b:webBase}))}catch(e){try{localStorage.removeItem(CKEY)}catch(x){}}},1500)}
+async function webResume(ses){
+ if(!CVX_URL||webBackend!=='remote'||!ses.token)return null;
+ try{const c=JSON.parse(localStorage.getItem(CKEY)||'null');if(!c||c.token!==ses.token||!c.v||!c.b)return null;
+  await cvxClient();let r=await cvx.query(CP().parts,{token:ses.token,kinds:[]});if(!r)return null;
+  const d={},v={...c.v},need=KINDS.filter(k=>(r.v[k]||0)!==(c.v[k]||0));KINDS.forEach(k=>d[k]=c.b[k]?JSON.parse(c.b[k]):[]);
+  if(need.length){r=await cvx.query(CP().parts,{token:ses.token,kinds:need});if(!r)return null;need.forEach(k=>{d[k]=r.data[k]||[];v[k]=r.v[k]||0})}
+  return{ok:true,name:ses.name,data:d,token:ses.token,v}}catch(e){return null}
+}
+function webMark(v){webVers={...(v||{})};webRemote={...webVers};KINDS.forEach(k=>webBase[k]=JSON.stringify(data[k]));webKeep()}
 async function cvxSync(){
  const busy=()=>mode!=='web'||!webUser||!webUser.token||webDirty||webSaving||editing;
  if(!cvx||webSyncing||busy())return;
- const kinds=KINDS.filter(k=>(webRemote[k]||0)>(webVers[k]||0));if(!kinds.length)return;
+ const kinds=KINDS.filter(k=>(webRemote[k]||0)>(webVers[k]||0)&&JSON.stringify(data[k])===webBase[k]);if(!kinds.length)return;
  const token=webUser.token;webSyncing=true;let r=null;
  try{r=await cvx.query(CP().parts,{token,kinds})}catch(e){}
  webSyncing=false;
  if(!r||busy()||webUser.token!==token)return; // spróbujemy znowu po zapisie albo za chwilę
  let ch=false;
  kinds.forEach(k=>{if(JSON.stringify(data[k])!==webBase[k])return;const n=Array.isArray(r.data[k])?r.data[k]:[],j=JSON.stringify(n);webVers[k]=r.v[k]||0;if(j!==webBase[k]){data[k]=n;webBase[k]=j;ch=true}});
- if(ch)renderAll();
+ webKeep();if(ch)renderAll();
 }
 setInterval(()=>{if(mode==='web'&&CVX_URL&&webDirty&&!webSaving)webSave();else cvxSync()},15e3); // ponawia nieudany zapis
 async function webCall(action,name,pin,d){
@@ -1248,7 +1262,7 @@ async function webCall(action,name,pin,d){
 }
 function setData(d){KINDS.forEach(k=>data[k]=Array.isArray(d&&d[k])?d[k]:[])}
 function enterWeb(name,pin,d,token,v){
- webUser={name,pin,token:token||null};setData(d);webMark(v);webDirty=false;mode='web';seenReady=false;editing=null;
+ webUser={name,pin,token:token||null};setData(d);webMark(v);webDirty=webBg=false;mode='web';seenReady=false;editing=null;
  try{localStorage.setItem(SKEY,JSON.stringify(webUser))}catch(e){}
  $('#status').textContent=webBackend==='remote'?'Profil „'+name+'”: wpisy zapisują się na serwerze i są widoczne na każdym urządzeniu po zalogowaniu.':'Profil „'+name+'”: wpisy zapisują się tylko w tej przeglądarce.';
  if(CVX_URL&&webBackend==='remote')$('#status').textContent='Profil „'+name+'”: wpisy zapisują się w bazie i zmieniają się na żywo na każdym urządzeniu.';
@@ -1262,7 +1276,7 @@ function webLoginScreen(msg){
 async function startWeb(){
  stopCloud();mode='webwait';setData({});renderAll();
  let ses=null,msg='';try{ses=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
- if(ses&&ses.name&&ses.pin){const r=await webCall('login',ses.name,ses.pin);if(r.ok){enterWeb(r.name||ses.name,ses.pin,r.data,r.token,r.v);return}if(r.status===503)msg=webErr(r)}
+ if(ses&&ses.name&&ses.pin){const r=await webResume(ses)||await webCall('login',ses.name,ses.pin);if(r.ok){enterWeb(r.name||ses.name,ses.pin,r.data,r.token,r.v);return}if(r.status===503)msg=webErr(r)}
  webLoginScreen(msg);
 }
 function webErr(r){return r.status===401?'Zła nazwa albo PIN.':r.status===409?'Taki profil już istnieje. Wybierz inną nazwę albo się zaloguj.':r.status===429?'Za dużo prób. Spróbuj za 15 minut.':r.status===0?'Brak połączenia. Sprawdź internet.':r.status===503?'Baza aplikacji chwilowo nie działa. To nie wina Twojego internetu. Spróbuj później.':'Coś poszło nie tak, spróbuj ponownie.'}
@@ -1277,25 +1291,28 @@ async function webSubmit(action){
 $('#webF').addEventListener('submit',e=>{e.preventDefault();webSubmit('login')});
 $('#wNew').addEventListener('click',()=>webSubmit('create'));
 $('#wSkip').addEventListener('click',()=>{$('#webM').classList.remove('on');webUser=null;mode=null;useLocal('Bez profilu: wpisy zapisują się tylko w tej przeglądarce.')});
+let webBg=false,webBgTimer=0;
+function webBgQueue(){webBg=true;if(!webBgTimer)webBgTimer=setTimeout(()=>{webBgTimer=0;if(!webBg)return;if(grBusy||grBfBusy||flBfBusy||grDlcBusy)webBgQueue();else webSave()},20e3)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&webBg)webSave()});
 function webQueue(){webDirty=true;clearTimeout(webTimer);webTimer=setTimeout(webSave,700)}
 async function webSave(){
  if(!webUser||mode!=='web')return;if(webSaving){webQueue();return}
  const cv=CVX_URL&&webBackend==='remote',out={},js={},token=webUser.token;
- if(cv){KINDS.forEach(k=>{const j=JSON.stringify(data[k]);if(j!==webBase[k]){out[k]=data[k];js[k]=j}});if(!Object.keys(out).length){webDirty=false;cvxSync();return}}
- webSaving=true;webDirty=false;const r=await webCall('save',webUser.name,webUser.pin,cv?out:payload());webSaving=false;
+ if(cv){KINDS.forEach(k=>{const j=JSON.stringify(data[k]);if(j!==webBase[k]){out[k]=data[k];js[k]=j}});if(!Object.keys(out).length){webDirty=webBg=false;cvxSync();return}}
+ webSaving=true;webDirty=webBg=false;const r=await webCall('save',webUser.name,webUser.pin,cv?out:payload());webSaving=false;
  if(!webUser||webUser.token!==token)return; // w międzyczasie wylogowano albo zmieniono profil
- if(cv&&r.ok){Object.keys(js).forEach(k=>{webBase[k]=js[k];if(r.v)webVers[k]=r.v[k]||0});cvxSync()}
+ if(cv&&r.ok){Object.keys(js).forEach(k=>{webBase[k]=js[k];if(r.v)webVers[k]=r.v[k]||0});webKeep();cvxSync()}
  if(r.status===401){webOutNow('Sesja wygasła, zaloguj się ponownie.');return}
  if(!r.ok){$('#status').textContent=webErr(r)+' Zmiana zostanie zapisana przy następnej próbie.';webDirty=r.status!==413}
 }
-function webOutNow(msg){if(cvxUnsub){try{cvxUnsub()}catch(e){}cvxUnsub=null}webUser=null;try{localStorage.removeItem(SKEY)}catch(e){}mode='webwait';setData({});renderAll();webLoginScreen(msg);szAvail()}
+function webOutNow(msg){if(cvxUnsub){try{cvxUnsub()}catch(e){}cvxUnsub=null}webUser=null;try{localStorage.removeItem(SKEY);localStorage.removeItem(CKEY)}catch(e){}mode='webwait';setData({});renderAll();webLoginScreen(msg);szAvail()}
 addEventListener('focus',async()=>{
  if(mode!=='web'||!webUser||editing||webDirty||webSaving||webBackend!=='remote'||CVX_URL)return;
  const r=await webCall('login',webUser.name,webUser.pin);
  if(r.ok&&mode==='web'&&!webDirty&&JSON.stringify(r.data)!==JSON.stringify(payload())){setData(r.data);renderAll()}
 });
-$('#webSwitch').addEventListener('click',async()=>{closeMenus();if(webUser&&webDirty)await webSave();$('#wName').value='';webLoginScreen()});
-$('#webOut').addEventListener('click',async()=>{closeMenus();if(webDirty)await webSave();webOutNow()});
+$('#webSwitch').addEventListener('click',async()=>{closeMenus();if(webUser&&(webDirty||webBg))await webSave();$('#wName').value='';webLoginScreen()});
+$('#webOut').addEventListener('click',async()=>{closeMenus();if(webDirty||webBg)await webSave();webOutNow()});
 $('#webDel').addEventListener('click',()=>{closeMenus();if(!webUser)return;const n=KINDS.reduce((a,k)=>a+data[k].length,0);
  openModal({warn:true,title:'Usunąć profil „'+webUser.name+'”?',text:'Znikną wszystkie jego wpisy ('+n+'). Tego nie da się cofnąć. Wpisz PIN, żeby potwierdzić.',pin:true,ok:'Usuń na zawsze'},async(x,pin)=>{
   if(pin!==webUser.pin)return'Zły PIN.';const r=await webCall('delete',webUser.name,pin);if(!r.ok)return webErr(r);
@@ -1965,7 +1982,7 @@ async function grCheck(g,light){
  // GG.deals (Kamil 2026-12-14): najtańszy keyshop (G2A, Difmark, K4G, Kinguin…), link do listy sklepów
  if(x&&x.gg&&+x.gg.keyshops>0&&/^https:\/\/gg\.deals\//.test(String(x.gg.url||'')))g.price.gg={pln:+x.gg.keyshops,url:String(x.gg.url)};
  if(dm&&/^https:\/\/difmark\.com\//.test(String(dm.url||'')))g.price.dm={url:String(dm.url),price:+dm.price||0,currency:String(dm.currency||'USD').slice(0,3),pln:+dm.pln||0,kind:String(dm.kind||''),none:!!dm.none,code:/^[A-Z0-9_-]{2,30}$/.test(String(dm.code||''))?String(dm.code):'',codePct:+dm.codePct||0,codePln:+dm.codePln||0};
- save('games',g);
+ saveBg('games',g);
 }
 async function grCheckAll(list,quiet,light){
  if(!grWeb()||grBusy)return;grBusy=true;if(!quiet)showToastPlain('Sprawdzam ceny…');
@@ -2045,7 +2062,7 @@ function grSid(g){const m=/store\.steampowered\.com\/app\/(\d+)/.exec(String(g.p
 async function grDlcFill(){if(grDlcBusy||!grWeb())return;const L=data.games.filter(g=>g.title&&(!g.dlcAt||Date.now()-g.dlcAt>7*864e5)).slice(0,3);if(!L.length)return;grDlcBusy=true;let ch=0;
  for(const g of L){try{const r=await fetch('/api/mojdzien/gra?dlc='+encodeURIComponent(g.title)+'&sid='+(grSid(g)||''));if(!r.ok)throw 0;const j=await r.json();
    if(+j.sid)g.sid=+j.sid;const old=new Map((g.dlc||[]).map(d=>[String(d.id),d]));const nw=(Array.isArray(j.dlc)?j.dlc:[]).map(d=>({id:+d.id,name:String(d.name).slice(0,120),own:old.has(String(d.id))?old.get(String(d.id)).own:0}));
-   const man=(g.dlc||[]).filter(d=>String(d.id).startsWith('m'));g.dlc=[...nw,...man];g.dlcAt=Date.now();save('games',g);ch=1}catch(e){g.dlcAt=Date.now()-6*864e5}}
+   const man=(g.dlc||[]).filter(d=>String(d.id).startsWith('m'));g.dlc=[...nw,...man];g.dlcAt=Date.now();saveBg('games',g);ch=1}catch(e){g.dlcAt=Date.now()-6*864e5}}
  grDlcBusy=false;if(ch)renderGry();setTimeout(grDlcFill,500)}
 async function grDlcPrices(g){if(!grWeb())return;const dl=(g.dlc||[]).filter(d=>!d.own&&Number.isInteger(d.id)).slice(0,40),ids=dl.map(d=>d.id),nm=dl.map(d=>String(d.name||'').replace(/\n/g,' ').slice(0,100)).join('\n');const c=grDlcPx[g.id];if(!ids.length||c&&Date.now()-c.ts<36e5)return;
  grDlcPx[g.id]={ts:Date.now(),map:null};try{const r=await fetch('/api/mojdzien/gra?dlcp='+ids.join(',')+'&n='+encodeURIComponent(nm));if(!r.ok)throw 0;const j=await r.json();grDlcPx[g.id].map=j.prices||{}}catch(e){delete grDlcPx[g.id]}grDlcSheetDraw()}
@@ -2256,7 +2273,7 @@ async function grBackfill(){if(grBfBusy||!grWeb())return;const L=data.games.filt
   // Kamil 2026-12-10: launcher tam, gdzie gra naprawdę jest (Steam ma pierwszeństwo); ręcznie wybranego nie ruszamy
   if(x&&x.store&&!g.laMan&&grLaunch(g)==='Steam'&&x.store!=='Steam')g.launcher=x.store;
   if(inf){if(!zmSafe(g.img))g.img=inf.img;if(!g.pub||!Object.values(g.pub).some(Boolean))g.pub=inf.pub;g.year=g.year||inf.year||null;g.dev=g.dev||inf.dev;g.series=g.series||inf.series}
-  if(g.pub===undefined)g.pub={};save('games',g);ch=1}
+  if(g.pub===undefined)g.pub={};saveBg('games',g);ch=1}
  grBfBusy=false;if(ch){renderGry();setTimeout(grBackfill,300)}}
 // okładka, która się nie wczytuje (Kamil 2026-12-09, Kingdom Rush 6): chowamy ją i raz pobieramy nową
 document.addEventListener('error',e=>{const im=e.target;if(!im||im.tagName!=='IMG'||!im.classList.contains('flCP'))return;const li=im.closest('li[data-id]'),g=li&&data.games.find(x=>x.id===li.dataset.id);im.remove();
@@ -3185,7 +3202,7 @@ function flSeasonsList(f){if(f.type!=='serial'||!flSzOpen.has(f.id))return'';con
 // si=2: serial sprawdzony pod kątem aktualnej liczby sezonów i plakatu zamiast logo (Kamil 2026-12-09)
 async function flBackfill(){if(flBfBusy||!grWeb())return;const L=data.films.filter(f=>f.title&&(f.pub===undefined||((f.fi||0)<10&&!flBfTried.has(f.id))||(f.type==='serial'&&(f.si||0)<3&&!flBfTried.has(f.id)))).slice(0,6);if(!L.length)return;flBfBusy=true;
  await Promise.all(L.map(async f=>{try{const sp=new URLSearchParams({t:f.title,o:f.original||'',y:f.year||'',s:f.type==='serial'?'1':'0'});
-  const r=await fetch('/api/mojdzien/filminfo?v=11&'+sp);const j=r.ok?await r.json():{};const R=j.ratings||{};if(Object.keys(R).length||f.pub===undefined)f.pub=R;if(j.img)f.img=String(j.img);if(+j.seasons>0)f.seasons=+j.seasons;if(flEpsOf(j).length)f.eps=flEpsOf(j);if(r.ok&&(j.wd!==false||!(f.ser||[]).length))f.ser=flSerOf(j);if(r.ok&&j.wd!==false){f.fi=10;f.an=j.anim===true?1:0}else flBfTried.add(f.id);if(f.type==='serial'&&r.ok)f.si=3}catch(e){if(f.pub===undefined)f.pub={};flBfTried.add(f.id)}save('films',f)}));
+  const r=await fetch('/api/mojdzien/filminfo?v=11&'+sp);const j=r.ok?await r.json():{};const R=j.ratings||{};if(Object.keys(R).length||f.pub===undefined)f.pub=R;if(j.img)f.img=String(j.img);if(+j.seasons>0)f.seasons=+j.seasons;if(flEpsOf(j).length)f.eps=flEpsOf(j);if(r.ok&&(j.wd!==false||!(f.ser||[]).length))f.ser=flSerOf(j);if(r.ok&&j.wd!==false){f.fi=10;f.an=j.anim===true?1:0}else flBfTried.add(f.id);if(f.type==='serial'&&r.ok)f.si=3}catch(e){if(f.pub===undefined)f.pub={};flBfTried.add(f.id)}saveBg('films',f)}));
  flBfBusy=false;renderFilms();setTimeout(flBackfill,500)}
 var flRateOpen=new Set();
 // jedna liczba 0-100 ze średniej IMDb (×10), Rotten Tomatoes i Metacritic, jak „Ocena krytyków” w Grach
@@ -3333,7 +3350,7 @@ async function cnFetch(p,force){
   if(!L||!L.length){const j=await cnSrch(p.name),x=(j.products||[])[0];
    if(x&&x.k){try{L=await cnStores(x.k,force,x.t);p.k=x.k;if(!p.img)p.img=x.img||''}catch(e){if(e==='limit')throw e}}
    if(!L||!L.length)L=Array.isArray(j.offers)?j.offers:[]}
-  cnErr='';const y=data.prices.find(q=>q.id===p.id);if(y){y.offers=L.slice(0,10);y.chk=Date.now();cnHist(y);if(p.k)y.k=p.k;if(p.img)y.img=p.img;save('prices',y);gfSync(y)}
+  cnErr='';const y=data.prices.find(q=>q.id===p.id);if(y){y.offers=L.slice(0,10);y.chk=Date.now();cnHist(y);if(p.k)y.k=p.k;if(p.img)y.img=p.img;saveBg('prices',y);gfSync(y)}
  }catch(e){cnErr=cnErrTxt(e)}finally{cnBusy.delete(p.id);renderCeny();if(shOf(p).length)renderShop();shOfL(p,1).forEach(o=>{const c=shCp(p);if(!o.s.cp||o.s.cp.p!==c.p||o.s.cp.s!==c.s||o.s.cp.d!==c.d)shDo('link',o.s.id,null,{pid:p.id,cp:c},o.l.id)})}}
 async function cnStale(){if(!API)return;const L=data.prices.filter(p=>!p.bought&&!(Date.now()-(p.chk||0)<CN_EVERY)).slice(0,3);for(const p of L)await cnFetch(p,false)}
 addEventListener('hashchange',()=>{if(location.hash==='#ceny')cnStale()});

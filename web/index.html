@@ -1215,12 +1215,28 @@ async function cvxCall(action,name,pin,d){
 function cvxWatch(){
  if(cvxUnsub){try{cvxUnsub()}catch(e){}cvxUnsub=null}
  if(!cvx||!webUser||!webUser.token)return;
- cvxUnsub=cvx.onUpdate(CP().get,{token:webUser.token},res=>{
+ cvxUnsub=cvx.onUpdate(CP().vers,{token:webUser.token},res=>{
   if(!res){if(mode==='web')webOutNow('Sesja wygasła, zaloguj się ponownie.');return}
-  if(mode!=='web'||webDirty||webSaving||editing)return;
-  if(JSON.stringify(res.data)!==JSON.stringify(payload())){setData(res.data);renderAll()}
+  webRemote=res.v||{};cvxSync();
  });
 }
+/* Oszczędzanie bazy: webVers = wersje zakładek, które mamy; webBase = ich treść z ostatniej synchronizacji (JSON);
+   webRemote = wersje na serwerze. Pobieramy i zapisujemy tylko zakładki, które się różnią. */
+let webVers={},webBase={},webRemote={},webSyncing=false;
+function webMark(v){webVers={...(v||{})};webRemote={...webVers};KINDS.forEach(k=>webBase[k]=JSON.stringify(data[k]))}
+async function cvxSync(){
+ const busy=()=>mode!=='web'||!webUser||!webUser.token||webDirty||webSaving||editing;
+ if(!cvx||webSyncing||busy())return;
+ const kinds=KINDS.filter(k=>(webRemote[k]||0)>(webVers[k]||0));if(!kinds.length)return;
+ const token=webUser.token;webSyncing=true;let r=null;
+ try{r=await cvx.query(CP().parts,{token,kinds})}catch(e){}
+ webSyncing=false;
+ if(!r||busy()||webUser.token!==token)return; // spróbujemy znowu po zapisie albo za chwilę
+ let ch=false;
+ kinds.forEach(k=>{if(JSON.stringify(data[k])!==webBase[k])return;const n=Array.isArray(r.data[k])?r.data[k]:[],j=JSON.stringify(n);webVers[k]=r.v[k]||0;if(j!==webBase[k]){data[k]=n;webBase[k]=j;ch=true}});
+ if(ch)renderAll();
+}
+setInterval(()=>{if(mode==='web'&&CVX_URL&&webDirty&&!webSaving)webSave();else cvxSync()},15e3); // ponawia nieudany zapis
 async function webCall(action,name,pin,d){
  if(webBackend==='remote'&&CVX_URL){try{return await cvxCall(action,name,pin,d)}catch(e){return{status:e instanceof Error?503:0}}} // Error = baza odpowiedziała błędem; inaczej nie wczytał się /convex.js (brak sieci)
  if(webBackend==='remote'){
@@ -1231,8 +1247,8 @@ async function webCall(action,name,pin,d){
  return localCall(action,name,pin,d);
 }
 function setData(d){KINDS.forEach(k=>data[k]=Array.isArray(d&&d[k])?d[k]:[])}
-function enterWeb(name,pin,d,token){
- webUser={name,pin,token:token||null};setData(d);mode='web';seenReady=false;editing=null;
+function enterWeb(name,pin,d,token,v){
+ webUser={name,pin,token:token||null};setData(d);webMark(v);webDirty=false;mode='web';seenReady=false;editing=null;
  try{localStorage.setItem(SKEY,JSON.stringify(webUser))}catch(e){}
  $('#status').textContent=webBackend==='remote'?'Profil „'+name+'”: wpisy zapisują się na serwerze i są widoczne na każdym urządzeniu po zalogowaniu.':'Profil „'+name+'”: wpisy zapisują się tylko w tej przeglądarce.';
  if(CVX_URL&&webBackend==='remote')$('#status').textContent='Profil „'+name+'”: wpisy zapisują się w bazie i zmieniają się na żywo na każdym urządzeniu.';
@@ -1246,7 +1262,7 @@ function webLoginScreen(msg){
 async function startWeb(){
  stopCloud();mode='webwait';setData({});renderAll();
  let ses=null,msg='';try{ses=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
- if(ses&&ses.name&&ses.pin){const r=await webCall('login',ses.name,ses.pin);if(r.ok){enterWeb(r.name||ses.name,ses.pin,r.data,r.token);return}if(r.status===503)msg=webErr(r)}
+ if(ses&&ses.name&&ses.pin){const r=await webCall('login',ses.name,ses.pin);if(r.ok){enterWeb(r.name||ses.name,ses.pin,r.data,r.token,r.v);return}if(r.status===503)msg=webErr(r)}
  webLoginScreen(msg);
 }
 function webErr(r){return r.status===401?'Zła nazwa albo PIN.':r.status===409?'Taki profil już istnieje. Wybierz inną nazwę albo się zaloguj.':r.status===429?'Za dużo prób. Spróbuj za 15 minut.':r.status===0?'Brak połączenia. Sprawdź internet.':r.status===503?'Baza aplikacji chwilowo nie działa. To nie wina Twojego internetu. Spróbuj później.':'Coś poszło nie tak, spróbuj ponownie.'}
@@ -1256,7 +1272,7 @@ async function webSubmit(action){
  if(!/^[0-9]{4}$/.test(pin)){$('#wErr').textContent='PIN to dokładnie 4 cyfry.';return}
  $('#wErr').textContent='Chwila…';
  const r=await webCall(action,name,pin);
- if(r.ok)enterWeb(r.name||name,pin,r.data,r.token);else $('#wErr').textContent=webErr(r);
+ if(r.ok)enterWeb(r.name||name,pin,r.data,r.token,r.v);else $('#wErr').textContent=webErr(r);
 }
 $('#webF').addEventListener('submit',e=>{e.preventDefault();webSubmit('login')});
 $('#wNew').addEventListener('click',()=>webSubmit('create'));
@@ -1264,9 +1280,13 @@ $('#wSkip').addEventListener('click',()=>{$('#webM').classList.remove('on');webU
 function webQueue(){webDirty=true;clearTimeout(webTimer);webTimer=setTimeout(webSave,700)}
 async function webSave(){
  if(!webUser||mode!=='web')return;if(webSaving){webQueue();return}
- webSaving=true;webDirty=false;const r=await webCall('save',webUser.name,webUser.pin,payload());webSaving=false;
+ const cv=CVX_URL&&webBackend==='remote',out={},js={},token=webUser.token;
+ if(cv){KINDS.forEach(k=>{const j=JSON.stringify(data[k]);if(j!==webBase[k]){out[k]=data[k];js[k]=j}});if(!Object.keys(out).length){webDirty=false;cvxSync();return}}
+ webSaving=true;webDirty=false;const r=await webCall('save',webUser.name,webUser.pin,cv?out:payload());webSaving=false;
+ if(!webUser||webUser.token!==token)return; // w międzyczasie wylogowano albo zmieniono profil
+ if(cv&&r.ok){Object.keys(js).forEach(k=>{webBase[k]=js[k];if(r.v)webVers[k]=r.v[k]||0});cvxSync()}
  if(r.status===401){webOutNow('Sesja wygasła, zaloguj się ponownie.');return}
- if(!r.ok){$('#status').textContent=webErr(r)+' Zmiana zostanie zapisana przy następnej próbie.';webDirty=true}
+ if(!r.ok){$('#status').textContent=webErr(r)+' Zmiana zostanie zapisana przy następnej próbie.';webDirty=r.status!==413}
 }
 function webOutNow(msg){if(cvxUnsub){try{cvxUnsub()}catch(e){}cvxUnsub=null}webUser=null;try{localStorage.removeItem(SKEY)}catch(e){}mode='webwait';setData({});renderAll();webLoginScreen(msg);szAvail()}
 addEventListener('focus',async()=>{
@@ -3666,7 +3686,7 @@ $('#webBio').addEventListener('click',async()=>{closeMenus();if(!webUser)return;
  try{await bioSeal('login','Profil '+webUser.name,{name:webUser.name,pin:webUser.pin});const o=bioAll();o.login.name=webUser.name;bioPut(o);
   showToastPlain('Gotowe: po wylogowaniu zalogujesz się odciskiem palca.');bioRefresh()}catch(e){showToastPlain(bioErr(e))}});
 $('#wBio').addEventListener('click',async()=>{$('#wErr').textContent='';try{const {name,pin}=await bioOpen('login');$('#wErr').textContent='Chwila…';
- const r=await webCall('login',name,pin);if(r.ok)enterWeb(r.name||name,pin,r.data,r.token);else{$('#wErr').textContent=webErr(r);if(r.status===401)bioDrop('login'),bioRefresh()}}catch(e){$('#wErr').textContent=bioErr(e)}});
+ const r=await webCall('login',name,pin);if(r.ok)enterWeb(r.name||name,pin,r.data,r.token,r.v);else{$('#wErr').textContent=webErr(r);if(r.status===401)bioDrop('login'),bioRefresh()}}catch(e){$('#wErr').textContent=bioErr(e)}});
 bioRefresh();
 
 /* ---------- PROMOCJE Z INTERNETU: sklepy wpisane przez Kamila, wyniki wpisuje Claude ---------- */

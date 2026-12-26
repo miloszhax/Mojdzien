@@ -119,9 +119,9 @@ export const tick = internalAction({
   args: {},
   handler: async (ctx) => {
     const now = Date.now();
+    await ctx.runMutation(internal.push.migrateLegacy, {});
     const all = await ctx.runQuery(internal.push.plan, {});
     if (!all.length) return;
-    for (const p of all) if (p.missing) await ctx.runMutation(internal.push.fillReminders, { key: p.key });
     const keys = await vapid(ctx);
     const today = todayWarsaw(now);
     for (const p of all) {

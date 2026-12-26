@@ -1222,7 +1222,7 @@ function cvxWatch(){
  });
 }
 async function webCall(action,name,pin,d){
- if(webBackend==='remote'&&CVX_URL){try{return await cvxCall(action,name,pin,d)}catch(e){return{status:0}}}
+ if(webBackend==='remote'&&CVX_URL){try{return await cvxCall(action,name,pin,d)}catch(e){return{status:e instanceof Error?503:0}}} // Error = baza odpowiedziała błędem; inaczej nie wczytał się /convex.js (brak sieci)
  if(webBackend==='remote'){
   try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,name,pin,data:d})});
    if(r.status===503||r.status===404){webBackend='local'}else{let j={};try{j=await r.json()}catch(e){}return{status:r.status,...j}}
@@ -1245,11 +1245,11 @@ function webLoginScreen(msg){
 }
 async function startWeb(){
  stopCloud();mode='webwait';setData({});renderAll();
- let ses=null;try{ses=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
- if(ses&&ses.name&&ses.pin){const r=await webCall('login',ses.name,ses.pin);if(r.ok){enterWeb(r.name||ses.name,ses.pin,r.data,r.token);return}}
- webLoginScreen();
+ let ses=null,msg='';try{ses=JSON.parse(localStorage.getItem(SKEY)||'null')}catch(e){}
+ if(ses&&ses.name&&ses.pin){const r=await webCall('login',ses.name,ses.pin);if(r.ok){enterWeb(r.name||ses.name,ses.pin,r.data,r.token);return}if(r.status===503)msg=webErr(r)}
+ webLoginScreen(msg);
 }
-function webErr(r){return r.status===401?'Zła nazwa albo PIN.':r.status===409?'Taki profil już istnieje. Wybierz inną nazwę albo się zaloguj.':r.status===429?'Za dużo prób. Spróbuj za 15 minut.':r.status===0?'Brak połączenia. Sprawdź internet.':'Coś poszło nie tak, spróbuj ponownie.'}
+function webErr(r){return r.status===401?'Zła nazwa albo PIN.':r.status===409?'Taki profil już istnieje. Wybierz inną nazwę albo się zaloguj.':r.status===429?'Za dużo prób. Spróbuj za 15 minut.':r.status===0?'Brak połączenia. Sprawdź internet.':r.status===503?'Baza aplikacji chwilowo nie działa. To nie wina Twojego internetu. Spróbuj później.':'Coś poszło nie tak, spróbuj ponownie.'}
 async function webSubmit(action){
  const name=$('#wName').value.trim(),pin=$('#wPin').value.trim();
  if(!name||name.length>30||!/^[\p{L}\p{N} _.-]+$/u.test(name)){$('#wErr').textContent='Wpisz nazwę (litery, cyfry, spacje, do 30 znaków).';return}

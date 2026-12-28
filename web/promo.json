@@ -1,35 +1,56 @@
 {
- "updated": "2026-12-27",
+ "updated": "2026-12-28",
  "checked": {
-  "Pandora": "2026-12-27",
-  "Etam": "2026-12-27",
-  "Allegro": "2026-12-27",
-  "Zalando": "2026-12-27",
-  "x-kom": "2026-12-27",
-  "Media Expert": "2026-12-27",
-  "RTV Euro AGD": "2026-12-27",
-  "Rossmann": "2026-12-27",
-  "Empik": "2026-12-27",
-  "Decathlon": "2026-12-27",
-  "IKEA": "2026-12-27",
-  "Komputronik": "2026-12-27",
-  "Reserved": "2026-12-27",
-  "H&M": "2026-12-27",
-  "Smyk": "2026-12-27",
-  "AliExpress": "2026-12-27",
-  "Temu": "2026-12-27",
-  "Instant gaming": "2026-12-27",
-  "McDonald's": "2026-12-27",
-  "Amazon": "2026-12-27",
-  "Ceneo": "2026-12-27"
+  "Pandora": "2026-12-28",
+  "Etam": "2026-12-28",
+  "Allegro": "2026-12-28",
+  "Zalando": "2026-12-28",
+  "x-kom": "2026-12-28",
+  "Media Expert": "2026-12-28",
+  "RTV Euro AGD": "2026-12-28",
+  "Rossmann": "2026-12-28",
+  "Empik": "2026-12-28",
+  "Decathlon": "2026-12-28",
+  "IKEA": "2026-12-28",
+  "Komputronik": "2026-12-28",
+  "Reserved": "2026-12-28",
+  "H&M": "2026-12-28",
+  "Smyk": "2026-12-28",
+  "AliExpress": "2026-12-28",
+  "Temu": "2026-12-28",
+  "Instant gaming": "2026-12-28",
+  "McDonald's": "2026-12-28",
+  "Amazon": "2026-12-28",
+  "Ceneo": "2026-12-28"
  },
  "items": [
   {
    "shop": "Pandora",
-   "added": "2026-12-24",
-   "exp": "2026-12-27",
+   "added": "2026-12-28",
+   "exp": "2027-01-24",
    "url": "https://pl.pandora.net/pl/",
-   "what": "Pre-sale do -50% na wybrane produkty, online dla członków My Pandora"
+   "what": "Winter Sale: wybrane produkty do 50% taniej"
+  },
+  {
+   "shop": "Etam",
+   "added": "2026-12-28",
+   "exp": "2027-01-04",
+   "url": "https://www.etam.pl/c/wyprzedaz/",
+   "what": "Wyprzedaż online: wybrane produkty do 50% taniej"
+  },
+  {
+   "shop": "Etam",
+   "added": "2026-12-28",
+   "exp": "2027-01-04",
+   "url": "https://www.etam.pl/c/wyprzedaz/",
+   "what": "Bielizna z wyprzedaży: -40% przy zakupie min. 2 sztuk"
+  },
+  {
+   "shop": "Etam",
+   "added": "2026-12-28",
+   "exp": "2027-01-04",
+   "url": "https://www.etam.pl/mentions_legales.html",
+   "what": "Kolekcja termiczna Warm me up: trzecia sztuka -50%"
   },
   {
    "shop": "Allegro",
@@ -68,19 +89,19 @@
   },
   {
    "shop": "Media Expert",
+   "added": "2026-12-28",
+   "code": "K-5398",
+   "exp": "2027-01-02",
+   "url": "https://www.mediaexpert.pl/lp,k-5398-50zl-rabatu-za-wydane-500zl",
+   "what": "50 zł rabatu za każde 500 zł na produkty z akcji (do 2000 zł)"
+  },
+  {
+   "shop": "Media Expert",
    "added": "2026-12-27",
    "code": "CM2512-030127",
    "exp": "2027-01-03",
    "url": "https://www.mediaexpert.pl/lp,k-5335-100zl-rabatu-w-apce",
    "what": "Niższa cena na produkty oznaczone „cena z kodem: CM2512-030127”"
-  },
-  {
-   "shop": "Media Expert",
-   "added": "2026-12-25",
-   "code": "R2212-311226",
-   "exp": "2026-12-31",
-   "url": "https://www.mediaexpert.pl/lp,k-5335-100zl-rabatu-w-apce",
-   "what": "Niższa cena na produkty oznaczone „cena z kodem: R2212-311226”"
   },
   {
    "shop": "Media Expert",
@@ -114,10 +135,10 @@
   },
   {
    "shop": "Empik",
-   "added": "2026-12-18",
-   "exp": "2026-12-27",
-   "url": "https://www.empik.com/limitowane-megaokazje-z-kodem/open-100-300",
-   "what": "Limitowane megakody: -100 zł przy zamówieniu od 300 zł (do wyczerpania puli)"
+   "added": "2026-12-28",
+   "exp": "2027-01-11",
+   "url": "https://www.empik.com/gry-i-programy/empik-go",
+   "what": "Abonamenty Empik Go Smart 45% taniej (do 11 stycznia, godz. 10:00)"
   },
   {
    "shop": "Empik",
@@ -179,17 +200,17 @@
   },
   {
    "shop": "Komputronik",
+   "added": "2026-12-28",
+   "exp": "2027-01-12",
+   "url": "https://www.komputronik.pl/informacje/promocje/promocja-na-akcesoria-w-komputronik/",
+   "what": "Wybrane akcesoria do 50% taniej przy odbiorze w salonie"
+  },
+  {
+   "shop": "Komputronik",
    "added": "2026-12-23",
    "exp": "2027-01-12",
    "url": "https://www.komputronik.pl/informacje/promocje/wyprzedaz-w-komputronik/",
    "what": "Wyprzedaż: wybrane produkty do 80% taniej (do wyczerpania zapasów)"
-  },
-  {
-   "shop": "Komputronik",
-   "added": "2026-12-24",
-   "exp": "2027-01-31",
-   "url": "https://www.komputronik.pl/informacje/promocje/kup-laptop-i-odbierz-40-rabatu-na-myszke/",
-   "what": "Mysz Endorfy LIV Plus 40% taniej przy zakupie laptopa"
   },
   {
    "shop": "Komputronik",

@@ -1,27 +1,27 @@
 {
- "updated": "2026-12-28",
+ "updated": "2026-12-29",
  "checked": {
-  "Pandora": "2026-12-28",
-  "Etam": "2026-12-28",
-  "Allegro": "2026-12-28",
-  "Zalando": "2026-12-28",
-  "x-kom": "2026-12-28",
-  "Media Expert": "2026-12-28",
-  "RTV Euro AGD": "2026-12-28",
-  "Rossmann": "2026-12-28",
-  "Empik": "2026-12-28",
-  "Decathlon": "2026-12-28",
-  "IKEA": "2026-12-28",
-  "Komputronik": "2026-12-28",
-  "Reserved": "2026-12-28",
-  "H&M": "2026-12-28",
-  "Smyk": "2026-12-28",
-  "AliExpress": "2026-12-28",
-  "Temu": "2026-12-28",
-  "Instant gaming": "2026-12-28",
-  "McDonald's": "2026-12-28",
-  "Amazon": "2026-12-28",
-  "Ceneo": "2026-12-28"
+  "Pandora": "2026-12-29",
+  "Etam": "2026-12-29",
+  "Allegro": "2026-12-29",
+  "Zalando": "2026-12-29",
+  "x-kom": "2026-12-29",
+  "Media Expert": "2026-12-29",
+  "RTV Euro AGD": "2026-12-29",
+  "Rossmann": "2026-12-29",
+  "Empik": "2026-12-29",
+  "Decathlon": "2026-12-29",
+  "IKEA": "2026-12-29",
+  "Komputronik": "2026-12-29",
+  "Reserved": "2026-12-29",
+  "H&M": "2026-12-29",
+  "Smyk": "2026-12-29",
+  "AliExpress": "2026-12-29",
+  "Temu": "2026-12-29",
+  "Instant gaming": "2026-12-29",
+  "McDonald's": "2026-12-29",
+  "Amazon": "2026-12-29",
+  "Ceneo": "2026-12-29"
  },
  "items": [
   {
@@ -148,13 +148,6 @@
    "what": "Abonamenty Empik Go Max 45% taniej (do 4 stycznia, godz. 10:00)"
   },
   {
-   "shop": "Empik",
-   "added": "2026-12-25",
-   "exp": "2027-01-27",
-   "url": "https://www.empik.com/promocje",
-   "what": "Wyprzedaż: zabawki, elektronika, gaming i kosmetyki do -70%"
-  },
-  {
    "shop": "Decathlon",
    "added": "2026-12-20",
    "code": "APPY50",
@@ -171,11 +164,10 @@
   },
   {
    "shop": "Decathlon",
-   "added": "2026-12-24",
-   "code": "SUPLE",
-   "exp": "2026-12-28",
+   "added": "2026-12-29",
+   "exp": "2027-01-24",
    "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
-   "what": "Online: -10% na wybrane suplementy przy zakupie min. 2 sztuk"
+   "what": "W sklepach: trzeci, najtańszy produkt Oshee -50% (Decathlon Active)"
   },
   {
    "shop": "IKEA",

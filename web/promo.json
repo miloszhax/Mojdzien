@@ -1,27 +1,27 @@
 {
- "updated": "2026-12-30",
+ "updated": "2026-12-31",
  "checked": {
-  "Pandora": "2026-12-30",
-  "Etam": "2026-12-30",
-  "Allegro": "2026-12-30",
-  "Zalando": "2026-12-30",
-  "x-kom": "2026-12-30",
-  "Media Expert": "2026-12-30",
-  "RTV Euro AGD": "2026-12-30",
-  "Rossmann": "2026-12-30",
-  "Empik": "2026-12-30",
-  "Decathlon": "2026-12-30",
-  "IKEA": "2026-12-30",
-  "Komputronik": "2026-12-30",
-  "Reserved": "2026-12-30",
-  "H&M": "2026-12-30",
-  "Smyk": "2026-12-30",
-  "AliExpress": "2026-12-30",
-  "Temu": "2026-12-30",
-  "Instant gaming": "2026-12-30",
-  "McDonald's": "2026-12-30",
-  "Amazon": "2026-12-30",
-  "Ceneo": "2026-12-30"
+  "Pandora": "2026-12-31",
+  "Etam": "2026-12-31",
+  "Allegro": "2026-12-31",
+  "Zalando": "2026-12-31",
+  "x-kom": "2026-12-31",
+  "Media Expert": "2026-12-31",
+  "RTV Euro AGD": "2026-12-31",
+  "Rossmann": "2026-12-31",
+  "Empik": "2026-12-31",
+  "Decathlon": "2026-12-31",
+  "IKEA": "2026-12-31",
+  "Komputronik": "2026-12-31",
+  "Reserved": "2026-12-31",
+  "H&M": "2026-12-31",
+  "Smyk": "2026-12-31",
+  "AliExpress": "2026-12-31",
+  "Temu": "2026-12-31",
+  "Instant gaming": "2026-12-31",
+  "McDonald's": "2026-12-31",
+  "Amazon": "2026-12-31",
+  "Ceneo": "2026-12-31"
  },
  "items": [
   {
@@ -75,10 +75,9 @@
   },
   {
    "shop": "x-kom",
-   "added": "2026-12-23",
-   "exp": "2027-01-17",
-   "url": "https://www.x-kom.pl/promocje/msi-kfc",
-   "what": "MSI: zwrot 100 zł za każde 1000 zł (wybrane produkty, zakupy od 1500 zł)"
+   "exp": "2027-01-06",
+   "url": "https://www.x-kom.pl/promocje/50-za-kazde-500-rtv",
+   "what": "50 zł taniej za każde wydane 500 zł na wybrane produkty RTV"
   },
   {
    "shop": "x-kom",
@@ -121,17 +120,9 @@
   },
   {
    "shop": "Rossmann",
-   "added": "2026-12-24",
-   "exp": "2026-12-30",
-   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-pampers-regulamin-24-30-12-2026-1584905392209567744.pdf",
-   "what": "Online: darmowa dostawa od 69 zł za wybrane produkty Pampers"
-  },
-  {
-   "shop": "Rossmann",
-   "added": "2026-12-24",
-   "exp": "2026-12-30",
-   "url": "https://www.rossmann.pl/helpcenter/files/darmowa-dostawa-z-marka-ariel-fairy-lenor-ambi-pur-swiffer-regulamin-24-30-12-2026-1584905519296978944.pdf",
-   "what": "Online: darmowa dostawa od 50 zł za Ariel, Fairy, Lenor, Ambi Pur, Swiffer"
+   "exp": "2027-01-06",
+   "url": "https://www.rossmann.pl/darmowa-dostawa",
+   "what": "Online: darmowa dostawa przy zakupie min. 2 wybranych produktów GOT2B"
   },
   {
    "shop": "Empik",

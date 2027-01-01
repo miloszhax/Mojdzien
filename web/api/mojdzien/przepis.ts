@@ -3,11 +3,14 @@
  * AI (Gemini, lib/gemini) układa przepis: składniki i kroki.
  *
  * GET                                                   -> {ok} albo 503, gdy brak klucza
+ * GET ?szukaj=nazwa                                     -> {results:[{title,url,site}], failed:[...]} z 5 polskich serwisów (lib/serwisy)
+ * GET ?strona=adres                                     -> {recipe:{name,url,site,time,servings,yield,kcal100,ingredients}} bez kroków
  * POST {action:"search", name}                         -> {recipes:[recipe, ...]} (4 propozycje do wyboru)
  * POST {action:"recipe", name?, text?, image?:"base64"} -> {recipe:{name,emoji,time,servings,ingredients:[{item,amount}],steps:[...],tip}}
  */
 
 import { askGemini, geminiKey } from "../../lib/gemini";
+import { readRecipe, searchSites, siteOf } from "../../lib/serwisy";
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
@@ -59,7 +62,28 @@ export function cleanRecipe(r: unknown) {
   return { name: s(o.name, 80) || "Przepis", desc: s(o.desc, 200), macro: macro.kcal ? macro : null, emoji: s(o.emoji, 8), time: n(o.time, 2000), servings: n(o.servings, 50), ingredients, steps, tip: s(o.tip, 300) };
 }
 
-export async function GET(): Promise<Response> {
+/** Odpowiedź trzymana w pamięci Vercela, żeby nie odpytywać serwisów w kółko o to samo. */
+const cached = (body: unknown, sec: number) =>
+  Response.json(body, { headers: { "Cache-Control": "public, max-age=0", "CDN-Cache-Control": `public, s-maxage=${sec}`, "X-Robots-Tag": "noindex" } });
+
+export async function GET(request: Request): Promise<Response> {
+  const sp = new URL(request.url).searchParams;
+  if (sp.has("szukaj")) {
+    const q = s(sp.get("szukaj"), 80).replace(/\s+/g, " ");
+    if (q.length < 2) return json({ error: "zle-dane" }, 400);
+    const r = await searchSites(q);
+    return r.failed.length ? json(r) : cached(r, 86_400);
+  }
+  if (sp.has("strona")) {
+    const u = siteOf(s(sp.get("strona"), 400));
+    if (!u) return json({ error: "zly-link" }, 400);
+    try {
+      const recipe = await readRecipe(u.url);
+      return recipe ? cached({ recipe }, 604_800) : json({ error: "brak-przepisu" }, 404);
+    } catch {
+      return json({ error: "serwis-nie-odpowiada" }, 502);
+    }
+  }
   return geminiKey() ? json({ ok: true }) : json({ error: "brak-klucza" }, 503);
 }
 

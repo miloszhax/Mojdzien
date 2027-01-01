@@ -525,7 +525,7 @@ export function sameModel(q: string, title: string): boolean {
 /* Kamil 2027-01-01 (zegarek „XIAOMI Redmi Watch 6 Lite, 18 dni pracy na baterii, czarny smartwatch dla…”: tylko AliExpress
  * za 301 zł, choć Media Expert ma 259 zł): długi tytuł aukcji to model + opis, a „18” z opisu liczyło się jak numer modelu.
  * Zostaje część z modelem (do pierwszego przecinka/kreski), a z reszty tylko kolor, kod, pojemność i wariant podany osobno („, Pro,”). */
-const SPEC = /(^|[^\p{L}\p{N}.,])(?:do\s+|ponad\s+)?\d+(?:[.,]\d+)?\+?[\s-]*(?:dni(?:owy|owa|owe)?|dniach|godzin\p{L}*|godz|h|minut\p{L}*|min|lat|lata|miesi\p{L}*|tryb\p{L}*|atm|days?|hours?|sports?|w\s?1|in\s?1)(?![\p{L}\p{N}])(?:\s+(?:pracy|czasu pracy|działania|gwarancji|sportow\p{L}*))?(?:\s+(?:na|z)\s+bateri\p{L}*)?/giu;
+const SPEC = /(^|[^\p{L}\p{N}.,])(?:do\s+|ponad\s+)?\d+(?:[.,]\d+)?\+?[\s-]*(?:dni(?:owy|owa|owe)?|dniach|godzin\p{L}*|godz|h|minut\p{L}*|min|lat|lata|miesi\p{L}*|tryb\p{L}*|atm|days?|hours?|w\s?1|in\s?1)(?![\p{L}\p{N}])(?:\s+(?:pracy|czasu pracy|działania|gwarancji|sportow\p{L}*))?(?:\s+(?:na|z)\s+bateri\p{L}*)?/giu;
 export function coreName(name: string): string {
   const clean = name.replace(SPEC, "$1").replace(/\s+/g, " ").replace(/\s+([,;])/g, "$1").trim();
   const parts = clean.split(/\s*[,;|](?!\d)\s*|\s+[-–—]\s+/).filter(Boolean);
@@ -589,11 +589,11 @@ async function sklepy(tok: string, full: string): Promise<Response> {
     const r = await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(tok), 25_000);
     if (r.limit) return json({ error: "limit" }, 429);
     const j = r.j as { product_results?: { stores?: unknown[] }; error?: string };
-    const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : null;
+    const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : name ? [] : null; // wygasły token: szukamy samą nazwą
     if (!raw) return json({ error: "blad" }, 502);
     // Kamil 2026-12-20: Google potrafi podpiąć ofertę „Kontroler Xbox bezprzewodowy” pod produkt Hyperkin „Wired”;
     // wtedy wszystkie sklepy tego produktu są złe i szukamy samą nazwą (niżej, gdy sklepów jest mniej niż 5)
-    const ptitle = typeof (j.product_results as { title?: unknown }).title === "string" ? String((j.product_results as { title?: unknown }).title) : "";
+    const ptitle = typeof (j.product_results as { title?: unknown } | undefined)?.title === "string" ? String((j.product_results as { title?: unknown }).title) : "";
     const wrongProduct = !!full && !!ptitle && wireClash(full, ptitle);
     // Kamil 2026-12-15: „Aerox 3 (2022) Snow” od SteelSeries to nie Wireless, a Gen 2 to inny model:
     // gdy oferta ma nazwę produktu (słowo modelu z nazwy), musi to być ten sam model i wariant
@@ -619,6 +619,7 @@ async function sklepy(tok: string, full: string): Promise<Response> {
         /* zostają sklepy z Google */
       }
     }
+    if (!stores.length && !j.product_results) return json({ error: "blad" }, 502);
     stores = await addPageStock(stores);
     return Response.json(
       { stores, checked: Date.now() },

@@ -313,6 +313,13 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .prOpt .h{display:flex;gap:12px;align-items:center}.prOpt .e{font-size:38px;line-height:1}.prOpt .t{flex:1}.prOpt .t b{display:block;font-size:17px}.prOpt .t small{color:var(--soft)}
 .prOpt .d{color:var(--soft);font-size:14px;margin:6px 0 0}.prOpt .prBtns{margin:10px 0 0}.prOpt .more{margin-top:10px;font-size:14.5px}.prOpt .more h3{font-size:15px;margin:10px 0 4px}
 .prBtns{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+/* formularz własnego przepisu */
+#pfF h3{margin:8px 0 0;font-size:17px}#pfF input:not([type=file]),#pfF select,#pfF textarea{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-height:44px;background:var(--bg);color:var(--ink)}
+#pfF textarea{resize:vertical;field-sizing:content}#pfF label.f{display:grid;gap:4px;font-size:13px;color:var(--soft);min-width:0}
+.pfTop{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px}.pfTwo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pfMac{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0;align-items:end}
+#pfI,#pfS{display:grid;gap:8px}.pfI{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 36px;gap:6px;align-items:center}.pfS{display:grid;grid-template-columns:24px minmax(0,1fr) 36px;gap:6px;align-items:start}
+.pfS>b{padding-top:11px;text-align:right;color:var(--pen)}.pfSb{display:grid}#pfF .pfI .x,#pfF .pfS .x{width:36px;min-height:44px}#pfF .pfSb .up{border:0;background:none;color:var(--soft);padding:0;width:36px;min-height:36px;font-size:17px}.pfS:first-child .up{visibility:hidden}
+.pfPh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pfPh img{width:96px;height:72px;object-fit:cover;border-radius:10px}#pfMsg:empty{display:none}
 .wx{font:500 15px/1.2 Lexend,system-ui,sans-serif;margin-left:12px;padding:3px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bandInk) 35%,transparent);background:color-mix(in srgb,var(--bandInk) 10%,transparent);color:inherit;vertical-align:.25em;cursor:pointer;white-space:nowrap}
 .wx small{opacity:.8;font-size:12.5px}
 .pen{flex:none;width:40px;border:0;background:none;font-size:17px;padding:0;cursor:pointer;opacity:.75}.pen:hover{opacity:1}
@@ -845,11 +852,24 @@ nav a{transition:background-color .25s,color .25s}
   <form class="add" id="prF" autocomplete="off">
    <div class="row"><input type="search" id="prN" class="grow" maxlength="120" placeholder="Czego szukasz? np. pizza, naleśniki" aria-label="Nazwa dania" enterkeyhint="search">
     <button class="primary" type="submit" id="prGo">🔍 Szukaj</button></div>
-   <details class="prOwn" id="prMore"><summary>Mam własny przepis albo zdjęcie dania</summary>
+   <button type="button" id="pfNew">➕ Stwórz własny przepis</button>
+   <details class="prOwn" id="prMore"><summary>Mam gotowy tekst albo zdjęcie dania (ułoży AI)</summary>
     <textarea id="prT" rows="5" maxlength="6000" placeholder="Wklej albo wpisz przepis babci: składniki i jak zrobić. AI tylko go uporządkuje." aria-label="Własny przepis"></textarea>
     <div class="row"><button type="button" id="prOwnGo">✍️ Zapisz mój przepis</button>
     <label class="szUp chip link">📷 <span id="prPh">Przepis ze zdjęcia dania</span><input type="file" id="prFile" accept="image/*" hidden></label></div></details>
    <div class="szSt" id="prSt" aria-live="polite"></div>
+  </form>
+  <form class="add" id="pfF" autocomplete="off" novalidate hidden>
+   <div class="prHead"><button type="button" id="pfBack">← Wróć</button><h2 id="pfT">Nowy przepis</h2></div>
+   <div class="pfTop"><label class="f">Ikonka<select id="pfE"></select></label><label class="f">Nazwa dania<input type="text" id="pfN" maxlength="80" placeholder="np. Pierogi babci" enterkeyhint="next"></label></div>
+   <div class="pfTwo"><label class="f">Czas (minuty)<input type="number" id="pfC" min="0" max="2000" inputmode="numeric" placeholder="np. 45"></label><label class="f">Liczba porcji<input type="number" id="pfP" min="0" max="50" inputmode="numeric" placeholder="np. 4"></label></div>
+   <div class="pfPh"><img id="pfImg" alt="Zdjęcie dania" hidden><label class="chip link">📷 <span id="pfPhT">Dodaj zdjęcie</span><input type="file" id="pfFile" accept="image/*" hidden></label></div>
+   <h3>Składniki</h3><div id="pfI"></div><button type="button" id="pfIA">➕ Dodaj składnik</button>
+   <h3>Kroki</h3><div id="pfS"></div><button type="button" id="pfSA">➕ Dodaj krok</button>
+   <label class="f">Rada (opcjonalnie)<input type="text" id="pfTip" maxlength="300" placeholder="np. Ciasto musi odpocząć 30 minut"></label>
+   <details class="prOwn" id="pfMd"><summary>📊 Wartości odżywcze 1 porcji (opcjonalnie)</summary><div class="pfMac" id="pfM"></div><button type="button" id="pfAI">🧮 Policz ze składników (AI)</button></details>
+   <div class="szSt" id="pfMsg" role="status"></div>
+   <div class="row"><button class="primary grow" type="submit">💾 Zapisz przepis</button><button type="button" id="pfClr">Wyczyść</button></div>
   </form>
   <div id="prRes"></div>
   <div class="tools" id="prTools"><input type="search" id="prq" placeholder="Szukaj przepisu lub składnika" aria-label="Szukaj przepisu"></div>
@@ -2892,17 +2912,18 @@ function prPic(r,big){const u=szUrl(r);return u?`<img class="${big?'prBig':'ph'}
 function renderPrzepisy(){
  if(!$('#prL'))return;const R=data.recipes,q=$('#prq').value.trim().toLowerCase();
  const cur=prOpen&&R.find(r=>r.id===prOpen);if(!cur)prOpen=null;
- $('#prL').hidden=!!cur;$('#prRes').hidden=!!cur;$('#prTools').hidden=!!cur||!R.length;$('#prF').hidden=!!cur;$('#prD').hidden=!cur;
+ const hid=!!cur||pfOn;$('#pfF').hidden=!pfOn;$('#prL').hidden=hid;$('#prRes').hidden=hid;$('#prTools').hidden=hid||!R.length;$('#prF').hidden=hid;$('#prD').hidden=!cur||pfOn;
+ $('#pfNew').textContent=pfHas(pfDraft)?'✍️ Dokończ swój przepis':'➕ Stwórz własny przepis';if(pfOn)return;
  if(cur){$('#prD').innerHTML=`<div class="prHead"><button type="button" data-prback>← Wszystkie przepisy</button></div>${prPic(cur,true)}
   <div class="prHead"><h2>${esc(cur.name)}</h2></div>
   <div class="prMeta">${cur.time?`<span>⏱️ ${esc(flTime(cur.time))}</span>`:''}${cur.servings?`<span>🍽️ ${cur.servings} ${cur.servings===1?'porcja':cur.servings<5?'porcje':'porcji'}</span>`:''}<span>🧾 ${cur.ingredients.length} składników</span>${cur.own?'<span>✍️ mój przepis</span>':''}</div>
   ${prMacro(cur,false)}
-  <h2>Składniki</h2><ul class="prIng">${cur.ingredients.map((i,k)=>`<li><label><input type="checkbox" data-pri="${k}"> ${esc(i.item)}</label>${i.amount?`<b>${esc(i.amount)}</b>`:''}</li>`).join('')}</ul>
-  <div class="prBtns"><button type="button" class="primary" data-prshop>🛒 Dodaj ${'zaznaczone'} do Zakupów</button><button type="button" data-prall>Zaznacz wszystkie</button></div>
-  <h2>Przygotowanie</h2><ol class="prSteps">${cur.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+  ${cur.ingredients.length?`<h2>Składniki</h2><ul class="prIng">${cur.ingredients.map((i,k)=>`<li><label><input type="checkbox" data-pri="${k}"> ${esc(i.item)}</label>${i.amount?`<b>${esc(i.amount)}</b>`:''}</li>`).join('')}</ul>
+  <div class="prBtns"><button type="button" class="primary" data-prshop>🛒 Dodaj ${'zaznaczone'} do Zakupów</button><button type="button" data-prall>Zaznacz wszystkie</button></div>`:''}
+  ${cur.steps.length?`<h2>Przygotowanie</h2><ol class="prSteps">${cur.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}
   ${cur.tip?`<div class="prTip">💡 ${esc(cur.tip)}</div>`:''}
   <div class="prBtns"><button type="button" data-predit>✏️ Edytuj przepis</button><label class="chip link">📷 ${cur.photo?'Zmień zdjęcie':'Dodaj zdjęcie'}<input type="file" accept="image/*" data-prphoto hidden></label><button type="button" data-prdel>Usuń przepis</button></div>`;return}
- if(!R.length){$('#prL').innerHTML='<div class="empty"><b>Książka kucharska</b>Wpisz, czego szukasz (np. „pizza”), wybierz jeden z kilku przepisów i zapisz go na przyszłość. Możesz też wkleić własny przepis albo zrobić zdjęcie dania.</div>';return}
+ if(!R.length){$('#prL').innerHTML='<div class="empty"><b>Książka kucharska</b>Wpisz, czego szukasz (np. „pizza”), wybierz jeden z kilku przepisów i zapisz go na przyszłość. Możesz też stworzyć własny przepis krok po kroku albo zrobić zdjęcie dania.</div>';return}
  const vis=R.filter(r=>!q||(r.name+' '+r.ingredients.map(i=>i.item).join(' ')).toLowerCase().includes(q)).sort((a,b)=>(b.created||0)-(a.created||0));
  $('#prL').innerHTML=vis.length?`<h2>Przepisy <small>${vis.length}</small></h2><div class="prGrid">${vis.map(r=>`<button type="button" class="prC${fx(r.id)}" data-pr="${esc(r.id)}">${prPic(r)}<div class="n">${esc(r.name)}<small>${[r.time?flTime(r.time):'',r.macro?r.macro.kcal+' kcal':'',r.ingredients.length+' skł.'].filter(Boolean).join(' · ')}</small></div></button>`).join('')}</div>`:'<div class="empty">Nic nie pasuje do wyszukiwania.</div>';
 }
@@ -2912,12 +2933,7 @@ $('#prD').addEventListener('click',async e=>{
  if(e.target.closest('[data-prback]')){prOpen=null;renderPrzepisy();return}
  if(e.target.closest('[data-prmeal]')&&r.macro){const it={id:'j'+newId(),date:today(),name:r.name.slice(0,80),grams:0,note:'1 porcja z przepisu',created:Date.now()};JD_K.forEach(([k])=>it[k]=jdNum(r.macro[k]));
   data.meals.push(it);save('meals',it);renderAll();showToastPlain('Dodano do Jedzenia: '+it.name+' ('+it.kcal+' kcal)');return}
- if(e.target.closest('[data-predit]')){edOpen('Edytuj przepis',[{k:'name',label:'Nazwa',val:r.name,max:80},{k:'time',label:'Czas (min)',type:'number',val:r.time||''},{k:'servings',label:'Porcje',type:'number',val:r.servings||''},
-  {k:'ing',label:'Składniki (jeden w linii, ilość po myślniku)',type:'textarea',val:r.ingredients.map(i=>i.item+(i.amount?' - '+i.amount:'')).join('\n'),max:4000},
-  {k:'steps',label:'Kroki (jeden w linii)',type:'textarea',val:r.steps.join('\n'),max:8000},{k:'tip',label:'Rada',val:r.tip||'',max:300}],v=>{
-  if(!v.name)return'Wpisz nazwę.';r.name=v.name;r.time=Math.max(0,Math.round(+v.time||0));r.servings=Math.max(0,Math.round(+v.servings||0));
-  r.ingredients=v.ing.split('\n').map(l=>l.trim()).filter(Boolean).slice(0,40).map(l=>{const m=l.match(/^(.*?)\s+[-–:]\s+(.*)$/);return m?{item:m[1].slice(0,80),amount:m[2].slice(0,40)}:{item:l.slice(0,80),amount:''}});
-  r.steps=v.steps.split('\n').map(l=>l.replace(/^\d+[.)]\s*/,'').trim()).filter(Boolean).slice(0,30).map(x=>x.slice(0,400));r.tip=v.tip;save('recipes',r);renderAll()});return}
+ if(e.target.closest('[data-predit]')){pfOpen(r);return}
  if(e.target.closest('[data-prall]')){const bx=[...document.querySelectorAll('#prD [data-pri]')],all=bx.every(x=>x.checked);bx.forEach(x=>x.checked=!all);return}
  if(e.target.closest('[data-prshop]')){let k=[...document.querySelectorAll('#prD [data-pri]:checked')].map(x=>r.ingredients[+x.dataset.pri]).filter(Boolean);
   if(!k.length){showToastPlain('Zaznacz składniki, których brakuje.');return}
@@ -2929,9 +2945,60 @@ $('#prD').addEventListener('click',async e=>{
 });
 $('#prD').addEventListener('change',async e=>{const i=e.target.closest('[data-prphoto]');if(!i)return;const f=i.files[0];i.value='';const r=data.recipes.find(x=>x.id===prOpen);if(!f||!r)return;
  if(WEB&&API&&!szWeb()){showToastPlain('Zaloguj się na profil, żeby zapisać zdjęcie.');return}
- showToastPlain('Zapisuję zdjęcie…');const up=await prPhotoUp(await szShrink(f));if(!up){showToastPlain('Nie udało się zapisać zdjęcia.');return}
- const old=r.photo;r.photo=String(up.id);r.url=String(up.url||'');save('recipes',r);renderAll();showToastPlain('Zdjęcie zapisane.');
- if(old&&!data.recipes.some(x=>x.photo===old)&&!data.wardrobe.some(x=>x.photo===old)){const be=await szBackend();if(be)be.del(old)}});
+ showToastPlain('Zapisuję zdjęcie…');let b;try{b=await szShrink(f)}catch(x){showToastPlain('Nie udało się otworzyć zdjęcia.');return}
+ showToastPlain(await prSetPhoto(r.id,b)?'Zdjęcie zapisane.':'Nie udało się zapisać zdjęcia.')});
+async function prSetPhoto(id,blob){const up=await prPhotoUp(blob),r=up&&data.recipes.find(x=>x.id===id);if(!r)return false;
+ const old=r.photo;r.photo=String(up.id);r.url=String(up.url||'');save('recipes',r);renderAll();
+ if(old&&!data.recipes.some(x=>x.photo===old)&&!data.wardrobe.some(x=>x.photo===old)){const be=await szBackend();if(be)be.del(old)}return true}
+/* własny przepis: formularz z listą składników i krokami; ten sam służy do edycji. Niezapisany nowy przepis czeka w pfDraft. */
+const PF_E=['🍽️','🍳','🥘','🍲','🍝','🍕','🍔','🌮','🥪','🥗','🍚','🍜','🥟','🥞','🍗','🥩','🐟','🥔','🥦','🍞','🥐','🍰','🎂','🍪','🧁','🍮','🍓','🥤','☕'];
+var pfOn=false,pfEdit=null,pfDraft=null;let pfBlob=null,pfSeq=0;
+$('#pfM').innerHTML=JD_K.map(([k,l,u])=>`<label class="f">${esc(l)} (${u})<input type="number" min="0" inputmode="numeric" data-m="${k}"></label>`).join('');
+function pfIng(i){const d=document.createElement('div');d.className='pfI';d.innerHTML='<input type="text" data-i maxlength="80" placeholder="Składnik" aria-label="Składnik" enterkeyhint="next"><input type="text" data-a maxlength="40" placeholder="Ilość" aria-label="Ilość" enterkeyhint="next"><button type="button" class="x" aria-label="Usuń składnik">×</button>';
+ d.querySelector('[data-i]').value=i?i.item:'';d.querySelector('[data-a]').value=i?i.amount||'':'';$('#pfI').append(d);return d}
+function pfStep(x){const d=document.createElement('div');d.className='pfS';d.innerHTML='<b></b><textarea rows="2" maxlength="400" placeholder="Co trzeba zrobić?" aria-label="Krok"></textarea><div class="pfSb"><button type="button" class="x" aria-label="Usuń krok">×</button><button type="button" class="up" aria-label="Przesuń krok wyżej">↑</button></div>';
+ d.querySelector('textarea').value=x||'';$('#pfS').append(d);pfNum();return d}
+function pfNum(){[...$('#pfS').children].forEach((d,i)=>d.firstChild.textContent=i+1+'.')}
+function pfAddI(){if($('#pfI').children.length>=40){showToastPlain('Przepis może mieć najwyżej 40 składników.');return}pfIng().querySelector('input').focus()}
+function pfAddS(){if($('#pfS').children.length>=30){showToastPlain('Przepis może mieć najwyżej 30 kroków.');return}pfStep().querySelector('textarea').focus()}
+function pfRead(){const n=(q,m)=>{const v=Math.round(+$(q).value);return v>0?Math.min(v,m):0},macro={};document.querySelectorAll('#pfM input').forEach(i=>{const v=Math.round(+i.value);macro[i.dataset.m]=v>0?Math.min(v,19999):0});
+ return{name:$('#pfN').value.trim(),emoji:$('#pfE').value,time:n('#pfC',2000),servings:n('#pfP',50),tip:$('#pfTip').value.trim(),macro:Object.values(macro).some(Boolean)?macro:null,
+  ingredients:[...document.querySelectorAll('.pfI')].map(d=>({item:d.querySelector('[data-i]').value.trim(),amount:d.querySelector('[data-a]').value.trim()})).filter(i=>i.item),
+  steps:[...document.querySelectorAll('.pfS textarea')].map(x=>x.value.trim()).filter(Boolean),blob:pfBlob}}
+function pfHas(d){return!!d&&!!(d.name||d.time||d.servings||d.tip||d.macro||d.ingredients.length||d.steps.length||d.blob)}
+function pfMacro(m){document.querySelectorAll('#pfM input').forEach(i=>i.value=m&&m[i.dataset.m]?Math.round(m[i.dataset.m]):'')}
+function pfPic(src){const im=$('#pfImg');if(im.src.startsWith('blob:'))URL.revokeObjectURL(im.src);if(src)im.src=src;else im.removeAttribute('src');im.hidden=!src;$('#pfPhT').textContent=src?'Zmień zdjęcie':'Dodaj zdjęcie'}
+function pfFill(r){pfSeq++;r=r||{};const em=r.emoji||PF_E[0];$('#pfE').innerHTML=(PF_E.includes(em)?PF_E:[em,...PF_E]).map(x=>`<option${x===em?' selected':''}>${esc(x)}</option>`).join('');
+ $('#pfN').value=r.name||'';$('#pfC').value=r.time||'';$('#pfP').value=r.servings||'';$('#pfTip').value=r.tip||'';pfMacro(r.macro);$('#pfMd').open=false;$('#pfMsg').textContent='';
+ pfBlob=r.blob||null;pfPic(pfBlob?URL.createObjectURL(pfBlob):szUrl(r));$('#pfI').innerHTML='';$('#pfS').innerHTML='';
+ const I=r.ingredients||[],S=r.steps||[];I.forEach(pfIng);S.forEach(x=>pfStep(x));if(!I.length)for(let k=0;k<3;k++)pfIng();if(!S.length)for(let k=0;k<2;k++)pfStep()}
+function pfOpen(r){pfEdit=r?r.id:null;pfFill(r||pfDraft);$('#pfT').textContent=r?'Edytuj przepis':'Nowy przepis';$('#pfClr').hidden=!!r;pfOn=true;renderPrzepisy();$('#s-przepisy').scrollIntoView({block:'start'})}
+function pfClose(){pfSeq++;pfOn=false;pfEdit=null;renderPrzepisy();$('#s-przepisy').scrollIntoView({block:'start'})}
+$('#pfNew').addEventListener('click',()=>pfOpen(null));
+$('#pfBack').addEventListener('click',()=>{if(!pfEdit){const d=pfRead();pfDraft=pfHas(d)?d:null}pfClose()});
+$('#pfClr').addEventListener('click',()=>{pfDraft=null;pfFill(null);$('#pfN').focus()});
+$('#pfIA').addEventListener('click',pfAddI);$('#pfSA').addEventListener('click',pfAddS);
+$('#pfF').addEventListener('click',e=>{const d=e.target.closest('.pfI,.pfS');if(!d)return;
+ if(e.target.closest('.x')){d.remove();pfNum()}else if(e.target.closest('.up')&&d.previousElementSibling){d.previousElementSibling.before(d);pfNum()}});
+/* Enter przechodzi dalej, zamiast od razu zapisywać */
+$('#pfF').addEventListener('keydown',e=>{if(e.key!=='Enter'||e.isComposing||!e.target.matches('input'))return;e.preventDefault();const d=e.target.closest('.pfI');
+ if(!d){e.target.blur();return}if(e.target.matches('[data-i]'))d.querySelector('[data-a]').focus();else if(d.nextElementSibling)d.nextElementSibling.querySelector('input').focus();else pfAddI()});
+$('#pfFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(WEB&&API&&!szWeb()){showToastPlain('Zaloguj się na profil, żeby dodać zdjęcie.');return}
+ const q=pfSeq;try{const b=await szShrink(f);if(q!==pfSeq)return;pfBlob=b;pfPic(URL.createObjectURL(b))}catch(x){showToastPlain('Nie udało się otworzyć zdjęcia.')}});
+$('#pfAI').addEventListener('click',async()=>{const d=pfRead(),b=$('#pfAI'),q=pfSeq;if(!d.ingredients.length){$('#pfMsg').textContent='Najpierw wpisz składniki z ilościami.';return}
+ b.disabled=true;$('#pfMsg').textContent='Liczę wartości odżywcze…';let msg;
+ try{const r=prClean(await prTimeout(prAI(d.name,(d.servings?'Liczba porcji: '+d.servings+'\n':'')+'Składniki:\n'+d.ingredients.map(i=>i.item+(i.amount?' - '+i.amount:'')).join('\n'),null),60000));
+  if(q===pfSeq){if(r&&r.macro){pfMacro(r.macro);if(!$('#pfP').value&&r.servings)$('#pfP').value=r.servings;msg='Policzone. To szacunek, możesz poprawić liczby.'}else msg='Nie udało się policzyć. Dopisz ilości składników.'}}
+ catch(x){msg=prErr(x)}
+ b.disabled=false;if(q===pfSeq)$('#pfMsg').textContent=msg});
+$('#pfF').addEventListener('submit',e=>{e.preventDefault();const {blob,...v}=pfRead();
+ if(!v.name){$('#pfMsg').textContent='Wpisz nazwę dania.';$('#pfN').focus();return}
+ if(!v.ingredients.length&&!v.steps.length){$('#pfMsg').textContent='Dodaj przynajmniej jeden składnik albo krok.';return}
+ let r=pfEdit&&data.recipes.find(x=>x.id===pfEdit);
+ if(r)Object.assign(r,v);else{r={id:'r'+newId(),desc:'',...v,own:true,created:Date.now()};data.recipes.push(r)}
+ if(!pfEdit)pfDraft=null;save('recipes',r);popId=r.id;prOpen=r.id;pfClose();renderAll();showToastPlain('Zapisano: '+r.name);
+ if(blob)prSetPhoto(r.id,blob).then(ok=>{if(!ok)showToastPlain('Przepis zapisany, ale zdjęcia nie udało się wysłać.')})});
 prAvail();
 
 /* ---------- uniwersalne okienko edycji ---------- */

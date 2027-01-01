@@ -237,7 +237,8 @@ export function hasModel(q: string, title: string): boolean {
   const tset = new Set(mtok(title).map(syn));
   const sc = strongCodes(q);
   const need = sc.length
-    ? [...sc, ...qw.filter((w) => VARW.test(w))]
+    ? // pełny kod (WH-1000XM5) wystarcza: sklepy często nie piszą „bezprzewodowe”, a przewodowe odrzuca wireClash
+      [...sc, ...qw.filter((w) => VARW.test(w) && !(w === "wireless" && sc.some((c) => /\d{3}/.test(c))))]
     : // wariant (wireless, pro…) wymagany tylko przy modelu z numerem (Aerox 3 Wireless); „kontroler Xbox bezprzewodowy” to nie wariant
       qw.filter((w, i, a) => /\d/.test(w) || (/\d/.test(a[i + 1] || "") && !UNIT.test(a[i + 1])) || (VARW.test(w) && qw.some((x) => /\d/.test(x))));
   return need.every((w) => unitOk(w, tset));
@@ -494,7 +495,7 @@ export function pickStores(raw: unknown[]): Offer[] {
 
 /* Kamil 2026-12-15 (myszka Aerox 3 czarna: 1 sklep, choć jest w wielu): gdy Google nie zgrupował ofert w jeden produkt,
  * dokładamy oferty z wyszukania pełnej nazwy, ale tylko tego samego modelu i koloru. */
-const COLORS = /^(czarn|bial|grafit|snow|onyx|ghost|niebiesk|granat|czerwon|rozow|ziel|szar|srebr|zlot|fiolet|pomarancz|zolt|black|white|blue|red|pink|green|grey|gray|silver|gold|purple)/;
+const COLORS = /^(?:ciemno|jasno)?(czarn|bial|grafit|snow|onyx|ghost|niebiesk|granat|czerwon|rozow|ziel|szar|srebr|zlot|fiolet|pomarancz|zolt|black|white|blue|red|pink|green|grey|gray|silver|gold|purple)/;
 export function sameModel(q: string, title: string): boolean {
   const qw = mtok(q);
   const tw = mtok(title);
@@ -504,7 +505,10 @@ export function sameModel(q: string, title: string): boolean {
   if (!strong && qw.filter((w) => /\d/.test(w)).some((w) => !unitOk(w, tset))) return false;
   // a jeśli oferta ma kolor, musi to być kolor z nazwy
   // kolory porównujemy po grupie (czarny = black = onyx), inne po początku słowa
-  const cg = (w: string) => (COLOR_GROUPS.find(([re]) => re.test(w)) || [null, w.slice(0, 4)])[1];
+  const cg = (x: string) => {
+    const w = x.replace(/^(ciemno|jasno)(?=.)/, "");
+    return (COLOR_GROUPS.find(([re]) => re.test(w)) || [null, w.slice(0, 4)])[1];
+  };
   const qc = qw.filter((w) => COLORS.test(w)).map(cg);
   const tc = tw.filter((w) => COLORS.test(w)).map(cg);
   if (qc.length && tc.some((c) => !qc.includes(c))) return false;
@@ -527,7 +531,7 @@ export function sameModel(q: string, title: string): boolean {
  * Zostaje część z modelem (do pierwszego przecinka/kreski), a z reszty tylko kolor, kod, pojemność i wariant podany osobno („, Pro,”). */
 const SPEC = /(^|[^\p{L}\p{N}.,])(?:do\s+|ponad\s+)?\d+(?:[.,]\d+)?\+?[\s-]*(?:dni(?:owy|owa|owe)?|dniach|godzin\p{L}*|godz|h|minut\p{L}*|min|lat|lata|miesi\p{L}*|tryb\p{L}*|atm|days?|hours?|w\s?1|in\s?1)(?![\p{L}\p{N}])(?:\s+(?:pracy|czasu pracy|działania|gwarancji|sportow\p{L}*))?(?:\s+(?:na|z)\s+bateri\p{L}*)?/giu;
 export function coreName(name: string): string {
-  const clean = name.replace(SPEC, "$1").replace(/\s+/g, " ").replace(/\s+([,;])/g, "$1").trim();
+  const clean = name.replace(SPEC, "$1").replace(/\s+/g, " ").replace(/\s+([,;])/g, "$1").replace(/[,;](?:\s*[,;])+/g, ",").replace(/[\s,;]+$/, "").trim();
   const parts = clean.split(/\s*[,;|](?!\d)\s*|\s+[-–—]\s+/).filter(Boolean);
   const head = parts[0] || "";
   // bez numeru modelu na początku („Słuchawki nauszne, Sony WH-1000XM5”) zostaje cała nazwa, tylko bez parametrów

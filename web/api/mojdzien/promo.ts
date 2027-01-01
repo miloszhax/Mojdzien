@@ -110,7 +110,7 @@ export function isAccessory(q: string, title: string): boolean {
   const fq = fold(q), ft = fold(title);
   const model = /\d/.test(fq.replace(/\b\d+\s?(m|cm|mm|ml|l|g|kg|szt|kaps|tabl|caps|tabs)\b|\bspf\s?\d+|\b\d+\s?(k|ct|karat\w*)\b|\b(585|750|925|333|375)\b/g, " "));
   const elec = model && /\b(mysz\w*|sluchawk\w*|klawiatur\w*|monitor\w*|telefon\w*|smartfon\w*|laptop\w*|tablet\w*|kontroler\w*|pad|konsol\w*|aparat\w*|glosnik\w*|zegarek|smartwatch|router|dysk\w*|karta|kabel|ladowark\w*|tv|telewizor\w*|iphone|galaxy|xbox|playstation|ps5|switch)\b/.test(fq + " " + ft);
-  if (model && (title.match(/\//g) || []).length >= 3) return true;
+  if (model && !/\d\s?[gt]b\b/i.test(title) && (title.match(/\//g) || []).length >= 3) return true; // „340/16GB/512/W11” to konfiguracja laptopa (Kamil 2027-01-01)
   if (ACC.test(fq)) return false;
   if (elec && !ACC_WEAK.test(fq) && ACC_WEAK.test(ft)) return true;
   return (model || elec) && ACC.test(ft);
@@ -171,6 +171,7 @@ export function modelKey(q: string, title: string): { base: string; color: strin
       .replace(/\d+[.,]\d+/g, " ")
       .replace(/\b\d+\s?x\s?\d+\b/g, " ")
       .replace(/\b\d+[\s-]?(?:w|in)[\s-]?1\b/g, " ")
+      .replace(/\bw(?:in)?1[01][hp]?\b/g, " ")
       .replace(/\b\d+\s?(dpi|ms|hz|w|mah|gb|tb|mb|l|mm|cm|m|h|cali|gbit|gbps|mbps|atm|")\b/g, " ");
   const qset = new Set(clean(q).split(/[^a-z0-9]+/).filter(Boolean).map((w) => (/^bezprzewodow/.test(w) ? "wireless" : w)));
   const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
@@ -224,8 +225,11 @@ export function dedupeModels(q: string, list: Offer[]): Offer[] {
   const tot = (o: Offer) => o.p + (o.d ?? 0);
   // tylko w grupach wariantu (wireless, pro, Gen 2…); zwykła wersja bywa naprawdę dużo tańsza
   const VAR = /(^| )(wireless|pro|max|mini|plus|ultra|lite|se|xl|xxl|gen\d+)( |$)/;
-  return [...groups.entries()].map(([k, g]) => {
+  return [...groups.entries()].flatMap(([k, g]) => {
     const l = [...g].sort((a, b) => tot(a) - tot(b));
+    // laptopy i komputery: pod jednym tytułem Google trzyma różne konfiguracje (16/512 za 3333 zł i 32 GB/1 TB za 4499 zł),
+    // więc obok najtańszej pokazujemy też następną wyraźnie droższą (Kamil 2027-01-01)
+    if (/\b(laptop|notebook|ultrabook|komputer|macbook)\b/.test(fold(l[0].t))) return [l[0], ...l.filter((o) => tot(o) >= 1.2 * tot(l[0])).slice(0, 1)];
     if (l.length < 3 || !VAR.test(k)) return l[0];
     const med = tot(l[Math.floor(l.length / 2)]);
     return l.find((o) => tot(o) >= 0.6 * med) || l[0];
@@ -271,6 +275,12 @@ export function codeClash(name: string, title: string): boolean {
   });
 }
 
+/** Cena na raty („224,95 zł/miesiąc x 20”) to cena jednej raty, więc liczymy całość: 4499 zł (Kamil 2027-01-01). */
+export function fullPrice(p: number, label: unknown): number {
+  const t = typeof label === "string" ? fold(label) : "";
+  const m = /(?:miesi\w*|mies\.?|\bmo(?:nth)?)\s*[x×]\s*(\d{1,3})/.exec(t);
+  return m ? Math.round(p * +m[1] * 100) / 100 : /\/\s*(?:miesi|mies|mo\b|month)/.test(t) ? NaN : p;
+}
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
 export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" = "price", limit = 8): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
@@ -279,7 +289,7 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     if (!r || typeof r !== "object") continue;
     const o = r as Record<string, unknown>;
     const t = typeof o.title === "string" ? o.title.slice(0, 160) : "";
-    const p = typeof o.extracted_price === "number" ? o.extracted_price : NaN;
+    const p = typeof o.extracted_price === "number" ? fullPrice(o.extracted_price, o.price) : NaN;
     const u = typeof o.product_link === "string" ? o.product_link : typeof o.link === "string" ? o.link : "";
     if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t) || wireClash(q, t) || codeClash(q, t)) continue;
     if (/[\u0400-\u04ff\u0600-\u06ff\u3040-\u9fff\uac00-\ud7af]/.test(t) || (typeof o.source === "string" && /made-in-china/i.test(o.source))) continue; // zagraniczne oferty, nie dla kupujących z Polski
@@ -333,9 +343,18 @@ export function hasWord(q: string, title: string): boolean {
   const t = fold(title);
   return qw.some((w) => t.includes(w));
 }
+/* Kamil 2027-01-01: nazwa laptopa ze sklepu („Acer Swift Go 14 AI 5 340/16GB/512/W11 OLED”) ma konfigurację po ukośnikach,
+ * której Google nie ma w tytułach. Do szukania zostaje model i rodzina procesora: „Acer Swift Go 14 AI 5”. */
+export function baseName(q: string): string {
+  const m = /^(.{6,}?)\s*\/\s*\d+\s?GB\s*\//i.exec(q); // „8/256GB” w telefonie zostaje
+  if (!m) return q;
+  const w = m[1].trim().split(/\s+/);
+  if (w.length > 3 && /\d{3}/.test(w[w.length - 1])) w.pop(); // oznaczenie procesora: 340, 125H, i5-13500H
+  return w.join(" ");
+}
 export function cenyQueries(q: string): { tries: string[]; fq: string } {
   const fq = q.replace(/[(\[][^)\]]*[)\]]/g, " ").replace(/\s+/g, " ").trim() || q;
-  const tries = [q, fq, coreName(fq)].filter((x, i, a) => x && a.indexOf(x) === i);
+  const tries = [q, fq, coreName(fq), baseName(fq)].filter((x, i, a) => x && a.indexOf(x) === i);
   return { tries, fq };
 }
 
@@ -343,7 +362,7 @@ async function ceny(q: string): Promise<Response> {
   if (!serpKeys().length) return json({ error: "brak-klucza" }, 503);
   try {
     const { tries, fq: fq0 } = cenyQueries(q);
-    const fq = coreName(fq0);
+    const fq = coreName(baseName(fq0));
     let offers: Offer[] = [], products: Offer[] = [], ok = false;
     for (const t of tries) {
       const r = await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(t), 20_000);
@@ -566,13 +585,15 @@ export function pickStores(raw: unknown[]): Offer[] {
     if (/niedostepn|wyprzedan|brak w magazynie|chwilowo brak|out of stock|sold out|unavailable/.test(fold(det + " " + tags))) continue;
     if (isUsed({ source: s, title: (typeof o.title === "string" ? o.title : "") + " " + det + " " + tags }) || /[\u3040-\u9fff\uac00-\ud7af]/.test(s)) continue;
     const tot = typeof o.extracted_total === "number" && o.extracted_total >= p ? o.extracted_total : NaN;
-    const d = Number.isFinite(tot) ? Math.round((tot - p) * 100) / 100 : parseDelivery(o.shipping) ?? parseDelivery(det) ?? parseDelivery(/dostaw|wysyl|wysył|shipping|delivery/i.test(tags) ? tags : "");
+    // „224,95 zł” w Media Expert to pierwsza rata: „dostawa” większa od ceny znaczy, że pełna cena to suma (Kamil 2027-01-01)
+    const rata = Number.isFinite(tot) && tot - p > Math.max(p, 100);
+    const d = Number.isFinite(tot) && !rata ? Math.round((tot - p) * 100) / 100 : parseDelivery(o.shipping) ?? parseDelivery(det) ?? parseDelivery(/dostaw|wysyl|wysył|shipping|delivery/i.test(tags) ? tags : "");
     const title = typeof o.title === "string" ? o.title : "";
     // cena przed promocją, gdy sklep ją podaje (Kamil 2026-12-15: pokazywać promocje)
-    const op = typeof o.extracted_original_price === "number" && o.extracted_original_price > p * 1.01 && o.extracted_original_price < p * 5 ? o.extracted_original_price : undefined;
+    const op = !rata && typeof o.extracted_original_price === "number" && o.extracted_original_price > p * 1.01 && o.extracted_original_price < p * 5 ? o.extracted_original_price : undefined;
     const n = parseStock([det, tags, o.stock, o.availability, o.stock_information].flat());
     const e = op ? promoEnd([det, tags].join(" · ")) : undefined;
-    out.push({ t: (title || det).slice(0, 120), s, p, d, u, img: "", ...(op ? { op } : {}), ...(n ? { n } : {}), ...(e ? { e } : {}) });
+    out.push({ t: (title || det).slice(0, 120), s, p: rata ? tot : p, d, u, img: "", ...(op ? { op } : {}), ...(n ? { n } : {}), ...(e ? { e } : {}) });
   }
   // jeden wpis na sklep (najtańszy), od najtańszej ceny z dostawą
   const best = new Map<string, Offer>();

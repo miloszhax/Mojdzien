@@ -246,7 +246,7 @@ li.done .ck span{background:var(--hl);border-color:var(--hl)}
 .t{overflow-wrap:anywhere}
 li.done .t{text-decoration:line-through;color:var(--soft)}
 .when{font-size:13px;color:var(--soft);white-space:nowrap}
-.grSortW,.cnSortW,.flSortW{position:relative}.cnSortW{display:flex;justify-content:flex-end;margin:8px 0}#cnSortB,#grSortB,#flSortB{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:9px 14px;font:inherit;cursor:pointer;white-space:nowrap}
+.grSortW,.cnSortW,.flSortW{position:relative}.cnSortW{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin:8px 0}#cnRefB[hidden]{display:none}#cnRefB:disabled{opacity:.7;cursor:default}#cnRefB,#cnSortB,#grSortB,#flSortB{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:9px 14px;font:inherit;cursor:pointer;white-space:nowrap}
 #cnSortM,#grSortM,#flSortM{position:absolute;right:0;top:calc(100% + 6px);z-index:30;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px;display:grid;gap:2px;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,.15)}#grSortM[hidden],#cnSortM[hidden],#flSortM[hidden]{display:none}
 #cnSortM button,#grSortM button,#flSortM button{border:0;background:none;white-space:nowrap;color:var(--ink);text-align:left;padding:9px 10px;border-radius:10px;font:inherit;cursor:pointer}#cnSortM button[aria-pressed=true],#grSortM button[aria-pressed=true],#flSortM button[aria-pressed=true]{background:var(--pen);color:#fff;font-weight:700}
 .grDlcB{font-size:13px;padding:3px 9px;border-radius:14px;border:1px solid var(--line);color:var(--soft);background:var(--paper)}
@@ -936,7 +936,7 @@ nav a{transition:background-color .25s,color .25s}
    <div id="cnHint" class="flHint" aria-live="polite"></div>
    <p class="note">Kliknij produkt, aby zobaczyć 10 najtańszych sklepów (z dostawą, gdy sklep ją podaje). 👁️ Obserwuj dodaje go do listy niżej.</p>
   </form>
-  <div class="cnSortW"><button type="button" id="cnSortB" aria-haspopup="true" aria-expanded="false">↕️ <span id="cnSortL">Najnowsze</span> ▾</button><div id="cnSortM" role="menu" hidden><button type="button" data-so="">🕒 Najnowsze</button><button type="button" data-so="asc">💰 Od najtańszych</button><button type="button" data-so="desc">💸 Od najdroższych</button></div></div>
+  <div class="cnSortW"><button type="button" id="cnRefB" hidden>🔄 Odśwież wszystkie ceny</button><button type="button" id="cnSortB" aria-haspopup="true" aria-expanded="false">↕️ <span id="cnSortL">Najnowsze</span> ▾</button><div id="cnSortM" role="menu" hidden><button type="button" data-so="">🕒 Najnowsze</button><button type="button" data-so="asc">💰 Od najtańszych</button><button type="button" data-so="desc">💸 Od najdroższych</button></div></div>
   <div id="cnL"></div>
  </section>
  <section id="s-dlugi" hidden>
@@ -3393,7 +3393,7 @@ $('#dbL').addEventListener('click',e=>{
    Kamil 2026-12-15: wyszukiwarka jak w Grach; kliknięcie produktu = 10 najtańszych sklepów; 👁️ Obserwuj = lista niżej.
    Źródło: Google Zakupy przez SerpApi (/api/mojdzien/promo?ceny= wyszukiwanie, ?sklepy=<token> sklepy produktu).
    Darmowy limit 250 wyszukiwań/mies. na całą aplikację, więc: szukanie tylko po kliknięciu „Szukaj”, wyniki zapamiętane,
-   obserwowane odświeżane co 3 dni (najwyżej 3 przy wejściu w zakładkę) albo ręcznie z menu przytrzymania.
+   obserwowane odświeżane co 3 dni (najwyżej 3 przy wejściu w zakładkę) albo ręcznie: z menu przytrzymania lub „Odśwież wszystkie ceny”.
    Obserwowany wpis (kind prices): {name,img,k(token produktu),offers[{t,s,p,d,u}],chk,bought}. */
 var cnOpen=new Set(),cnAll=new Set(),cnBusy=new Set(),cnErr='',cnFound=[],cnSel=-1,cnSt={},cnSeq=0;
 const CN_EVERY=3*864e5;
@@ -3417,7 +3417,24 @@ async function cnFetch(p,force){
    if(x&&x.k){try{L=await cnStores(x.k,force,x.t);p.k=x.k;if(!p.img)p.img=x.img||''}catch(e){if(e==='limit')throw e}}
    if(!L||!L.length)L=Array.isArray(j.offers)?j.offers:[]}
   cnErr='';const y=data.prices.find(q=>q.id===p.id);if(y){y.offers=L.slice(0,10);y.chk=Date.now();cnHist(y);if(p.k)y.k=p.k;if(p.img)y.img=p.img;saveBg('prices',y);gfSync(y)}
- }catch(e){cnErr=cnErrTxt(e)}finally{cnBusy.delete(p.id);renderCeny();if(shOf(p).length)renderShop();shOfL(p,1).forEach(o=>{const c=shCp(p);if(!o.s.cp||o.s.cp.p!==c.p||o.s.cp.s!==c.s||o.s.cp.d!==c.d)shDo('link',o.s.id,null,{pid:p.id,cp:c},o.l.id)})}}
+ return 'ok'}catch(e){cnErr=cnErrTxt(e);return e==='limit'||e==='brak-klucza'?'stop':'blad'}finally{cnBusy.delete(p.id);renderCeny();if(shOf(p).length)renderShop();shOfL(p,1).forEach(o=>{const c=shCp(p);if(!o.s.cp||o.s.cp.p!==c.p||o.s.cp.s!==c.s||o.s.cp.d!==c.d)shDo('link',o.s.id,null,{pid:p.id,cp:c},o.l.id)})}}
+/* Kamil 2027-01-01: „Odśwież wszystkie ceny” = wszystkie obserwowane (bez kupionych), po 2 naraz. Produkty sprawdzone
+   w ostatnich 5 minutach pomijamy (oszczędza limit wyszukiwań, a po przerwaniu kolejne kliknięcie kończy resztę). */
+var cnRun=null;
+function cnRefUi(){const b=$('#cnRefB');b.hidden=!API||!data.prices.some(p=>!p.bought);b.disabled=!!cnRun;b.textContent=cnRun?'⏳ Odświeżam '+cnRun.n+' z '+cnRun.all+'…':'🔄 Odśwież wszystkie ceny'}
+async function cnRefAll(){
+ if(!API||cnRun)return;
+ const ids=data.prices.filter(p=>!p.bought&&!cnBusy.has(p.id)&&!(Date.now()-(p.chk||0)<3e5)).sort((a,b)=>(a.chk||0)-(b.chk||0)).map(p=>p.id);
+ if(!ids.length){showToastPlain('✓ Ceny są świeże, sprawdzone przed chwilą');return}
+ const run=cnRun={n:0,all:ids.length};let ok=0,bad=0,down=0,up=0,stop='';cnRefUi();
+ const get=id=>data.prices.find(p=>p.id===id&&!p.bought),tot=p=>{const b=p&&cnBest(p);return b?cnTot(b):0};
+ const work=async()=>{while(ids.length&&!stop){const id=ids.shift(),p=get(id);
+  if(p){const was=tot(p),r=await cnFetch(p,true);
+   if(r==='ok'){ok++;const now=tot(get(id));if(was&&now&&now<was-0.005)down++;else if(was&&now>was+0.005)up++}
+   else if(r==='stop')stop=cnErr;else if(r)bad++}
+  run.n++;cnRefUi()}};
+ try{await Promise.all([work(),work()])}finally{cnRun=null;if(stop)cnErr=stop;renderCeny()}
+ showToastPlain((stop?'⚠️ '+stop+' ':'')+'🔄 Odświeżone: '+ok+' z '+run.all+(down?' · taniej: '+down:'')+(up?' · drożej: '+up:'')+(bad?' · nie udało się: '+bad:''))}
 async function cnStale(){if(!API)return;const L=data.prices.filter(p=>!p.bought&&!(Date.now()-(p.chk||0)<CN_EVERY)).slice(0,3);for(const p of L)await cnFetch(p,false)}
 addEventListener('hashchange',()=>{if(location.hash==='#ceny')cnStale()});
 setTimeout(()=>{if(location.hash==='#ceny')cnStale()},3000);
@@ -3512,6 +3529,7 @@ $('#cnHint').addEventListener('click',e=>{if(e.target.closest('a.cnO'))return;
 function cnZoom(src){if(!src)return;let z=$('#cnZoom');if(!z){z=document.createElement('div');z.id='cnZoom';z.setAttribute('role','dialog');z.setAttribute('aria-label','Zdjęcie produktu');z.innerHTML='<img alt=""><span>✕</span>';z.addEventListener('click',()=>z.classList.remove('on'));document.body.appendChild(z)}
  z.querySelector('img').src=src;z.classList.add('on')}
 cnSortUi();
+$('#cnRefB').addEventListener('click',cnRefAll);
 $('#cnSortB').addEventListener('click',e=>{e.stopPropagation();const m=$('#cnSortM');m.hidden=!m.hidden;$('#cnSortB').setAttribute('aria-expanded',String(!m.hidden))});
 $('#cnSortM').addEventListener('click',e=>{const b=e.target.closest('[data-so]');if(!b)return;cnSo=b.dataset.so;try{localStorage.setItem('mojdzien-ceny-sort',cnSo)}catch(err){}$('#cnSortM').hidden=true;$('#cnSortB').setAttribute('aria-expanded','false');cnSortUi();
  if(cnFound.length){const sel=cnFound[cnSel];cnFound=cnSortF(cnFound);cnSel=sel?cnFound.indexOf(sel):-1;if($('#cnHint .flPick'))cnPicks()}renderCeny()});
@@ -3519,7 +3537,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.cnSortW')&&!$('#cnS
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#cnZoom'))$('#cnZoom').classList.remove('on')});
 /* obserwowane */
 function renderCeny(){
- if(!$('#cnL'))return;const P=data.prices;
+ if(!$('#cnL'))return;cnRefUi();const P=data.prices;
  if(!P.length){$('#cnL').innerHTML=(cnErr?`<p class="note">${esc(cnErr)}</p>`:'')+'<div class="empty"><b>Obserwowane</b>Wyszukaj produkt i kliknij 👁️ Obserwuj, a tutaj zobaczysz jego najniższą cenę i 10 najtańszych sklepów.</div>';return}
  const card=p=>{const b=cnBest(p),busy=cnBusy.has(p.id),op=cnOpen.has(p.id)&&(p.offers||[]).length;
   const dl=b?(b.d===0?'Darmowa dostawa':b.d>0?'Dostawa +'+zl(b.d):'Dostawa: sklep nie podaje'):'';

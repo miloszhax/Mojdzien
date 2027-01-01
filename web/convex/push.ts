@@ -157,7 +157,7 @@ export const subsFor = internalQuery({
 // Zapisuje nowe oferty (kilka produktów jednego profilu jednym zapisem, bo każdy zapis przepisuje wszystkie wpisy)
 // i zwraca dla każdego poprzednią najtańszą (do porównania); null = produktu już nie ma.
 export const setPrices = internalMutation({
-  args: { key: v.string(), items: v.array(v.object({ id: v.string(), offers: v.optional(v.array(v.any())) })) },
+  args: { key: v.string(), items: v.array(v.object({ id: v.string(), offers: v.optional(v.array(v.any())), k: v.optional(v.string()) })) },
   handler: async (ctx, { key, items }) => {
     const next = [...(await readPart(ctx, key, "prices"))];
     let gifts = await readPart(ctx, key, "gifts");
@@ -166,11 +166,11 @@ export const setPrices = internalMutation({
     const day = new Date().toLocaleDateString("sv", { timeZone: "Europe/Warsaw" });
     const out: ({ old: { s: string; t: number } | null; name: string } | null)[] = [];
     const cps: { id: string; cp: any }[] = [];
-    for (const { id, offers } of items) {
+    for (const { id, offers, k } of items) {
       const i = next.findIndex((p: any) => p && String(p.id) === id);
       if (i < 0) { out.push(null); continue; }
       const old = best(next[i].offers);
-      const p = { ...next[i], chk: Date.now(), ...(offers && offers.length ? { offers: offers.slice(0, 10) } : {}) };
+      const p = { ...next[i], chk: Date.now(), ...(offers && offers.length ? { offers: offers.slice(0, 10) } : {}), ...(k ? { k } : {}) };
       // historia najniższej ceny, jeden wpis na dzień (do „Taniej niż zwykle”)
       const nb = best(p.offers);
       if (nb) {

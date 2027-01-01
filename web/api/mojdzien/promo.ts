@@ -57,7 +57,7 @@ export function cleanShops(v: unknown): string[] | null {
  * GET ?ceny=<produkt> zwraca {offers:[{t,s,p,d,u,img}]}: t tytuł, s sklep, p cena, d dostawa
  * (0 = darmowa, null = nieznana), u link. Wynik trzyma CDN Vercela 12 h, żeby oszczędzać limit.
  */
-type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string; op?: number; n?: number; e?: number; c?: string[] };
+type Offer = { t: string; s: string; p: number; d: number | null; u: string; img: string; k?: string; op?: number; n?: number; e?: number; c?: string[]; gone?: boolean };
 
 /** Ile sztuk zostało, gdy sklep to podaje („Zostały 3 szt.”, „Only 2 left”, „Ostatnia sztuka”). Kamil 2026-12-17. */
 export function parseStock(v: unknown): number | undefined {
@@ -88,8 +88,8 @@ export function parseDelivery(v: unknown): number | null {
 }
 
 /** Używane i z lombardów/komisów pomijamy (Kamil chce cen nowych produktów; lombardy zaniżały ceny o 2/3). */
-const USED_SHOPS = /loombard|lombard|komis|cex|olx|vinted|sprzedajemy|second ?hand/;
-const USED_WORDS = /uzywan|odnowion|refurb|powystawow|poleasing|outlet|second|b\/u|po zwrocie|uszkodzon/;
+const USED_SHOPS = /allegro ?lokalnie|loombard|lombard|komis|cex|olx|vinted|sprzedajemy|second ?hand/;
+const USED_WORDS = /uzywan|odnowion|refurb|powystawow|ekspozyc|poleasing|outlet|second|b\/u|po zwrocie|uszkodzon/;
 /** „29 zł” w T-Mobile to rata z abonamentem, nie cena produktu (Kamil 2027-01-01). */
 const PLAN = /z abonament|w abonamen|ofercie ratalnej|z umowa/;
 export function isUsed(o: Record<string, unknown>): boolean {
@@ -284,6 +284,7 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t) || wireClash(q, t) || codeClash(q, t)) continue;
     if (/[\u0400-\u04ff\u0600-\u06ff\u3040-\u9fff\uac00-\ud7af]/.test(t) || (typeof o.source === "string" && /made-in-china/i.test(o.source))) continue; // zagraniczne oferty, nie dla kupujących z Polski
     if (typeof o.source === "string" && /[\u3040-\u9fff\uac00-\ud7af]/.test(o.source)) continue; // sklepy z Azji
+    if (/^\s*\d+\s?x\s/i.test(t) && !/^\s*\d+\s?x\s/i.test(q)) continue; // „2X Smartwatch…” to dwupak
     const ft = fold(t);
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
     const img = typeof o.thumbnail === "string" && /^https:\/\//.test(o.thumbnail) ? o.thumbnail : "";
@@ -464,7 +465,7 @@ function colorLabel(w: string): string {
 }
 /** Kolory z nazwy oferty. „Black Friday”, „80 Plus Gold” i „bez” (= without) to nie kolory. */
 export function colorsIn(text: string): string[] {
-  const t = fold(text).replace(/black[\s-]?(friday|week\w*|ops|edition|shark)|plus[\s-]gold|(?<![a-z])bez(?![a-z])/g, " ");
+  const t = fold(text).replace(/silver[\s-]?monkey|green[\s-]?cell|white[\s-]?shark|red[\s-]?bull|orange[\s-]pi|blue[\s-]yeti|black[\s-]?(?:and|&)?[\s-]?decker|black[\s-]?(friday|week\w*|ops|edition|shark)|plus[\s-]gold|(?<![a-z])bez(?![a-z])/g, " ");
   return [...new Set([...t.matchAll(COLOR_RE)].map((m) => colorLabel(m[1])).filter(Boolean))];
 }
 /** Kolory ze strony sklepu: napisy „Kolor: niebieski różowe złoto”, ale nie z opinii kupujących („12 listopada 2025 Kolor: …”). */
@@ -510,6 +511,11 @@ const withColor = (o: Offer, page?: { own: string[]; all: string[] }): Offer => 
   const c = [...first, ...(page?.all || []).filter((x) => !first.some((f) => f.split(" / ").includes(x)))];
   return c.length ? { ...o, c } : o;
 };
+/** Strona sklepu mówi wprost, że produktu nie ma (dane produktu: wszystkie warianty niedostępne). */
+export function soldOut(html: string): boolean {
+  const av = [...html.matchAll(/"availability"\s*:\s*"(?:https?:\/\/schema\.org\/|https?:\\\/\\\/schema\.org\\\/)?(\w+)"/gi)].map((m) => m[1].toLowerCase());
+  return av.length > 0 && av.every((a) => /^(outofstock|soldout|discontinued)$/.test(a));
+}
 async function addPageStock(stores: Offer[]): Promise<Offer[]> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 6000);
@@ -527,8 +533,10 @@ async function addPageStock(stores: Offer[]): Promise<Offer[]> {
               Accept: "text/html",
             },
           });
+          if (r.status === 404 || r.status === 410 || (new URL(r.url).pathname === "/" && new URL(o.u).pathname !== "/")) return { ...o, gone: true };
           if (!r.ok || !/html/.test(r.headers.get("content-type") || "")) return withColor(o);
           const html = (await r.text()).slice(0, 1_500_000);
+          if (soldOut(html)) return { ...o, gone: true };
           const n = o.n || stockFromHtml(html);
           const e = o.op && !o.e ? promoEndFromHtml(html) : o.e;
           return { ...withColor(o, colorsFromHtml(html)), ...(n ? { n } : {}), ...(e ? { e } : {}) };
@@ -693,30 +701,37 @@ async function sklepy(tok: string, full: string): Promise<Response> {
     mw.push(...strongCodes(name));
     const named = (t: string) => mw.some((w) => fold(t).split(/[^a-z0-9]+/).includes(w));
     let stores = wrongProduct ? [] : name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t))) : pickStores(raw);
-    if (stores.length < 5 && name) {
+    // Kamil 2027-01-01 („Nigdzie nie ma jej w tych sklepach”): liczą się oferty z adresem w sklepie. Gdy jest ich mało, szukamy
+    // nazwy i bierzemy listę sklepów pełniejszego produktu Google; jego token wraca w polu k, więc jutro wystarczy jedno wyszukiwanie.
+    let better = "";
+    if (stores.length < 3 && name) {
       try {
         const j2 = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(name), 20_000)).j as {
           shopping_results?: unknown[];
         };
         const extra = pickOffers(name, Array.isArray(j2.shopping_results) ? j2.shopping_results : [], "price", 30)
           .filter((o) => !wireClash(full, o.t) && branded(o.t) && fits(o.t));
-        stores = mergeStores(stores, extra.map(({ k: _k, img: _i, ...o }) => ({ ...o, img: "" })));
-        // ten sam model bywa w Google drugim produktem z pełniejszą listą sklepów, dostawą i linkami prosto do sklepów
-        // (najwyżej jedno wyszukiwanie więcej: gdy sklepów jest mało albo najtańszy ma tylko link do Google)
-        const other = extra.find((o) => o.k && o.k !== tok && /catalogid:/.test(o.u));
-        if (other && (stores.length < 5 || stores[0].u === other.u)) {
+        const cand = extra.filter((o) => o.k && o.k !== tok);
+        const other = cand.find((o) => /catalogid:/.test(o.u)) || cand[0];
+        if (other) {
           const r3 = (await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(other.k!), 20_000)).j as { product_results?: { stores?: unknown[] } };
           const more = r3.product_results?.stores;
-          if (Array.isArray(more)) stores = mergeStores(pickStores(more).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t))), stores);
+          if (Array.isArray(more)) {
+            const good = pickStores(more).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t)));
+            if (good.length > stores.length) better = other.k!;
+            stores = mergeStores(good, stores);
+          }
         }
+        // oferty bez adresu w sklepie (tylko karta Google) pokazujemy jedynie wtedy, gdy nie ma żadnej innej
+        if (!stores.length) stores = mergeStores([], extra.map(({ k: _k, img: _i, ...o }) => ({ ...o, img: "" })));
       } catch {
         /* zostają sklepy z Google */
       }
     }
     if (!stores.length && !j.product_results) return json({ error: "blad" }, 502);
-    stores = (await addPageStock(stores)).map(shopLink);
+    stores = (await addPageStock(stores)).filter((o) => !o.gone).map(shopLink);
     return Response.json(
-      { stores, checked: Date.now() },
+      { stores, ...(better ? { k: better } : {}), checked: Date.now() },
       { headers: { "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },
     );
   } catch {
@@ -725,8 +740,19 @@ async function sklepy(tok: string, full: string): Promise<Response> {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  if (process.env.VERCEL_ENV === "preview" && new URL(request.url).searchParams.get("dbg"))
-    return json(await Promise.all(serpKeys().map(async (k) => { const a = (await (await fetch("https://serpapi.com/account.json?api_key=" + k)).json()) as any; return [a.this_month_usage, a.total_searches_left]; })));
+  const dbg = new URL(request.url).searchParams.get("dbg");
+  if (dbg && process.env.VERCEL_ENV === "preview") {
+    const j = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(dbg), 20_000)).j as any;
+    const L = j.shopping_results || [];
+    const it = L.find((x: any) => /neonet/i.test(x.source)) || L[0] || {};
+    const im = (await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(it.immersive_product_page_token || ""), 25_000)).j as any;
+    const pages = await Promise.all((im.product_results?.stores || []).slice(0, 8).map(async (o: any) => {
+      try { const r = await fetch(o.link, { signal: AbortSignal.timeout(7000), headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36", "Accept-Language": "pl-PL", Accept: "text/html" } }); const h = await r.text();
+        return { n: o.name, t: o.title, p: o.price, link: o.link, det: o.details_and_offers, st: r.status, url: r.url, title: /<title[^>]*>([^<]*)/i.exec(h)?.[1], av: [...h.matchAll(/"availability"[^,}]{0,80}/g)].slice(0, 5).map((m) => m[0]) };
+      } catch (e) { return { t: o.title, e: String(e) }; }
+    }));
+    return json({ all: L.slice(0, 15).map((x: any) => [x.title, x.source, x.price]), it: it.title, pt: im.product_results?.title, pages });
+  }
   const tok = new URL(request.url).searchParams.get("sklepy");
   if (tok !== null) {
     if (!tok || tok.length > 4000 || /[\s<>"]/.test(tok)) return json({ error: "zle-dane" }, 400);

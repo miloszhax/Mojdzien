@@ -188,25 +188,26 @@ export const pricesBatch = internalAction({
   args: { before: v.optional(v.number()) },
   handler: async (ctx, { before }): Promise<void> => {
     const todo = await ctx.runQuery(internal.push.stalePrices, { max: PRICE_BATCH, before });
-    const got: { it: (typeof todo)[number]; stores: any[] }[] = [];
+    const got: { it: (typeof todo)[number]; stores: any[]; k?: string }[] = [];
     let limit = false;
     for (const it of todo) {
-      let stores: any[] = [];
+      let stores: any[] = [], k: string | undefined;
       try {
         const r = await fetch(SUBJECT + "/api/mojdzien/promo?sklepy=" + encodeURIComponent(it.k) + "&q=" + encodeURIComponent(it.name) + (before ? "&f=" + before : ""), { signal: AbortSignal.timeout(60_000) });
         const j: any = await r.json().catch(() => ({}));
         if (j.error === "limit") { console.log("ceny: limit wyszukiwan"); limit = true; break; }
         stores = Array.isArray(j.stores) ? j.stores.filter((o: any) => o && typeof o.p === "number" && typeof o.u === "string") : [];
+        if (stores.length && typeof j.k === "string" && j.k.length < 4000) k = j.k; // pełniejszy produkt Google
       } catch (e) {
         console.log("ceny blad", String(e).slice(0, 120));
       }
-      got.push({ it, stores });
+      got.push({ it, stores, k });
     }
     // zapis raz na profil, nie raz na produkt
     const results = new Map<string, { old: { s: string; t: number } | null; name: string } | null>();
     for (const key of new Set(got.map((g) => g.it.key))) {
       const mine = got.filter((g) => g.it.key === key);
-      const r = await ctx.runMutation(internal.push.setPrices, { key, items: mine.map((g) => ({ id: g.it.id, offers: g.stores.length ? g.stores : undefined })) });
+      const r = await ctx.runMutation(internal.push.setPrices, { key, items: mine.map((g) => ({ id: g.it.id, offers: g.stores.length ? g.stores : undefined, ...(g.k ? { k: g.k } : {}) })) });
       mine.forEach((g, i) => results.set(key + "\n" + g.it.id, r[i]));
     }
     for (const { it, stores } of got) {

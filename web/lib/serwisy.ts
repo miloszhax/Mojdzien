@@ -5,12 +5,20 @@
  */
 import SMAKER from "./smaker-spis";
 
-export type Hit = { title: string; url: string; site: string };
+/** Ocena 0–5 (0 = serwis jej nie podaje), liczba ocen i liczba komentarzy. */
+export type Rate = { rating: number; votes: number; comments: number };
+export type Hit = Rate & { title: string; url: string; site: string; full: boolean; recipe?: SiteRecipe };
 export type Ing = { item: string; amount: string; g?: string };
-export type SiteRecipe = { name: string; url: string; site: string; time: number; servings: number; yield: string; kcal100: number; ingredients: Ing[] };
+export type SiteRecipe = Rate & { name: string; url: string; site: string; time: number; servings: number; yield: string; kcal100: number; ingredients: Ing[] };
 
 const UA = "MojDzien/1.0 (wyszukiwarka przepisow)";
-const PER_SITE = 3;
+/** Tylu najlepiej pasującym przepisom z serwisu sprawdzamy oceny, a tyle najlepszych pokazujemy. */
+const CHECK = 8, PER_SITE = 5;
+/** Miejsce na liście: ocena ściągnięta do przeciętnej, gdy głosów jest mało, plus drobna premia za popularność. */
+export function rank(r: Rate): number {
+  const v = r.rating ? r.votes : 0;
+  return (v * r.rating + 30 * 4.3) / (v + 30) + 0.1 * Math.log10(1 + (r.votes || r.comments));
+}
 
 /* ---------- pomocnicze ---------- */
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", oacute: "ó", Oacute: "Ó", frac12: "½", frac14: "¼", frac34: "¾", deg: "°", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", bdquo: "„", times: "×", eacute: "é", egrave: "è", agrave: "à", ccedil: "ç", uuml: "ü", ouml: "ö", auml: "ä", ntilde: "ñ", shy: "" };
@@ -50,36 +58,50 @@ async function get(url: string, host: string, ms = 8000): Promise<{ html: string
 }
 
 /* ---------- serwisy ---------- */
-type Site = { host: string; path: RegExp; find: (q: string) => Promise<Hit[]> };
+type Found = { title: string; url: string; rate?: Rate };
+type Site = { host: string; path: RegExp; find: (q: string) => Promise<Found[]> };
 
 /** Wyniki ze strony wyszukiwania serwisu: linki do przepisów z nazwą w środku. */
-async function listed(host: string, url: string, link: RegExp, base: string): Promise<Hit[]> {
+async function listed(host: string, url: string, link: RegExp, base: string, rate?: (after: string) => Rate): Promise<Found[]> {
   const p = await get(url, host);
   if (!p) return [];
-  const out = new Map<string, string>();
-  for (const m of p.html.matchAll(link)) {
-    const t = text(m[2]);
+  const out = new Map<string, Found>();
+  const all = [...p.html.matchAll(link)];
+  all.forEach((m, i) => {
+    const title = text(m[2]).slice(0, 120);
     const u = base + m[1];
-    if (t && !out.has(u)) out.set(u, t);
-  }
-  return [...out].map(([u, title]) => ({ title: title.slice(0, 120), url: u, site: host }));
+    if (title && !out.has(u)) out.set(u, { title, url: u, ...(rate ? { rate: rate(p.html.slice(m.index, all[i + 1]?.index)) } : {}) });
+  });
+  return [...out.values()];
+}
+const num = (v: unknown, max: number) => {
+  const n = parseFloat(String(v ?? "").replace(",", "."));
+  return n > 0 && n <= max ? n : 0;
+};
+const rated = (rating: unknown, votes: unknown, comments: unknown = 0): Rate => {
+  const r = Math.round(num(rating, 5) * 10) / 10, v = Math.round(num(votes, 1e7));
+  return { rating: v ? r : 0, votes: r ? v : 0, comments: Math.round(num(comments, 1e7)) };
+};
+/** Kilka zadań naraz, nie wszystkie od razu, żeby nie obciążać serwisu. */
+async function pool<T, R>(list: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, list.length) }, async () => {
+    while (i < list.length) { const k = i++; out[k] = await fn(list[k]); }
+  }));
+  return out;
 }
 
-/** Nazwy wzięte z adresów nie mają polskich liter, więc prawdziwą nazwę czytamy ze strony przepisu. */
-async function named(host: string, urls: string[]): Promise<Hit[]> {
-  const r = await Promise.all(urls.map((u) => readRecipe(u).catch(() => null)));
-  return r.filter((x): x is SiteRecipe => !!x).map((x) => ({ title: x.name, url: x.url, site: host }));
-}
 /** Najlepiej pasujące wpisy spisu: wszystkie słowa zapytania, potem najkrótsza nazwa. */
-function best(q: string, list: { slug: string; url: string }[]): string[] {
+function best(q: string, list: { slug: string; url: string }[]): Found[] {
   const n = words(q).length;
   if (!n) return [];
   return list
     .filter((x) => score(q, x.slug) === 1)
     .map((x) => ({ ...x, extra: words(x.slug).length - n }))
     .sort((a, b) => a.extra - b.extra)
-    .slice(0, PER_SITE)
-    .map((x) => x.url);
+    .slice(0, CHECK)
+    .map((x) => ({ title: x.slug, url: x.url }));
 }
 
 let mwList: { at: number; list: { slug: string; url: string }[] } | null = null;
@@ -110,40 +132,52 @@ export const SITES: Site[] = [
   {
     host: "kwestiasmaku.com",
     path: /^\/przepis\/[a-z0-9-]+$/,
-    find: (q) => listed("kwestiasmaku.com", "https://www.kwestiasmaku.com/szukaj?search_api_views_fulltext=" + encodeURIComponent(q), /<h2><a href="(\/przepis\/[a-z0-9-]+)">([\s\S]*?)<\/a>/g, "https://www.kwestiasmaku.com"),
+    find: (q) => listed("kwestiasmaku.com", "https://www.kwestiasmaku.com/szukaj?search_api_views_fulltext=" + encodeURIComponent(q), /<h2><a href="(\/przepis\/[a-z0-9-]+)">([\s\S]*?)<\/a>/g, "https://www.kwestiasmaku.com",
+      // oceny są już na liście wyników, więc nie otwieramy stron przepisów (robots.txt prosi o rzadkie wejścia)
+      (h) => rated(h.match(/data-average-stars="([\d.]+)"/)?.[1], h.match(/fivestar_votes_count">\s*(\d+)/)?.[1])),
   },
   {
     host: "doradcasmaku.pl",
     path: /^\/przepis-[a-z0-9-]+-\d+$/,
     find: (q) => listed("doradcasmaku.pl", "https://www.doradcasmaku.pl/przepisy-polecane-" + encodeURIComponent(q.replace(/[^\p{L}\p{N} -]+/gu, " ").replace(/\s+/g, " ").trim()), /<a href="(\/przepis-[a-z0-9-]+-\d+)"[^>]*>([\s\S]*?)<\/a>/g, "https://www.doradcasmaku.pl"),
   },
-  { host: "smaker.pl", path: /^\/przepisy-[a-z-]+\/przepis-[a-z0-9-]+,\d+,[\w.-]+\.html$/, find: async (q) => named("smaker.pl", best(q, smaker())) },
-  { host: "mojewypieki.com", path: /^\/przepis\/[a-z0-9-]+\/?$/, find: async (q) => named("mojewypieki.com", best(q, await mojeWypieki())) },
+  { host: "smaker.pl", path: /^\/przepisy-[a-z-]+\/przepis-[a-z0-9-]+,\d+,[\w.-]+\.html$/, find: async (q) => best(q, smaker()) },
+  { host: "mojewypieki.com", path: /^\/przepis\/[a-z0-9-]+\/?$/, find: async (q) => best(q, await mojeWypieki()) },
 ];
 
 export async function searchSites(q: string): Promise<{ results: Hit[]; failed: string[] }> {
   const failed: string[] = [];
+  const n = words(q).length;
   const per = await Promise.all(
-    SITES.map(async (s) => {
+    SITES.map(async (site): Promise<Hit[]> => {
       try {
-        // serwis sam podaje też luźno pasujące przepisy: zostaw te z co najmniej połową słów, najlepsze pierwsze
-        const n = words(q).length;
-        return (await s.find(q))
+        // serwis sam podaje też luźno pasujące przepisy: zostaw te z co najmniej połową słów, najlepiej pasujące pierwsze
+        const near = (await site.find(q))
           .map((h) => ({ h, s: score(q, h.title), extra: words(h.title).length - n }))
           .filter((x) => x.s >= 0.5)
           .sort((a, b) => b.s - a.s || (a.s === 1 ? a.extra - b.extra : 0))
-          .slice(0, PER_SITE);
+          .slice(0, CHECK);
+        let broken = 0;
+        const hits = await pool(near, 4, async ({ h, s }): Promise<Hit | null> => {
+          const base = { url: h.url, site: site.host, full: s === 1 };
+          if (h.rate) return { ...base, title: h.title, ...h.rate };
+          try {
+            const r = await readRecipe(h.url);
+            return r && { ...base, title: r.name, url: r.url, rating: r.rating, votes: r.votes, comments: r.comments, recipe: r };
+          } catch {
+            broken++;
+            return null;
+          }
+        });
+        if (broken && broken === near.length) throw new Error(site.host);
+        return hits.filter((x): x is Hit => !!x).sort((a, b) => +b.full - +a.full || rank(b) - rank(a)).slice(0, PER_SITE);
       } catch {
-        failed.push(s.host);
+        failed.push(site.host);
         return [];
       }
     }),
   );
-  // na zmianę z każdego serwisu, a pełne trafienia przed częściowymi
-  const out: { h: Hit; s: number }[] = [];
-  for (let i = 0; i < PER_SITE; i++) for (const l of per) if (l[i]) out.push(l[i]);
-  out.sort((a, b) => b.s - a.s);
-  return { results: out.map((x) => x.h), failed };
+  return { results: per.flat().sort((a, b) => +b.full - +a.full || rank(b) - rank(a)), failed };
 }
 
 /* ---------- odczyt przepisu ---------- */
@@ -228,18 +262,22 @@ export function siteOf(raw: string): { site: Site; url: string } | null {
 
 export function parseRecipe(host: string, url: string, html: string): SiteRecipe | null {
   const h1 = text(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1] || "");
-  const r: SiteRecipe = { name: h1, url, site: host, time: 0, servings: 0, yield: "", kcal100: 0, ingredients: [] };
+  const r: SiteRecipe = { name: h1, url, site: host, time: 0, servings: 0, yield: "", kcal100: 0, rating: 0, votes: 0, comments: 0, ingredients: [] };
   if (host === "aniagotuje.pl") {
     r.ingredients = lists(between(html, 'id="recipeIngredients"', 'id="recipe'));
     r.time = minutes(metaProp(html, "totalTime")) || minutes(metaProp(html, "prepTime")) + minutes(metaProp(html, "cookTime"));
     Object.assign(r, portions(metaProp(html, "recipeYield")));
     const k = html.match(/W 100 g[\s\S]{0,400}?itemprop="calories">\s*(\d+)/);
     r.kcal100 = k ? +k[1] : 0;
+    Object.assign(r, rated(html.match(/itemprop="ratingValue"[^>]*>\s*([\d.,]+)/)?.[1], html.match(/itemprop="ratingCount"[^>]*>\s*(\d+)/)?.[1], metaProp(html, "userInteractionCount")));
   } else if (host === "kwestiasmaku.com") {
     r.ingredients = lists(between(html, "field-name-field-skladniki", "group-przepis"));
     Object.assign(r, portions(between(html, "field-name-field-ilosc-porcji", "</div>")));
+    Object.assign(r, rated(html.match(/itemprop="ratingValue">\s*([\d.,]+)/)?.[1], html.match(/itemprop="reviewCount">\s*(\d+)/)?.[1]));
   } else if (host === "mojewypieki.com") {
     r.ingredients = lists(html, /^składniki/i);
+    // Moje Wypieki nie mają ocen, tylko komentarze
+    r.comments = Math.round(num(html.match(/article__comments-number">\s*Komentarze\s*\((\d+)\)/)?.[1], 1e7));
   } else {
     const ld = ldRecipe(html);
     if (!ld) return null;
@@ -247,6 +285,8 @@ export function parseRecipe(host: string, url: string, html: string): SiteRecipe
     const list = Array.isArray(ld.recipeIngredient) ? ld.recipeIngredient : [];
     r.ingredients = list.map((x) => splitIng(text(String(x)), host === "doradcasmaku.pl")).filter((i) => i.item);
     r.time = minutes(ld.totalTime) || minutes(ld.prepTime) + minutes(ld.cookTime);
+    const ar = (ld.aggregateRating || {}) as Ld;
+    Object.assign(r, rated(ar.ratingValue, ar.ratingCount ?? ar.reviewCount));
     Object.assign(r, portions(String((Array.isArray(ld.recipeYield) ? ld.recipeYield[0] : ld.recipeYield) ?? "")));
   }
   r.name = r.name.slice(0, 80);

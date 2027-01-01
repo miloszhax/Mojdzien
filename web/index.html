@@ -315,7 +315,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .prBtns{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 /* przepisy z serwisów */
 .prGo2{display:flex;align-items:center;justify-content:center;min-height:48px;box-sizing:border-box;padding:10px 16px;border-radius:12px;background:var(--pen);color:var(--card);font-weight:700;font-size:16.5px;text-decoration:none;text-align:center;margin:10px 0 0}
-.prSite{font-size:13px;color:var(--soft)}.prSi{margin-top:10px}.prSi .prMeta{margin:0 0 8px}.prSi .prMeta span{border:1px solid var(--line)}
+.prSite{font-size:13px;color:var(--soft)}.prRate{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px;font-size:15px}.prOpt .prRate b{display:inline;font-size:inherit;color:var(--ink)}.prRate span{color:var(--soft)}.prSort{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.prSort .chip{min-height:40px}.prSi{margin-top:10px}.prSi .prMeta{margin:0 0 8px}.prSi .prMeta span{border:1px solid var(--line)}
 #s-przepisy .prIng li.g{display:block;border:0;background:none;box-shadow:none;margin:0;min-height:0;padding:12px 2px 4px;font-weight:700;color:var(--pen)}
 #prSites .prIng li{min-height:0;margin:0;padding:8px 2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none}#prSites .prIng li.g{border:0}
 /* formularz własnego przepisu */
@@ -2864,16 +2864,25 @@ async function prPhotoUp(blob){/* zdjęcie zapisujemy tam, gdzie Szafa: Claude a
  try{if(WEB&&API&&!szWeb())return null;const be=await szBackend();if(!be)return null;return await be.upload(blob)}catch(e){return null}}
 let prFound=null;
 /* przepisy z polskich serwisów: u nas nazwa, składniki, czas i porcje; kroki i zdjęcia otwierają się na stronie autora */
-let prSit=null,prSitN=0;const PR_SHOW=6;
+let prSit=null,prSitN=0,prSort='top';try{prSort=localStorage.getItem('moj-dzien-v1-prsort')||'top'}catch(e){}
+const PR_SORT=[['top','🏆 Najlepsze'],['rate','⭐ Ocena'],['cnt','💬 Liczba opinii']];if(!PR_SORT.some(x=>x[0]===prSort))prSort='top';
+const PR_SHOW=6;
 const prUrl=u=>/^https:\/\/(www\.)?(aniagotuje\.pl|kwestiasmaku\.com|doradcasmaku\.pl|smaker\.pl|mojewypieki\.com)\//.test(u||'')?u:'';
 function prSteps(u,site){u=prUrl(u);return u?`<a class="prGo2" href="${esc(u)}" target="_blank" rel="noopener noreferrer">👩‍🍳 Zobacz kroki na ${esc(site)}</a>`:''}
 function prIngs(I,row){let g='';return I.map((i,k)=>{const h=(i.g||'')!==g?(g=i.g||'',g?`<li class="g">${esc(g)}</li>`:''):'';return h+row(i,k)}).join('')}
+const prPl=(n,a,b,c)=>n.toLocaleString('pl-PL')+' '+(n===1?a:n%10>1&&n%10<5&&(n%100<10||n%100>20)?b:c);
+function prRate(x,t='span'){return x.rating?`<${t}>⭐ <b>${x.rating.toLocaleString('pl-PL',{minimumFractionDigits:1})}</b> · ${prPl(x.votes,'ocena','oceny','ocen')}</${t}>`:x.comments?`<${t}>💬 ${prPl(x.comments,'komentarz','komentarze','komentarzy')} · serwis nie podaje ocen</${t}>`:x.rating===0?`<${t}>Brak ocen</${t}>`:''}
+/* „Najlepsze” układa serwer (ocena razem z liczbą opinii); dokładnie pasujące dania zawsze przed podobnymi */
+function prSorted(L){const f=(a,b)=>b.full-a.full;return prSort==='top'?L:[...L].sort(prSort==='rate'?(a,b)=>f(a,b)||b.rating-a.rating||b.votes-a.votes||b.comments-a.comments:(a,b)=>f(a,b)||(b.votes||b.comments)-(a.votes||a.comments))}
+function prRec(c,title){const s=(v,n)=>String(v??'').trim().slice(0,n),n=(v,m)=>{v=Math.round(+v);return v>0&&v<=m?v:0};
+ return{name:s(c.name,80)||title,time:n(c.time,2000),servings:n(c.servings,50),yield:s(c.yield,60),kcal100:n(c.kcal100,2000),...prNums(c),ingredients:(Array.isArray(c.ingredients)?c.ingredients:[]).slice(0,40).map(i=>({item:s(i&&i.item,120),amount:s(i&&i.amount,40),...(i&&i.g?{g:s(i.g,60)}:{})})).filter(i=>i.item)}}
+const prNums=c=>({rating:+c.rating>0&&+c.rating<=5?+c.rating:0,votes:Math.max(0,Math.round(+c.votes))||0,comments:Math.max(0,Math.round(+c.comments))||0});
 function prInfo(r){return(r.time?`<span>⏱️ ${esc(flTime(r.time))}</span>`:'')+(r.servings?`<span>🍽️ ${r.servings} ${r.servings===1?'porcja':r.servings%10>1&&r.servings%10<5&&(r.servings<10||r.servings>20)?'porcje':'porcji'}</span>`:r.yield?`<span>🍽️ ${esc(r.yield)}</span>`:'')+(r.kcal100?`<span>🔥 ${r.kcal100} kcal w 100 g</span>`:'')}
 async function prSitSearch(q){
  const n=++prSitN;prSit=null;renderPrSites();if(!prWeb())return;
  prSit={q,busy:true,list:[]};renderPrSites();let s;
  try{const r=await prTimeout(fetch('/api/mojdzien/przepis?szukaj='+encodeURIComponent(q.slice(0,80))),25000);if(!r.ok)throw 0;const j=await r.json();
-  s={q,failed:j.failed||[],list:(j.results||[]).filter(x=>x&&prUrl(x.url)).map(x=>({title:String(x.title||''),url:x.url,site:String(x.site||'')}))}}
+  s={q,failed:j.failed||[],list:(j.results||[]).filter(x=>x&&prUrl(x.url)).map(x=>({title:String(x.title||''),url:x.url,site:String(x.site||''),full:x.full?1:0,...prNums(x),r:x.recipe?prRec(x.recipe,String(x.title||'')):null}))}}
  catch(e){s={q,err:true,list:[]}}
  if(n===prSitN){prSit=s;renderPrSites()}
 }
@@ -2881,22 +2890,22 @@ function renderPrSites(){
  const box=$('#prSites'),S=prSit;if(!S){box.innerHTML='';return}
  if(S.busy){box.innerHTML='<div class="szSt">Szukam w serwisach z przepisami…</div>';return}
  if(!S.list.length){box.innerHTML=`<div class="szSt">${S.err?'Nie udało się przeszukać serwisów z przepisami. Spróbuj jeszcze raz.':'W serwisach nie ma przepisu na „'+esc(S.q)+'”.'}</div>`;return}
- const vis=S.all?S.list:S.list.slice(0,PR_SHOW);
- box.innerHTML=`<h2>Z serwisów: ${esc(S.q)} <small>${S.list.length}</small></h2>`+vis.map((x,k)=>{const r=x.r,saved=data.recipes.some(y=>y.src&&y.src.url===x.url);
-  return`<div class="prOpt" data-k="${k}"><div class="h"><div class="t"><b>${esc(x.title)}</b><small class="prSite">${esc(x.site)}</small></div></div>${prSteps(x.url,x.site)}
+ const L=prSorted(S.list),vis=S.all?L:L.slice(0,PR_SHOW),fulls=L.some(x=>x.full);
+ box.innerHTML=`<h2>Z serwisów: ${esc(S.q)} <small>${S.list.length}</small></h2><div class="prSort" role="group" aria-label="Sortowanie">${PR_SORT.map(([k,l])=>`<button type="button" class="chip" data-prso="${k}" aria-pressed="${prSort===k}">${l}</button>`).join('')}</div>`+vis.map((x,k)=>{const r=x.open&&!x.busy?x.r:null,saved=data.recipes.some(y=>y.src&&y.src.url===x.url);
+  return`${fulls&&!x.full&&(!k||vis[k-1].full)?'<h2>Podobne przepisy</h2>':''}<div class="prOpt" data-k="${S.list.indexOf(x)}"><div class="h"><div class="t"><b>${esc(x.title)}</b><small class="prSite">${esc(x.site)}</small><div class="prRate">${prRate(x)}</div></div></div>${prSteps(x.url,x.site)}
   ${r?`<div class="prSi"><div class="prMeta">${prInfo(r)}</div>${r.ingredients.length?`<ul class="prIng">${prIngs(r.ingredients,i=>`<li>${esc(i.item)}${i.amount?`<b>${esc(i.amount)}</b>`:''}</li>`)}</ul>`:'<p class="lbl">Składników nie udało się odczytać. Są na stronie przepisu.</p>'}</div>`:x.err?`<p class="lbl">${esc(x.err)}</p>`:''}
   <div class="prBtns">${r?'':`<button type="button" data-prsi ${x.busy?'disabled':''}>${x.busy?'Wczytuję…':'🧾 Składniki'}</button>`}${r&&r.ingredients.length?'<button type="button" data-prsb>🛒 Dodaj do Zakupów</button>':''}<button type="button" data-prss ${saved||x.busy?'disabled':''}>${saved?'✓ Zapisany':'💾 Zapisz'}</button></div></div>`}).join('')
   +(S.list.length>vis.length?`<div class="prBtns"><button type="button" data-prsm>Pokaż więcej (${S.list.length-vis.length})</button></div>`:'')
   +(S.failed&&S.failed.length?`<p class="lbl">Teraz nie odpowiada: ${esc(S.failed.join(', '))}.</p>`:'')+'<div class="prBtns"><button type="button" data-prsc>Zamknij wyniki</button></div>';
 }
-async function prSitLoad(x){/* składniki wczytujemy dopiero po stuknięciu, żeby nie obciążać serwisów */
- if(x.r)return x.r;if(x.busy)return null;x.busy=true;x.err='';renderPrSites();
- try{const r=await prTimeout(fetch('/api/mojdzien/przepis?strona='+encodeURIComponent(x.url)),15000);if(!r.ok)throw 0;const c=(await r.json()).recipe||{},s=(v,n)=>String(v??'').trim().slice(0,n),n=(v,m)=>{v=Math.round(+v);return v>0&&v<=m?v:0};
-  x.r={name:s(c.name,80)||x.title,time:n(c.time,2000),servings:n(c.servings,50),yield:s(c.yield,60),kcal100:n(c.kcal100,2000),ingredients:(Array.isArray(c.ingredients)?c.ingredients:[]).slice(0,40).map(i=>({item:s(i&&i.item,120),amount:s(i&&i.amount,40),...(i&&i.g?{g:s(i.g,60)}:{})})).filter(i=>i.item)}}
+async function prSitLoad(x){/* większość składników przychodzi już z wynikami; brakujące (Kwestia Smaku) wczytujemy dopiero po stuknięciu */
+ x.open=true;if(x.r){renderPrSites();return x.r}if(x.busy)return null;x.busy=true;x.err='';renderPrSites();
+ try{const r=await prTimeout(fetch('/api/mojdzien/przepis?strona='+encodeURIComponent(x.url)),15000);if(!r.ok)throw 0;x.r=prRec((await r.json()).recipe||{},x.title)}
  catch(e){x.err='Nie udało się wczytać składników. Spróbuj jeszcze raz albo otwórz stronę przepisu.'}
  x.busy=false;renderPrSites();return x.r||null}
 $('#prSites').addEventListener('click',async e=>{const S=prSit;if(!S)return;
  if(e.target.closest('[data-prsc]')){prSit=null;prSitN++;renderPrSites();return}
+ const so=e.target.closest('[data-prso]');if(so){prSort=so.dataset.prso;try{localStorage.setItem('moj-dzien-v1-prsort',prSort)}catch(x){}renderPrSites();return}
  if(e.target.closest('[data-prsm]')){S.all=true;renderPrSites();return}
  const o=e.target.closest('.prOpt'),x=o&&S.list[+o.dataset.k];if(!x)return;
  if(e.target.closest('[data-prsi]')){prSitLoad(x);return}
@@ -2967,7 +2976,7 @@ function renderPrzepisy(){
  $('#pfNew').textContent=pfHas(pfDraft)?'✍️ Dokończ swój przepis':'➕ Stwórz własny przepis';if(pfOn)return;
  if(cur){$('#prD').innerHTML=`<div class="prHead"><button type="button" data-prback>← Wszystkie przepisy</button></div>${prPic(cur,true)}
   <div class="prHead"><h2>${esc(cur.name)}</h2></div>
-  <div class="prMeta">${cur.time?`<span>⏱️ ${esc(flTime(cur.time))}</span>`:''}${cur.servings?`<span>🍽️ ${cur.servings} ${cur.servings===1?'porcja':cur.servings<5?'porcje':'porcji'}</span>`:cur.yield?`<span>🍽️ ${esc(cur.yield)}</span>`:''}${cur.kcal100?`<span>🔥 ${esc(cur.kcal100)} kcal w 100 g</span>`:''}<span>🧾 ${cur.ingredients.length} składników</span>${cur.own?'<span>✍️ mój przepis</span>':''}</div>
+  <div class="prMeta">${cur.time?`<span>⏱️ ${esc(flTime(cur.time))}</span>`:''}${cur.servings?`<span>🍽️ ${cur.servings} ${cur.servings===1?'porcja':cur.servings<5?'porcje':'porcji'}</span>`:cur.yield?`<span>🍽️ ${esc(cur.yield)}</span>`:''}${cur.kcal100?`<span>🔥 ${esc(cur.kcal100)} kcal w 100 g</span>`:''}<span>🧾 ${cur.ingredients.length} składników</span>${cur.src?prRate(cur):''}${cur.own?'<span>✍️ mój przepis</span>':''}</div>
   ${cur.src?prSteps(cur.src.url,cur.src.site):''}${prMacro(cur,false)}
   ${cur.ingredients.length?`<h2>Składniki</h2><ul class="prIng">${prIngs(cur.ingredients,(i,k)=>`<li><label><input type="checkbox" data-pri="${k}"> ${esc(i.item)}</label>${i.amount?`<b>${esc(i.amount)}</b>`:''}</li>`)}</ul>
   <div class="prBtns"><button type="button" class="primary" data-prshop>🛒 Dodaj ${'zaznaczone'} do Zakupów</button><button type="button" data-prall>Zaznacz wszystkie</button></div>`:''}

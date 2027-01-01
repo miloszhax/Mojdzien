@@ -173,9 +173,9 @@ export const pricesTick = internalAction({
     const now = Date.now();
     const hour = +new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", hourCycle: "h23" }).format(new Date(now));
     const day = todayWarsaw(now);
-    // jednorazowe odświeżenie wszystkich obserwowanych po zmianie filtrów (Kamil 2026-12-17: sztuki; 2026-12-20: przewodowe ≠ bezprzewodowe; 2027-01-01: długie tytuły)
-    if ((await ctx.runQuery(internal.push.getConfig, { name: "pricesOnce" })) !== "tytuly1") {
-      await ctx.runMutation(internal.push.setConfig, { name: "pricesOnce", value: "tytuly1" });
+    // jednorazowe odświeżenie wszystkich obserwowanych po zmianie filtrów (Kamil 2026-12-17: sztuki; 2026-12-20: przewodowe ≠ bezprzewodowe; 2027-01-01: długie tytuły, kolory)
+    if ((await ctx.runQuery(internal.push.getConfig, { name: "pricesOnce" })) !== "kolory1") {
+      await ctx.runMutation(internal.push.setConfig, { name: "pricesOnce", value: "kolory1" });
       await ctx.scheduler.runAfter(0, internal.pushNode.pricesBatch, { before: now });
       return;
     }

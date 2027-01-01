@@ -3248,6 +3248,15 @@ const flSeW=(f,s)=>Array.isArray(f.we&&f.we[s])?f.we[s]:[];
 function flSeDone(f,s,c){return c>0?flSeW(f,s).filter(e=>e>=1&&e<=c).length>=c:(f.ws||[]).includes(s)}
 function flSePos(f){const L=flSeList(f);let last=null;L.forEach((c,i)=>{const s=i+1;if(c>0){for(let e=c;e>=1;e--)if(flSeW(f,s).includes(e)){last=[s,e,c];break}}else if(flSeDone(f,s,0))last=[s,0,0]});
  if(!last)return'';const[s,e,c]=last;if(c&&e<c)return'sezon '+s+', odcinek '+(e+1);if(s<L.length)return'sezon '+(s+1)+(L[s]?', odcinek 1':'');return'all'}
+// Kamil 2027-01-01: odhaczenie odcinka lub sezonu uzupełnia wszystkie poprzednie. Odcinki odznaczone ręcznie w środku (coś obejrzane jest dalej)
+// pamięta f.wn={sezon:[odcinki]} (0 = cały sezon bez znanej liczby odcinków), żeby kolejne odhaczenie nie zaznaczyło ich z powrotem
+function flLater(f,s,e){return flSeList(f).some((c,i)=>{const n=i+1;return n>=s&&(c?flSeW(f,n).some(x=>x<=c&&(n>s||x>e)):n>s&&flSeDone(f,n,0))})}
+const flSkip=(f,s)=>Array.isArray(f.wn[s])?f.wn[s]:[];
+function flSkipSet(f,s,E,on){const a=flSkip(f,s).filter(x=>!E.includes(x));if(on)a.push(...E);if(a.length)f.wn[s]=a;else delete f.wn[s]}
+function flFill(f,s,e){let add=0;flSeList(f).slice(0,s).forEach((c,i)=>{const n=i+1,no=flSkip(f,n);
+ if(!c){if(n<s&&!f.ws.includes(n)&&!no.includes(0)){f.ws.push(n);add++}return}
+ const w=flSeW(f,n),m=Array.from({length:n<s?c:e-1},(_,j)=>j+1).filter(x=>!w.includes(x)&&!no.includes(x));
+ if(m.length){f.we[n]=w.concat(m).sort((x,y)=>x-y);add+=m.length}});return add}
 const flSzN=f=>+f.seasons||flSeList(f).length||0;
 function flSeasonsHtml(f){const n=flSzN(f),op=flSzOpen.has(f.id);
  // Kamil 2026-12-17: przy serialu liczba sezonów, a po rozwinięciu ile odcinków ma każdy sezon (TVmaze)
@@ -3315,13 +3324,17 @@ $('#flL').addEventListener('click',e=>{
  if(!f)return;
  const sop=e.target.closest('[data-sop]');if(sop){const k=f.id+':'+sop.dataset.sop;if(flSeOpen.has(k))flSeOpen.delete(k);else{flSeOpen.add(k);flEpLoad(f)}renderFilms();return}
  const sck=e.target.closest('[data-sck]'),epb=e.target.closest('[data-ep]');
- if(sck||epb){const L=flSeList(f);f.we=f.we&&typeof f.we==='object'?f.we:{};f.ws=Array.isArray(f.ws)?f.ws:[];let msg='';
-  if(sck){const s=+sck.dataset.sck,c=L[s-1]||0,d=flSeDone(f,s,c);
-   if(d){delete f.we[s];f.ws=f.ws.filter(x=>x!==s);msg='Sezon '+s+' odznaczony'}else{if(c)f.we[s]=Array.from({length:c},(_,j)=>j+1);if(!f.ws.includes(s))f.ws.push(s);msg='✓ Sezon '+s+' obejrzany'}}
-  else{const[s,ep]=epb.dataset.ep.split(':').map(Number),w=flSeW(f,s);if(w.includes(ep)){f.we[s]=w.filter(x=>x!==ep);f.ws=f.ws.filter(x=>x!==s);msg='Odcinek '+ep+' odznaczony'}else{f.we[s]=w.concat(ep).sort((x,y)=>x-y);msg='✓ Sezon '+s+', odcinek '+ep+' obejrzany'}
+ if(sck||epb){const L=flSeList(f),was=JSON.stringify([f.we,f.ws,f.wn]);f.we=f.we&&typeof f.we==='object'?f.we:{};f.ws=Array.isArray(f.ws)?f.ws:[];f.wn=f.wn&&typeof f.wn==='object'?f.wn:{};let msg='',add=0;
+  if(sck){const s=+sck.dataset.sck,c=L[s-1]||0,all=c?Array.from({length:c},(_,j)=>j+1):[0];
+   if(flSeDone(f,s,c)){delete f.we[s];f.ws=f.ws.filter(x=>x!==s);flSkipSet(f,s,all,flLater(f,s,c));msg='Sezon '+s+' odznaczony'}
+   else{if(c)f.we[s]=all;if(!f.ws.includes(s))f.ws.push(s);flSkipSet(f,s,all,false);add=flFill(f,s,1);msg='✓ Sezon '+s+' obejrzany'}}
+  else{const[s,ep]=epb.dataset.ep.split(':').map(Number),w=flSeW(f,s);
+   if(w.includes(ep)){f.we[s]=w.filter(x=>x!==ep);f.ws=f.ws.filter(x=>x!==s);flSkipSet(f,s,[ep],flLater(f,s,ep));msg='Odcinek '+ep+' odznaczony'}
+   else{f.we[s]=w.concat(ep).sort((x,y)=>x-y);flSkipSet(f,s,[ep],false);add=flFill(f,s,ep);msg='✓ Sezon '+s+', odcinek '+ep+' obejrzany'}
    if(!f.we[s].length)delete f.we[s]}
-  const pos=flSePos(f);if(pos==='all'&&!f.watched)msg='✓ Wszystko obejrzane. Odhacz kółkiem, aby przenieść do „Obejrzane”';else if(pos&&pos!=='all')msg+='. Teraz: '+pos;
-  save('films',f);renderFilms();showToastPlain(msg);return}
+  const pos=flSePos(f);if(add)msg='✓ Zaznaczono też poprzednie ('+add+')';else if(pos==='all'&&!f.watched)msg='✓ Wszystko obejrzane. Odhacz kółkiem, aby przenieść do „Obejrzane”';else if(pos&&pos!=='all')msg+='. Teraz: '+pos;
+  save('films',f);renderFilms();if(!add){showToastPlain(msg);return}
+  showToast(msg);lastDeleted={undo:()=>{const x=data.films.find(y=>y.id===f.id);if(!x)return;const o=JSON.parse(was);['we','ws','wn'].forEach((k,i)=>{if(o[i])x[k]=o[i];else delete x[k]});save('films',x)}};return}
  if(e.target.closest('[data-rate]')){if(flRateOpen.has(f.id))flRateOpen.delete(f.id);else flRateOpen.add(f.id);renderFilms();return}
  const rb=e.target.closest('[data-r]');if(rb){f.rating10=+rb.dataset.r;flRateOpen.delete(f.id);save('films',f);renderFilms();showToastPlain(f.rating10?'⭐ Ocena '+f.rating10+'/10':'Usunięto ocenę');return}
  if(e.target.closest('[data-zoom]')){zmShow(f.img,f.title);return}

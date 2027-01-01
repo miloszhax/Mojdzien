@@ -608,12 +608,13 @@ async function sklepy(tok: string, full: string): Promise<Response> {
         const extra = pickOffers(name, Array.isArray(j2.shopping_results) ? j2.shopping_results : [], "price", 30)
           .filter((o) => !wireClash(full, o.t) && fits(o.t));
         stores = mergeStores(stores, extra.map(({ k: _k, img: _i, ...o }) => ({ ...o, img: "" })));
-        // nadal mało sklepów: ten sam model bywa w Google drugim produktem z pełniejszą listą sklepów (najwyżej jedno wyszukiwanie więcej)
+        // ten sam model bywa w Google drugim produktem z pełniejszą listą sklepów, dostawą i linkami prosto do sklepów
+        // (najwyżej jedno wyszukiwanie więcej: gdy sklepów jest mało albo najtańszy ma tylko link do Google)
         const other = extra.find((o) => o.k && o.k !== tok && /catalogid:/.test(o.u));
-        if (stores.length < 5 && other) {
+        if (other && (stores.length < 5 || stores[0].u === other.u)) {
           const r3 = (await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(other.k!), 20_000)).j as { product_results?: { stores?: unknown[] } };
           const more = r3.product_results?.stores;
-          if (Array.isArray(more)) stores = mergeStores(stores, pickStores(more).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && (!named(o.t) || fits(o.t))));
+          if (Array.isArray(more)) stores = mergeStores(pickStores(more).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && (!named(o.t) || fits(o.t))), stores);
         }
       } catch {
         /* zostają sklepy z Google */

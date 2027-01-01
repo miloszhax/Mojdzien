@@ -649,6 +649,23 @@ async function sklepy(tok: string, full: string): Promise<Response> {
 }
 
 export async function GET(request: Request): Promise<Response> {
+  const dbg = new URL(request.url).searchParams.get("dbg");
+  if (dbg && process.env.VERCEL_ENV === "preview") {
+    const j = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(dbg), 20_000)).j as any;
+    const it = (j.shopping_results || []).find((x: any) => /catalogid/.test(x.product_link || "") && x.immersive_product_page_token) || {};
+    const im = (await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(it.immersive_product_page_token || ""), 25_000)).j as any;
+    const pr = im.product_results || {};
+    const pages = await Promise.all((pr.stores || []).slice(0, 12).map(async (o: any) => {
+      try {
+        const r = await fetch(o.link, { signal: AbortSignal.timeout(7000), headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36", "Accept-Language": "pl-PL,pl;q=0.9", Accept: "text/html" } });
+        const h = await r.text();
+        return { ...o, link: String(o.link).slice(0, 90), st: r.status, len: h.length, title: /<title[^>]*>([^<]*)/i.exec(h)?.[1], ot: o.title, kol: [...h.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").matchAll(/.{0,15}\b[Kk]olor\b.{0,45}/g)].slice(0, 4).map((m) => m[0]), ld: [...h.matchAll(/"color"\s*:\s*"[^"]{0,40}"/g)].slice(0, 3).map((m) => m[0]) };
+      } catch (e) { return { ot: o.title, err: String(e) }; }
+    }));
+    const t = await fetch(it.thumbnail || "").catch(() => null);
+    const { stores: _s, ...rest } = pr;
+    return json({ it: { t: it.title, th: it.thumbnail }, head: t && Object.fromEntries(t.headers), rest: JSON.stringify(rest).slice(0, 5000), pages });
+  }
   const tok = new URL(request.url).searchParams.get("sklepy");
   if (tok !== null) {
     if (!tok || tok.length > 4000 || /[\s<>"]/.test(tok)) return json({ error: "zle-dane" }, 400);

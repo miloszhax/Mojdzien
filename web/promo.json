@@ -1,27 +1,27 @@
 {
- "updated": "2026-12-31",
+ "updated": "2027-01-01",
  "checked": {
-  "Pandora": "2026-12-31",
-  "Etam": "2026-12-31",
-  "Allegro": "2026-12-31",
-  "Zalando": "2026-12-31",
-  "x-kom": "2026-12-31",
-  "Media Expert": "2026-12-31",
-  "RTV Euro AGD": "2026-12-31",
-  "Rossmann": "2026-12-31",
-  "Empik": "2026-12-31",
-  "Decathlon": "2026-12-31",
-  "IKEA": "2026-12-31",
-  "Komputronik": "2026-12-31",
-  "Reserved": "2026-12-31",
-  "H&M": "2026-12-31",
-  "Smyk": "2026-12-31",
-  "AliExpress": "2026-12-31",
-  "Temu": "2026-12-31",
-  "Instant gaming": "2026-12-31",
-  "McDonald's": "2026-12-31",
-  "Amazon": "2026-12-31",
-  "Ceneo": "2026-12-31"
+  "Pandora": "2027-01-01",
+  "Etam": "2027-01-01",
+  "Allegro": "2027-01-01",
+  "Zalando": "2027-01-01",
+  "x-kom": "2027-01-01",
+  "Media Expert": "2027-01-01",
+  "RTV Euro AGD": "2027-01-01",
+  "Rossmann": "2027-01-01",
+  "Empik": "2027-01-01",
+  "Decathlon": "2027-01-01",
+  "IKEA": "2027-01-01",
+  "Komputronik": "2027-01-01",
+  "Reserved": "2027-01-01",
+  "H&M": "2027-01-01",
+  "Smyk": "2027-01-01",
+  "AliExpress": "2027-01-01",
+  "Temu": "2027-01-01",
+  "Instant gaming": "2027-01-01",
+  "McDonald's": "2027-01-01",
+  "Amazon": "2027-01-01",
+  "Ceneo": "2027-01-01"
  },
  "items": [
   {
@@ -51,13 +51,6 @@
    "exp": "2027-01-04",
    "url": "https://www.etam.pl/mentions_legales.html",
    "what": "Kolekcja termiczna Warm me up: trzecia sztuka -50%"
-  },
-  {
-   "shop": "Allegro",
-   "added": "2026-12-14",
-   "exp": "2026-12-31",
-   "url": "https://allegro.pl/regulaminy/regulamin-promocji-kupon-75-zl-za-zalozenie-karty-allegro-pay-w-okresie-01-12-2026-r-31-12-2026-r-GRXGvkYq7FM",
-   "what": "Kupon 75 zł za założenie karty Allegro Pay (do wyczerpania puli)"
   },
   {
    "shop": "Allegro",
@@ -100,24 +93,16 @@
    "added": "2026-12-27",
    "code": "CM2512-030127",
    "exp": "2027-01-03",
-   "url": "https://www.mediaexpert.pl/lp,k-5335-100zl-rabatu-w-apce",
+   "url": "https://www.mediaexpert.pl/lp,kody-rabatowe",
    "what": "Niższa cena na produkty oznaczone „cena z kodem: CM2512-030127”"
   },
   {
    "shop": "Media Expert",
-   "added": "2026-12-24",
-   "code": "K-5335",
-   "exp": "2026-12-31",
-   "url": "https://www.mediaexpert.pl/lp,k-5335-100zl-rabatu-w-apce",
-   "what": "100 zł rabatu w aplikacji na wybrane produkty Philips za min. 700 zł"
-  },
-  {
-   "shop": "RTV Euro AGD",
-   "added": "2026-12-14",
-   "code": "RKCZYHILTANI",
-   "exp": "2026-12-31",
-   "url": "https://www.euro.com.pl/si_upload/upload_regulaminy/12_2026/Regulamin-srodek-do-czyszczenia-taniej-1226.pdf",
-   "what": "Płyn czyszczący Hillmann do golarki za 9,99 zł przy zakupie golarki"
+   "added": "2027-01-01",
+   "code": "K-5393",
+   "exp": "2027-01-08",
+   "url": "https://www.mediaexpert.pl/lp,k-5393-nawet-500zl-na-kolejne-zakupy",
+   "what": "Do 500 zł na kolejne zakupy przy zakupie lodówki lub zamrażarki z akcji"
   },
   {
    "shop": "Rossmann",
@@ -142,16 +127,8 @@
   },
   {
    "shop": "Decathlon",
-   "added": "2026-12-20",
-   "code": "APPY50",
-   "exp": "2026-12-31",
-   "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
-   "what": "50 zł rabatu w aplikacji Decathlon przy zakupach od 300 zł"
-  },
-  {
-   "shop": "Decathlon",
    "added": "2026-12-22",
-   "exp": "2026-12-31",
+   "exp": "2027-01-31",
    "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
    "what": "Online: darmowa dostawa sprzętu fitness"
   },
@@ -161,13 +138,6 @@
    "exp": "2027-01-24",
    "url": "https://www.decathlon.pl/lp/i/regulamin-promocji",
    "what": "W sklepach: trzeci, najtańszy produkt Oshee -50% (Decathlon Active)"
-  },
-  {
-   "shop": "IKEA",
-   "added": "2026-12-14",
-   "exp": "2026-12-31",
-   "url": "https://www.ikea.com/pl/pl/offers/",
-   "what": "IKEA Family: -15% na zastawę, sztućce i szkło przy zakupach od 100 zł"
   },
   {
    "shop": "IKEA",
@@ -182,6 +152,13 @@
    "exp": "2027-01-18",
    "url": "https://www.ikea.com/pl/pl/offers/",
    "what": "IKEA Family: 100 zł rabatu na szafę PAX po zaplanowaniu"
+  },
+  {
+   "shop": "IKEA",
+   "added": "2027-01-01",
+   "exp": "2027-01-31",
+   "url": "https://www.ikea.com/pl/pl/offers/",
+   "what": "IKEA Family, tylko w sklepach stacjonarnych: świeczki 3+1 za 1 zł"
   },
   {
    "shop": "Komputronik",

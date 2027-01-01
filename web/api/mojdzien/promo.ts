@@ -258,6 +258,17 @@ export function wireClash(name: string, title: string): boolean {
   return false;
 }
 
+/** WH-1000XM5 (nauszne) i WF-1000XM5 (dokanałowe) to inne produkty: litery przed kodem zaczynającym się od cyfry muszą się zgadzać. */
+export function codeClash(name: string, title: string): boolean {
+  return strongCodes(name).some((c) => {
+    const m = /^([a-z]{0,3})(\d.*)$/.exec(c);
+    if (!m) return false;
+    const pre = (x: string) => m[1] && x === name ? m[1] : new RegExp("(?:^|[^a-z0-9])([a-z]{1,3})[-\\s]?" + m[2]).exec(fold(x))?.[1];
+    const a = pre(name), b = pre(title);
+    return !!a && !!b && a !== b;
+  });
+}
+
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
 export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" = "price", limit = 8): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
@@ -268,7 +279,8 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     const t = typeof o.title === "string" ? o.title.slice(0, 160) : "";
     const p = typeof o.extracted_price === "number" ? o.extracted_price : NaN;
     const u = typeof o.product_link === "string" ? o.product_link : typeof o.link === "string" ? o.link : "";
-    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t) || wireClash(q, t)) continue;
+    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t) || wireClash(q, t) || codeClash(q, t)) continue;
+    if (/[\u0400-\u04ff\u0600-\u06ff\u3040-\u9fff\uac00-\ud7af]/.test(t) || (typeof o.source === "string" && /made-in-china/i.test(o.source))) continue; // zagraniczne oferty, nie dla kupujących z Polski
     if (typeof o.source === "string" && /[\u3040-\u9fff\uac00-\ud7af]/.test(o.source)) continue; // sklepy z Azji
     const ft = fold(t);
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
@@ -602,8 +614,9 @@ async function sklepy(tok: string, full: string): Promise<Response> {
     // Kamil 2026-12-15: „Aerox 3 (2022) Snow” od SteelSeries to nie Wireless, a Gen 2 to inny model:
     // gdy oferta ma nazwę produktu (słowo modelu z nazwy), musi to być ten sam model i wariant
     const mw = fold(name).split(/[^a-z0-9]+/).filter((w, i, a) => /\d/.test(a[i + 1] || "") && /[a-z]{3,}/.test(w));
+    mw.push(...strongCodes(name));
     const named = (t: string) => mw.some((w) => fold(t).split(/[^a-z0-9]+/).includes(w));
-    let stores = wrongProduct ? [] : name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && (!named(o.t) || fits(o.t))) : pickStores(raw);
+    let stores = wrongProduct ? [] : name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t))) : pickStores(raw);
     if (stores.length < 5 && name) {
       try {
         const j2 = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(name), 20_000)).j as {
@@ -618,7 +631,7 @@ async function sklepy(tok: string, full: string): Promise<Response> {
         if (other && (stores.length < 5 || stores[0].u === other.u)) {
           const r3 = (await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(other.k!), 20_000)).j as { product_results?: { stores?: unknown[] } };
           const more = r3.product_results?.stores;
-          if (Array.isArray(more)) stores = mergeStores(pickStores(more).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && (!named(o.t) || fits(o.t))), stores);
+          if (Array.isArray(more)) stores = mergeStores(pickStores(more).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t))), stores);
         }
       } catch {
         /* zostają sklepy z Google */

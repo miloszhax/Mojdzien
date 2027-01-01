@@ -132,7 +132,9 @@ export const dropSub = internalMutation({
 });
 
 // Ceny (Kamil 2026-12-15): serwer sam odświeża obserwowane produkty i daje znać o nowej najniższej cenie / sklepie.
-const PRICE_EVERY = 20 * 3600e3; // raz dziennie (Kamil 2026-12-15: codziennie o 10:00)
+// Sprawdzanie jest raz dziennie o 10:00 (pricesDay). Pomijamy tylko produkty odświeżone ręcznie w ostatnich 3 h;
+// przy 20 h wieczorne „Odśwież wszystkie ceny” wyłączałoby poranne sprawdzenie i powiadomienia.
+const PRICE_EVERY = 3 * 3600e3;
 export const stalePrices = internalQuery({
   args: { max: v.number(), before: v.optional(v.number()) },
   handler: async (ctx, { max, before }) => {

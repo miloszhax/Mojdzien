@@ -456,7 +456,7 @@ html[data-wyglad=kafelki] .main li:has(.pen)>.x{top:6px}html[data-wyglad=kafelki
 #cnL li{flex-wrap:wrap}.cnImg{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;flex:none}#cnHint .cnOs{margin-top:6px}#cnL .body{flex:1 1 0;min-width:0}#cnL .cnN{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:normal;word-break:normal}#cnL .cnPr{font-weight:700;margin:2px 0}#cnL .when{white-space:normal;display:flex;flex-direction:column;gap:2px}#cnL .when span{overflow-wrap:anywhere}#cnL .cnInfo{flex-basis:100%;cursor:pointer;margin-top:6px}#cnL .cnDeal{color:#e8590c;font-weight:700}.cnOs{flex-basis:100%;display:flex;flex-direction:column;gap:6px;margin-top:8px}
 #cnL ul{align-items:start}#cnZoom{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}#cnZoom.on{display:flex}#cnZoom img{max-width:100%;max-height:100%;object-fit:contain;background:#fff;border-radius:12px;min-width:min(80vw,420px)}#cnZoom span{position:absolute;top:14px;right:18px;color:#fff;font-size:26px}#cnL .cnImg,#cnHint .flPos img{cursor:zoom-in}.cnMore{border:0;background:none;color:var(--ink);text-decoration:underline;font:inherit;font-weight:600;padding:6px;cursor:pointer}.cnO{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:rgba(127,127,127,.1);color:inherit;text-decoration:none}
 .cnO img{width:40px;height:40px;object-fit:contain;border-radius:6px;background:#fff;flex:none}
-.cnOT{flex:1;min-width:0;display:flex;flex-direction:column}.cnOT small{opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cnOT{flex:1;min-width:0;display:flex;flex-direction:column}.cnOT small{opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cnOT small.cnC{white-space:normal;opacity:.9}
 .cnOP{display:flex;flex-direction:column;align-items:flex-end;text-align:right;flex:none}.cnOP small{opacity:.7;font-size:.75em}
 .main li.dbG{align-items:center;border-bottom:0}.dbG .body{flex:1;min-width:0}.dbG .when{white-space:normal}
 .dbAdd{flex:none;border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer;color:inherit}
@@ -3341,13 +3341,13 @@ function cnDeal(p){const b=cnBest(p);if(!b||p.bought)return null;if(b.op>b.p)ret
 function cnBest(p){return(p.offers||[]).slice().sort((a,b)=>cnTot(a)-cnTot(b))[0]||null}
 async function cnGet(q){const r=await fetch(API+'/promo?'+q);const j=await r.json().catch(()=>({}));if(!r.ok)throw j.error||'blad';return j}
 const cnSrch=name=>cnGet('ceny='+encodeURIComponent(name));
-async function cnStores(k,force,name){const c=cnSt[k];if(c&&!force)return c;const j=await cnGet('sklepy='+encodeURIComponent(k)+(name?'&q='+encodeURIComponent(name.slice(0,160)):'')+(force?'&f='+Date.now():''));return cnSt[k]=(Array.isArray(j.stores)?j.stores:[]).slice(0,10)}
+async function cnStores(k,force,name){const c=cnSt[k];if(c&&!force)return c;const j=await cnGet('sklepy='+encodeURIComponent(k)+(name?'&q='+encodeURIComponent(name.slice(0,160)):'')+(force?'&f='+Date.now():''));const L=(Array.isArray(j.stores)?j.stores:[]).slice(0,10);if(j.k)L.k=j.k;if(j.none)L.none=1;return cnSt[k]=L}
 const cnWatched=x=>data.prices.find(p=>(x.k&&p.k===x.k)||p.name.toLowerCase()===x.t.slice(0,120).toLowerCase());
 async function cnFetch(p,force){
  if(!API||cnBusy.has(p.id))return;cnBusy.add(p.id);renderCeny();
  try{let L=null;
-  if(p.k){try{L=await cnStores(p.k,force,p.name)}catch(e){if(e==='limit'||e==='brak-klucza')throw e}}
-  if(!L||!L.length){const j=await cnSrch(p.name),x=(j.products||[])[0];
+  if(p.k){try{L=await cnStores(p.k,force,p.name);if(L.k&&L.length)p.k=L.k}catch(e){if(e==='limit'||e==='brak-klucza')throw e}}
+  if(!L||(!L.length&&!L.none)){const j=await cnSrch(p.name),x=(j.products||[])[0];
    if(x&&x.k){try{L=await cnStores(x.k,force,x.t);p.k=x.k;if(!p.img)p.img=x.img||''}catch(e){if(e==='limit')throw e}}
    if(!L||!L.length)L=Array.isArray(j.offers)?j.offers:[]}
   cnErr='';const y=data.prices.find(q=>q.id===p.id);if(y){y.offers=L.slice(0,10);y.chk=Date.now();cnHist(y);if(p.k)y.k=p.k;if(p.img)y.img=p.img;saveBg('prices',y);gfSync(y)}
@@ -3358,8 +3358,13 @@ setTimeout(()=>{if(location.hash==='#ceny')cnStale()},3000);
 /* Kamil 2026-12-20: przy promocji piszemy, do kiedy trwa (o.e z opisu oferty albo strony sklepu) */
 const cnUntil=o=>+o.e>Date.now()?'⏳ Promocja do: '+frWhen(+o.e):+o.e>0?'⏳ Promocja już się skończyła':'⏳ Do kiedy: '+(o.s||'sklep').replace(/^\d+\. /,'')+' nie podaje daty';
 const cnDl=o=>o.d===0?'Darmowa dostawa':o.d>0?'z dostawą ('+zl(o.d)+')':'+ dostawa';
-const cnOffer=o=>`<a class="cnO" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}<span class="cnOT"><b>${esc(o.s||'Sklep')}</b>${o.t?`<small>${esc(o.t)}</small>`:''}</span><span class="cnOP"><b>${zl(cnTot(o))}</b><small>${cnDl(o)}</small>${o.n?`<small>📦 zostało ${o.n} szt.</small>`:''}${o.op>o.p?`<small class="cnDeal">🔥 −${Math.round((1-o.p/o.op)*100)}% · ${esc(cnUntil(o).replace('⏳ Promocja do: ','do ').replace('⏳ ',''))}</small>`:''}</span></a>`;
-const cnOffers=(L,n=99)=>L.slice().sort((a,b)=>cnTot(a)-cnTot(b)).slice(0,n).map((o,i)=>cnOffer({...o,s:(i+1)+'. '+(o.s||'Sklep')})).join('');
+/* Kamil 2027-01-01: przy każdej ofercie kolory (o.c: pierwszy = kolor tej oferty, dalsze = inne do wyboru w sklepie);
+   „sklep nie podaje” tylko, gdy inne oferty tego produktu mają kolor (ask), żeby nie pisać tego przy np. kreatynie */
+const cnColT=(o,ask)=>o.c&&o.c.length?'🎨 '+o.c[0]+(o.c.length>1?' · też: '+o.c.slice(1).join(', '):''):ask?'🎨 kolor: sklep nie podaje':'';
+const cnCol=(o,ask)=>{const t=cnColT(o,ask);return t?`<small class="cnC">${esc(t)}</small>`:''};
+const cnAsk=L=>(L||[]).some(o=>o.c&&o.c.length);
+const cnOffer=(o,ask)=>`<a class="cnO" href="${esc(o.u)}" target="_blank" rel="noopener noreferrer">${o.img?`<img src="${esc(o.img)}" alt="" loading="lazy">`:''}<span class="cnOT"><b>${esc(o.s||'Sklep')}</b>${o.t?`<small>${esc(o.t)}</small>`:''}${cnCol(o,ask)}</span><span class="cnOP"><b>${zl(cnTot(o))}</b><small>${cnDl(o)}</small>${o.n?`<small>📦 zostało ${o.n} szt.</small>`:''}${o.op>o.p?`<small class="cnDeal">🔥 −${Math.round((1-o.p/o.op)*100)}% · ${esc(cnUntil(o).replace('⏳ Promocja do: ','do ').replace('⏳ ',''))}</small>`:''}</span></a>`;
+const cnOffers=(L,n=99)=>L.slice().sort((a,b)=>cnTot(a)-cnTot(b)).slice(0,n).map((o,i)=>cnOffer({...o,s:(i+1)+'. '+(o.s||'Sklep')},cnAsk(L))).join('');
 /* wyszukiwarka */
 async function cnSearch(){
  const q=$('#cnName').value.trim().replace(/\s+/g,' ');if(q.length<2){$('#cnName').focus();return}
@@ -3386,7 +3391,7 @@ function cnWatch(x){let p=cnWatched(x);
  if(p){delNow('prices',p,'„'+p.name+'” z obserwowanych');cnPicks();return}
  p=cnNew(x);showToastPlain('Obserwujesz „'+p.name+'”')}
 function cnNew(x){const st=x.k&&Array.isArray(cnSt[x.k])&&cnSt[x.k].length?cnSt[x.k]:null;
- const p={id:'w'+newId(),name:x.t.slice(0,120),img:x.img||'',k:x.k||'',offers:(st||[x]).slice(0,10).map(o=>({t:o.t||'',s:o.s,p:o.p,d:o.d,u:o.u,...(o.op?{op:o.op}:{}),...(o.n?{n:o.n}:{}),...(o.e?{e:o.e}:{})})),chk:st?Date.now():0,bought:false,created:Date.now()};
+ const p={id:'w'+newId(),name:x.t.slice(0,120),img:x.img||'',k:x.k||'',offers:(st||[x]).slice(0,10).map(o=>({t:o.t||'',s:o.s,p:o.p,d:o.d,u:o.u,...(o.op?{op:o.op}:{}),...(o.n?{n:o.n}:{}),...(o.e?{e:o.e}:{}),...(o.c?{c:o.c}:{})})),chk:st?Date.now():0,bought:false,created:Date.now()};
  data.prices.push(p);popId=p.id;save('prices',p);renderAll();cnPicks();if(!st)cnFetch(p,false);return p}
 /* Kamil 2026-12-19: 🎁 przy produkcie w Cenach = połącz go z prezentem, który już jest w Prezentach (lista do wyboru,
    podpowiada prezent o podobnej nazwie); na końcu listy „➕ Nowy prezent”. Produkt sam zaczyna być obserwowany, żeby cena się aktualizowała. */
@@ -3454,7 +3459,7 @@ function renderCeny(){
   const dl=b?(b.d===0?'Darmowa dostawa':b.d>0?'Dostawa +'+zl(b.d):'Dostawa: sklep nie podaje'):'';
   const dd=cnDeal(p),dz=dd?`<span class="cnDeal">${dd.promo?`🔥 Promocja −${dd.pct}% (było ${zl(dd.was)})`:`📉 Taniej niż zwykle o ${dd.pct}% (zwykle ${zl(dd.was)})`}</span>`:'';
   const du=dd&&dd.promo?`<span>${esc(cnUntil(b))}</span>`:'';
-  const sub=busy?'⏳ Szukam cen…':b?`${dz}${du}<span>🏷️ ${esc(b.s||'sklep')}</span><span>🚚 ${dl}</span>${b.n?`<span class="cnDeal">📦 Zostało tylko ${b.n} szt.</span>`:''}${gfOf(p).length?`<span>🎁 Prezent dla: ${esc([...new Set(gfOf(p).map(g=>g.who))].join(', '))}</span>`:''}${shOf(p).length||shOfL(p).length?`<span>🛒 Na liście zakupów: ${esc([...shOf(p).map(s=>s.t),...shOfL(p).map(o=>o.s.t+' (👥 '+o.l.name+')')].join(', '))}</span>`:''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
+  const sub=busy?'⏳ Szukam cen…':b?`${dz}${du}<span>🏷️ ${esc(b.s||'sklep')}</span><span>🚚 ${dl}</span>${cnColT(b,cnAsk(p.offers))?`<span>${esc(cnColT(b,cnAsk(p.offers)))}</span>`:''}${b.n?`<span class="cnDeal">📦 Zostało tylko ${b.n} szt.</span>`:''}${gfOf(p).length?`<span>🎁 Prezent dla: ${esc([...new Set(gfOf(p).map(g=>g.who))].join(', '))}</span>`:''}${shOf(p).length||shOfL(p).length?`<span>🛒 Na liście zakupów: ${esc([...shOf(p).map(s=>s.t),...shOfL(p).map(o=>o.s.t+' (👥 '+o.l.name+')')].join(', '))}</span>`:''}`:p.chk?'Brak ofert w sklepach':'Ceny jeszcze nie pobrane';
   return`<li class="dbC${p.bought?' done':''}${fx(p.id)}" data-id="${esc(p.id)}">
   <button class="ck" data-tog aria-label="${p.bought?'Oznacz jako niekupione':'Oznacz jako kupione'}"><span>${p.bought?'✓':''}</span></button>
   ${p.img?`<img class="cnImg" src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}

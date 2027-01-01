@@ -90,8 +90,11 @@ export function parseDelivery(v: unknown): number | null {
 /** Używane i z lombardów/komisów pomijamy (Kamil chce cen nowych produktów; lombardy zaniżały ceny o 2/3). */
 const USED_SHOPS = /loombard|lombard|komis|cex|olx|vinted|sprzedajemy|second ?hand/;
 const USED_WORDS = /uzywan|odnowion|refurb|powystawow|poleasing|outlet|second|b\/u|po zwrocie|uszkodzon/;
+/** „29 zł” w T-Mobile to rata z abonamentem, nie cena produktu (Kamil 2027-01-01). */
+const PLAN = /z abonament|w abonamen|ofercie ratalnej|z umowa/;
 export function isUsed(o: Record<string, unknown>): boolean {
   if (o.second_hand_condition) return true;
+  if (typeof o.title === "string" && PLAN.test(fold(o.title))) return true;
   const src = fold(typeof o.source === "string" ? o.source : "");
   if (USED_SHOPS.test(src)) return true;
   const txt = fold([o.title, o.tag, o.snippet, ...(Array.isArray(o.extensions) ? o.extensions : [])].filter((x) => typeof x === "string").join(" "));
@@ -166,7 +169,7 @@ export function modelKey(q: string, title: string): { base: string; color: strin
     fold(x)
       .replace(/\d+[.,]\d+/g, " ")
       .replace(/\b\d+\s?x\s?\d+\b/g, " ")
-      .replace(/\b\d+\s?(dpi|ms|hz|w|mah|gb|tb|mb|l|mm|cm|m|h|cali|gbit|gbps|mbps|")\b/g, " ");
+      .replace(/\b\d+\s?(dpi|ms|hz|w|mah|gb|tb|mb|l|mm|cm|m|h|cali|gbit|gbps|mbps|atm|")\b/g, " ");
   const qset = new Set(clean(q).split(/[^a-z0-9]+/).filter(Boolean).map((w) => (/^bezprzewodow/.test(w) ? "wireless" : w)));
   const syn = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : w);
   const tw = clean(title).split(/[^a-z0-9]+/).filter(Boolean).map(syn);
@@ -234,7 +237,8 @@ export function hasModel(q: string, title: string): boolean {
   const tset = new Set(mtok(title).map(syn));
   const sc = strongCodes(q);
   const need = sc.length
-    ? [...sc, ...qw.filter((w) => VARW.test(w))]
+    ? // pełny kod (WH-1000XM5) wystarcza: sklepy często nie piszą „bezprzewodowe”, a przewodowe odrzuca wireClash
+      [...sc, ...qw.filter((w) => VARW.test(w) && !(w === "wireless" && sc.some((c) => /\d{3}/.test(c))))]
     : // wariant (wireless, pro…) wymagany tylko przy modelu z numerem (Aerox 3 Wireless); „kontroler Xbox bezprzewodowy” to nie wariant
       qw.filter((w, i, a) => /\d/.test(w) || (/\d/.test(a[i + 1] || "") && !UNIT.test(a[i + 1])) || (VARW.test(w) && qw.some((x) => /\d/.test(x))));
   return need.every((w) => unitOk(w, tset));
@@ -254,6 +258,17 @@ export function wireClash(name: string, title: string): boolean {
   return false;
 }
 
+/** WH-1000XM5 (nauszne) i WF-1000XM5 (dokanałowe) to inne produkty: litery przed kodem zaczynającym się od cyfry muszą się zgadzać. */
+export function codeClash(name: string, title: string): boolean {
+  return strongCodes(name).some((c) => {
+    const m = /^([a-z]{0,3})(\d.*)$/.exec(c);
+    if (!m) return false;
+    const pre = (x: string) => m[1] && x === name ? m[1] : new RegExp("(?:^|[^a-z0-9])([a-z]{1,3})[-\\s]?" + m[2]).exec(fold(x))?.[1];
+    const a = pre(name), b = pre(title);
+    return !!a && !!b && a !== b;
+  });
+}
+
 /** mode "price": oferty od najtańszej (do odświeżania obserwowanych); "search": produkty w kolejności Google, bez powtórek. */
 export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" = "price", limit = 8): Offer[] {
   const words = fold(q).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
@@ -264,7 +279,8 @@ export function pickOffers(q: string, raw: unknown[], mode: "price" | "search" =
     const t = typeof o.title === "string" ? o.title.slice(0, 160) : "";
     const p = typeof o.extracted_price === "number" ? o.extracted_price : NaN;
     const u = typeof o.product_link === "string" ? o.product_link : typeof o.link === "string" ? o.link : "";
-    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t) || wireClash(q, t)) continue;
+    if (!t || !(p > 0) || !/^https:\/\//.test(u) || isUsed(o) || isAccessory(q, t) || wireClash(q, t) || codeClash(q, t)) continue;
+    if (/[\u0400-\u04ff\u0600-\u06ff\u3040-\u9fff\uac00-\ud7af]/.test(t) || (typeof o.source === "string" && /made-in-china/i.test(o.source))) continue; // zagraniczne oferty, nie dla kupujących z Polski
     if (typeof o.source === "string" && /[\u3040-\u9fff\uac00-\ud7af]/.test(o.source)) continue; // sklepy z Azji
     const ft = fold(t);
     const sc = words.length ? words.filter((w) => ft.includes(w)).length / words.length : 1;
@@ -316,14 +332,15 @@ export function hasWord(q: string, title: string): boolean {
 }
 export function cenyQueries(q: string): { tries: string[]; fq: string } {
   const fq = q.replace(/[(\[][^)\]]*[)\]]/g, " ").replace(/\s+/g, " ").trim() || q;
-  const tries = [q, fq].filter((x, i, a) => x && a.indexOf(x) === i);
+  const tries = [q, fq, coreName(fq)].filter((x, i, a) => x && a.indexOf(x) === i);
   return { tries, fq };
 }
 
 async function ceny(q: string): Promise<Response> {
   if (!serpKeys().length) return json({ error: "brak-klucza" }, 503);
   try {
-    const { tries, fq } = cenyQueries(q);
+    const { tries, fq: fq0 } = cenyQueries(q);
+    const fq = coreName(fq0);
     let offers: Offer[] = [], products: Offer[] = [], ok = false;
     for (const t of tries) {
       const r = await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(t), 20_000);
@@ -490,7 +507,7 @@ export function pickStores(raw: unknown[]): Offer[] {
 
 /* Kamil 2026-12-15 (myszka Aerox 3 czarna: 1 sklep, choć jest w wielu): gdy Google nie zgrupował ofert w jeden produkt,
  * dokładamy oferty z wyszukania pełnej nazwy, ale tylko tego samego modelu i koloru. */
-const COLORS = /^(czarn|bial|snow|onyx|ghost|niebiesk|granat|czerwon|rozow|ziel|szar|srebr|zlot|fiolet|pomarancz|zolt|black|white|blue|red|pink|green|grey|gray|silver|gold|purple)/;
+const COLORS = /^(?:ciemno|jasno)?(czarn|bial|grafit|snow|onyx|ghost|niebiesk|granat|czerwon|rozow|ziel|szar|srebr|zlot|fiolet|pomarancz|zolt|black|white|blue|red|pink|green|grey|gray|silver|gold|purple)/;
 export function sameModel(q: string, title: string): boolean {
   const qw = mtok(q);
   const tw = mtok(title);
@@ -500,7 +517,10 @@ export function sameModel(q: string, title: string): boolean {
   if (!strong && qw.filter((w) => /\d/.test(w)).some((w) => !unitOk(w, tset))) return false;
   // a jeśli oferta ma kolor, musi to być kolor z nazwy
   // kolory porównujemy po grupie (czarny = black = onyx), inne po początku słowa
-  const cg = (w: string) => (COLOR_GROUPS.find(([re]) => re.test(w)) || [null, w.slice(0, 4)])[1];
+  const cg = (x: string) => {
+    const w = x.replace(/^(ciemno|jasno)(?=.)/, "");
+    return (COLOR_GROUPS.find(([re]) => re.test(w)) || [null, w.slice(0, 4)])[1];
+  };
   const qc = qw.filter((w) => COLORS.test(w)).map(cg);
   const tc = tw.filter((w) => COLORS.test(w)).map(cg);
   if (qc.length && tc.some((c) => !qc.includes(c))) return false;
@@ -508,13 +528,37 @@ export function sameModel(q: string, title: string): boolean {
   if (!hasModel(q, title)) return false;
   // a oferta nie może mieć dodatkowego oznaczenia modelu (Gen 2, Pro, inny numer)
   const qb = new Set(modelKey(q, q).base.split(" "));
-  if (modelKey(q, title).base.split(" ").some((w) => w && !qb.has(w))) return false;
+  // długi kod producenta (BHR09CWGL) przy tej samej nazwie modelu to nie inny wariant
+  if (modelKey(q, title).base.split(" ").some((w) => w && !qb.has(w) && !(w.length >= 8 && /[a-z]/.test(w) && /\d/.test(w)))) return false;
   if (strong) return true;
   // słowa po polsku i angielsku liczą się tak samo (kontroler = controller, czarny = black)
   const norm = (w: string) => (/^bezprzewodow/.test(w) ? "wireless" : /^(controller|kontroler\w*|pad)$/.test(w) ? "kontroler" : COLORS.test(w) ? cg(w) : w);
   const tn = new Set(tw.map(norm));
   const long = qw.filter((w) => w.length >= 3).map(norm);
   return !long.length || long.filter((w) => tn.has(w)).length / long.length >= 0.5;
+}
+
+/* Kamil 2027-01-01 (zegarek „XIAOMI Redmi Watch 6 Lite, 18 dni pracy na baterii, czarny smartwatch dla…”: tylko AliExpress
+ * za 301 zł, choć Media Expert ma 259 zł): długi tytuł aukcji to model + opis, a „18” z opisu liczyło się jak numer modelu.
+ * Zostaje część z modelem (do pierwszego przecinka/kreski), a z reszty tylko kolor, kod, pojemność i wariant podany osobno („, Pro,”). */
+const SPEC = /(^|[^\p{L}\p{N}.,])(?:do\s+|ponad\s+)?\d+(?:[.,]\d+)?\+?[\s-]*(?:dni(?:owy|owa|owe)?|dniach|godzin\p{L}*|godz|h|minut\p{L}*|min|lat|lata|miesi\p{L}*|tryb\p{L}*|atm|days?|hours?|w\s?1|in\s?1)(?![\p{L}\p{N}])(?:\s+(?:pracy|czasu pracy|działania|gwarancji|sportow\p{L}*))?(?:\s+(?:na|z)\s+bateri\p{L}*)?/giu;
+export function coreName(name: string): string {
+  const clean = name.replace(SPEC, "$1").replace(/\s+/g, " ").replace(/\s+([,;])/g, "$1").replace(/[,;](?:\s*[,;])+/g, ",").replace(/[\s,;]+$/, "").trim();
+  const parts = clean.split(/\s*[,;|](?!\d)\s*|\s+[-–—]\s+/).filter(Boolean);
+  const head = parts[0] || "";
+  // bez numeru modelu na początku („Słuchawki nauszne, Sony WH-1000XM5”) zostaje cała nazwa, tylko bez parametrów
+  if (parts.length < 2 || head.split(" ").length < 2 || isGeneric(head)) return clean || name;
+  const keep: string[] = [];
+  for (const part of parts.slice(1)) {
+    const ws = part.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    ws.forEach((w, i) => {
+      const f = fold(w);
+      if (COLORS.test(f) || strongCodes(f).length || /^\d+(gb|tb)$/.test(f)) keep.push(w);
+      else if (/^\d+$/.test(f) && /^(gb|tb)$/i.test(ws[i + 1] || "")) keep.push(w + ws[i + 1]);
+      else if (ws.length <= 3 && (VARW.test(f) || /^bezprzewodow/.test(f) || f === "gen")) keep.push(w, ...(f === "gen" && ws[i + 1] ? [ws[i + 1]] : []));
+    });
+  }
+  return [head, ...keep.filter((w, i, a) => a.indexOf(w) === i)].join(" ");
 }
 
 /* Kamil 2026-12-15 (Aerox 3 Wireless „od 119,99 zł”): Google potrafi wrzucić do jednego produktu wersję przewodową
@@ -553,36 +597,47 @@ export function mergeStores(stores: Offer[], extra: Offer[]): Offer[] {
   return dropOutliers([...best.values()]).sort((a, b) => a.p + (a.d ?? 0) - (b.p + (b.d ?? 0))).slice(0, 10);
 }
 
-async function sklepy(tok: string, name: string): Promise<Response> {
+async function sklepy(tok: string, full: string): Promise<Response> {
+  const name = coreName(full);
+  const fits = (t: string) => sameModel(name, t) || sameModel(name, coreName(t));
   if (!serpKeys().length) return json({ error: "brak-klucza" }, 503);
   try {
     const r = await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(tok), 25_000);
     if (r.limit) return json({ error: "limit" }, 429);
     const j = r.j as { product_results?: { stores?: unknown[] }; error?: string };
-    const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : null;
+    const raw = j.product_results && Array.isArray(j.product_results.stores) ? j.product_results.stores : name ? [] : null; // wygasły token: szukamy samą nazwą
     if (!raw) return json({ error: "blad" }, 502);
     // Kamil 2026-12-20: Google potrafi podpiąć ofertę „Kontroler Xbox bezprzewodowy” pod produkt Hyperkin „Wired”;
     // wtedy wszystkie sklepy tego produktu są złe i szukamy samą nazwą (niżej, gdy sklepów jest mniej niż 5)
-    const ptitle = typeof (j.product_results as { title?: unknown }).title === "string" ? String((j.product_results as { title?: unknown }).title) : "";
-    const wrongProduct = !!name && !!ptitle && wireClash(name, ptitle);
+    const ptitle = typeof (j.product_results as { title?: unknown } | undefined)?.title === "string" ? String((j.product_results as { title?: unknown }).title) : "";
+    const wrongProduct = !!full && !!ptitle && wireClash(full, ptitle);
     // Kamil 2026-12-15: „Aerox 3 (2022) Snow” od SteelSeries to nie Wireless, a Gen 2 to inny model:
     // gdy oferta ma nazwę produktu (słowo modelu z nazwy), musi to być ten sam model i wariant
     const mw = fold(name).split(/[^a-z0-9]+/).filter((w, i, a) => /\d/.test(a[i + 1] || "") && /[a-z]{3,}/.test(w));
+    mw.push(...strongCodes(name));
     const named = (t: string) => mw.some((w) => fold(t).split(/[^a-z0-9]+/).includes(w));
-    let stores = wrongProduct ? [] : name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && !wireClash(name, o.t) && (!named(o.t) || sameModel(name, o.t))) : pickStores(raw);
+    let stores = wrongProduct ? [] : name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t))) : pickStores(raw);
     if (stores.length < 5 && name) {
       try {
         const j2 = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(name), 20_000)).j as {
           shopping_results?: unknown[];
         };
         const extra = pickOffers(name, Array.isArray(j2.shopping_results) ? j2.shopping_results : [], "price", 30)
-          .filter((o) => sameModel(name, o.t))
-          .map(({ k: _k, img: _i, ...o }) => ({ ...o, img: "" }));
-        stores = mergeStores(stores, extra);
+          .filter((o) => !wireClash(full, o.t) && fits(o.t));
+        stores = mergeStores(stores, extra.map(({ k: _k, img: _i, ...o }) => ({ ...o, img: "" })));
+        // ten sam model bywa w Google drugim produktem z pełniejszą listą sklepów, dostawą i linkami prosto do sklepów
+        // (najwyżej jedno wyszukiwanie więcej: gdy sklepów jest mało albo najtańszy ma tylko link do Google)
+        const other = extra.find((o) => o.k && o.k !== tok && /catalogid:/.test(o.u));
+        if (other && (stores.length < 5 || stores[0].u === other.u)) {
+          const r3 = (await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(other.k!), 20_000)).j as { product_results?: { stores?: unknown[] } };
+          const more = r3.product_results?.stores;
+          if (Array.isArray(more)) stores = mergeStores(pickStores(more).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t))), stores);
+        }
       } catch {
         /* zostają sklepy z Google */
       }
     }
+    if (!stores.length && !j.product_results) return json({ error: "blad" }, 502);
     stores = await addPageStock(stores);
     return Response.json(
       { stores, checked: Date.now() },

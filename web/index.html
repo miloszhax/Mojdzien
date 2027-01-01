@@ -3273,7 +3273,7 @@ var dbEdit=null,dbDir='me';
 function zl(n){return(Math.round(n*100)/100).toLocaleString('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2})+' zł'}
 function dbSetDir(d){dbDir=d==='i'?'i':'me';document.querySelectorAll('#dbF [data-dir]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.dir===dbDir));
  $('#dbWho').placeholder=dbDir==='me'?'Kto mi wisi, np. Marek':'Komu wiszę, np. Ania'}
-document.querySelectorAll('#dbF [data-dir]').forEach(b=>b.addEventListener('click',()=>dbSetDir(b.dataset.dir)));
+document.querySelectorAll('#dbF [data-dir]').forEach(b=>b.addEventListener('click',()=>{dbSetDir(b.dataset.dir);renderDebts()}));
 function dbResetForm(){dbEdit=null;['#dbWho','#dbAmt','#dbDesc'].forEach(q=>$(q).value='');$('#dbBtn').textContent='Zapisz';$('#dbCancel').hidden=true}
 $('#dbF').addEventListener('submit',e=>{
  e.preventDefault();const who=$('#dbWho').value.trim(),amt=parseFloat(String($('#dbAmt').value).replace(',','.'));
@@ -3286,7 +3286,7 @@ $('#dbF').addEventListener('submit',e=>{
  if(ex){const g=data.debts.filter(x=>!x.paid&&dbKey(x)===dbKey(d));showToastPlain('Dopisano. '+d.who+' razem: '+zl(g.reduce((a,x)=>a+(+x.amount||0),0))+' ('+g.length+')')}
 });
 $('#dbCancel').addEventListener('click',dbResetForm);
-function dbAddFor(dir,who){dbResetForm();dbSetDir(dir);$('#dbWho').value=who;$('#dbF').scrollIntoView({behavior:'smooth',block:'center'});$('#dbAmt').focus();showToastPlain('Wpisz kwotę i powód dla: '+who)}
+function dbAddFor(dir,who){dbResetForm();dbSetDir(dir);renderDebts();$('#dbWho').value=who;$('#dbF').scrollIntoView({behavior:'smooth',block:'center'});$('#dbAmt').focus();showToastPlain('Wpisz kwotę i powód dla: '+who)}
 const dbKey=d=>d.dir+'|'+String(d.who||'').trim().toLowerCase();
 $('#dbq').addEventListener('input',()=>renderDebts());
 function renderDebts(){
@@ -3296,8 +3296,9 @@ function renderDebts(){
  const mi=sum('me'),ja=sum('i'),bal=mi-ja;
  $('#dbSum').innerHTML=`<div><small>Wiszą mi</small><b class="dbPlus">${zl(mi)}</b></div><div><small>Ja wiszę</small><b class="dbMinus">${zl(ja)}</b></div><div><small>Bilans</small><b class="${bal>0?'dbPlus':bal<0?'dbMinus':''}">${bal>0?'+':''}${zl(bal)}</b></div>`;
  if(!D.length){$('#dbL').innerHTML='<div class="empty"><b>Długi</b>Zapisz, kto ma Ci oddać pieniądze i komu Ty masz oddać. Gdy ktoś odda, kliknij kółko, a wpis trafi do rozliczonych.</div>';return}
- const vis=D.filter(d=>!q||(d.who+' '+(d.desc||'')).toLowerCase().includes(q));
- if(!vis.length){$('#dbL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.</div>';return}
+ // Kamil 2027-01-01: lista pokazuje tylko wybraną stronę („Ktoś wisi mi” albo „Ja wiszę komuś”)
+ const isMe=dbDir==='me',hit=D.filter(d=>!q||(d.who+' '+(d.desc||'')).toLowerCase().includes(q)),vis=hit.filter(d=>(d.dir==='me')===isMe);
+ if(q&&!vis.length){$('#dbL').innerHTML='<div class="empty">Nic nie pasuje do wyszukiwania.'+(hit.length?' Pasujące wpisy są w „'+(isMe?'Ja wiszę komuś':'Ktoś wisi mi')+'”.':'')+'</div>';return}
  const card=(d,sub)=>`<li class="dbC${sub?' dbSub':''}${d.paid?' done':''}${fx(d.id)}" data-id="${esc(d.id)}">
   <button class="ck" data-tog aria-label="${d.paid?'Oznacz jako nierozliczone':'Oznacz jako rozliczone'}"><span>${d.paid?'✓':''}</span></button>
   <div class="body" data-edit title="Kliknij, aby edytować">${sub?`<div class="shopN">${esc(d.desc||'bez opisu')}</div><div class="when">${new Date(d.created||Date.now()).toLocaleDateString('pl-PL',{day:'numeric',month:'short'})}</div>`:`<div class="shopN">${esc(d.who)}</div><div class="when">${d.dir==='me'?'wisi mi':'ja wiszę'}${d.paid?' · rozliczone':''}</div>${d.desc?`<div class="dtD">${esc(d.desc)}</div>`:''}`}</div>
@@ -3307,11 +3308,9 @@ function renderDebts(){
  const grp=L=>groups(L).map(g=>{if(g.length<2)return card(g[0]);const t=g.reduce((a,d)=>a+(+d.amount||0),0),d0=g[0];
   return`<li class="dbG"><div class="body"><div class="shopN">${esc(d0.who)}</div><div class="when">${g.length} ${g.length%10>=2&&g.length%10<=4&&(g.length%100<12||g.length%100>14)?'pozycje':'pozycji'} · ${d0.dir==='me'?'razem wisi mi':'razem wiszę'}</div></div><div class="dbA ${d0.dir==='me'?'dbPlus':'dbMinus'}">${d0.dir==='me'?'+':'−'}${zl(t)}</div><button type="button" class="dbAdd" data-gdir="${d0.dir}" data-gwho="${esc(d0.who)}" aria-label="Dopisz dług: ${esc(d0.who)}">➕</button></li>`+g.map(d=>card(d,1)).join('')}).join('');
  const byNew=(a,b)=>(b.created||0)-(a.created||0);
- const me=vis.filter(d=>!d.paid&&d.dir==='me').sort(byNew),ii=vis.filter(d=>!d.paid&&d.dir==='i').sort(byNew),done=vis.filter(d=>d.paid).sort(byNew);
- $('#dbL').innerHTML=(me.length?`<h2>Wiszą mi <small>${groups(me).length}</small></h2><ul>${grp(me)}</ul>`:'')
-  +(ii.length?`<h2>Ja wiszę <small>${groups(ii).length}</small></h2><ul>${grp(ii)}</ul>`:'')
-  +(!me.length&&!ii.length?'<p class="empty">Wszystko rozliczone. 🎉</p>':'')
-  +(done.length?`<details><summary>Rozliczone (${done.length})</summary><ul>${done.map(card).join('')}</ul></details>`:'');
+ const cur=vis.filter(d=>!d.paid).sort(byNew),done=vis.filter(d=>d.paid).sort(byNew);
+ $('#dbL').innerHTML=(cur.length?`<h2>${isMe?'Wiszą mi':'Ja wiszę'} <small>${groups(cur).length}</small></h2><ul>${grp(cur)}</ul>`:q?'':`<p class="empty">${isMe?'Nikt Ci teraz nic nie wisi.':'Nikomu teraz nic nie wisisz. 🎉'}</p>`)
+  +(done.length?`<details><summary>Rozliczone (${done.length})</summary><ul>${done.map(d=>card(d)).join('')}</ul></details>`:'');
 }
 $('#dbL').addEventListener('click',e=>{
  const ga=e.target.closest('.dbAdd');if(ga){dbAddFor(ga.dataset.gdir,ga.dataset.gwho);return}
@@ -3319,7 +3318,7 @@ $('#dbL').addEventListener('click',e=>{
  if(e.target.closest('[data-del]')){if(dbEdit===d.id)dbResetForm();delItem('debts',d,d.who+' '+zl(+d.amount||0));return}
  if(e.target.closest('[data-tog]')){d.paid=!d.paid;save('debts',d);renderAll();return}
  if(e.target.closest('[data-add]')){dbAddFor(d.dir,d.who);return}
- if(e.target.closest('[data-edit]')){dbEdit=d.id;dbSetDir(d.dir);$('#dbWho').value=d.who;$('#dbAmt').value=d.amount;$('#dbDesc').value=d.desc||'';
+ if(e.target.closest('[data-edit]')){dbEdit=d.id;dbSetDir(d.dir);renderDebts();$('#dbWho').value=d.who;$('#dbAmt').value=d.amount;$('#dbDesc').value=d.desc||'';
   $('#dbBtn').textContent='Zapisz zmiany';$('#dbCancel').hidden=false;$('#dbF').scrollIntoView({behavior:'smooth',block:'center'});$('#dbWho').focus()}
 });
 

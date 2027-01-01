@@ -3341,13 +3341,13 @@ function cnDeal(p){const b=cnBest(p);if(!b||p.bought)return null;if(b.op>b.p)ret
 function cnBest(p){return(p.offers||[]).slice().sort((a,b)=>cnTot(a)-cnTot(b))[0]||null}
 async function cnGet(q){const r=await fetch(API+'/promo?'+q);const j=await r.json().catch(()=>({}));if(!r.ok)throw j.error||'blad';return j}
 const cnSrch=name=>cnGet('ceny='+encodeURIComponent(name));
-async function cnStores(k,force,name){const c=cnSt[k];if(c&&!force)return c;const j=await cnGet('sklepy='+encodeURIComponent(k)+(name?'&q='+encodeURIComponent(name.slice(0,160)):'')+(force?'&f='+Date.now():''));const L=(Array.isArray(j.stores)?j.stores:[]).slice(0,10);if(j.k)L.k=j.k;return cnSt[k]=L}
+async function cnStores(k,force,name){const c=cnSt[k];if(c&&!force)return c;const j=await cnGet('sklepy='+encodeURIComponent(k)+(name?'&q='+encodeURIComponent(name.slice(0,160)):'')+(force?'&f='+Date.now():''));const L=(Array.isArray(j.stores)?j.stores:[]).slice(0,10);if(j.k)L.k=j.k;if(j.none)L.none=1;return cnSt[k]=L}
 const cnWatched=x=>data.prices.find(p=>(x.k&&p.k===x.k)||p.name.toLowerCase()===x.t.slice(0,120).toLowerCase());
 async function cnFetch(p,force){
  if(!API||cnBusy.has(p.id))return;cnBusy.add(p.id);renderCeny();
  try{let L=null;
   if(p.k){try{L=await cnStores(p.k,force,p.name);if(L.k&&L.length)p.k=L.k}catch(e){if(e==='limit'||e==='brak-klucza')throw e}}
-  if(!L||!L.length){const j=await cnSrch(p.name),x=(j.products||[])[0];
+  if(!L||(!L.length&&!L.none)){const j=await cnSrch(p.name),x=(j.products||[])[0];
    if(x&&x.k){try{L=await cnStores(x.k,force,x.t);p.k=x.k;if(!p.img)p.img=x.img||''}catch(e){if(e==='limit')throw e}}
    if(!L||!L.length)L=Array.isArray(j.offers)?j.offers:[]}
   cnErr='';const y=data.prices.find(q=>q.id===p.id);if(y){y.offers=L.slice(0,10);y.chk=Date.now();cnHist(y);if(p.k)y.k=p.k;if(p.img)y.img=p.img;saveBg('prices',y);gfSync(y)}

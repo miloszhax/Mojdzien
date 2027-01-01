@@ -562,7 +562,9 @@ export function pickStores(raw: unknown[]): Offer[] {
     if (!s || !(p > 0) || !/^https:\/\//.test(u)) continue;
     const det = (Array.isArray(o.details_and_offers) ? o.details_and_offers : []).filter((x) => typeof x === "string").join(" · ");
     const tags = (Array.isArray(o.tags) ? o.tags : []).filter((x) => typeof x === "string").join(" ");
-    if (isUsed({ source: s, title: det + " " + tags }) || /[\u3040-\u9fff\uac00-\ud7af]/.test(s)) continue;
+    // Kamil 2027-01-01 („Nigdzie nie ma jej w tych sklepach”): Google dopisuje „Asortyment niedostępny online”, a i tak podaje cenę
+    if (/niedostepn|wyprzedan|brak w magazynie|chwilowo brak|out of stock|sold out|unavailable/.test(fold(det + " " + tags))) continue;
+    if (isUsed({ source: s, title: (typeof o.title === "string" ? o.title : "") + " " + det + " " + tags }) || /[\u3040-\u9fff\uac00-\ud7af]/.test(s)) continue;
     const tot = typeof o.extracted_total === "number" && o.extracted_total >= p ? o.extracted_total : NaN;
     const d = Number.isFinite(tot) ? Math.round((tot - p) * 100) / 100 : parseDelivery(o.shipping) ?? parseDelivery(det) ?? parseDelivery(/dostaw|wysyl|wysył|shipping|delivery/i.test(tags) ? tags : "");
     const title = typeof o.title === "string" ? o.title : "";
@@ -699,11 +701,12 @@ async function sklepy(tok: string, full: string): Promise<Response> {
     // gdy oferta ma nazwę produktu (słowo modelu z nazwy), musi to być ten sam model i wariant
     const mw = fold(name).split(/[^a-z0-9]+/).filter((w, i, a) => /\d/.test(a[i + 1] || "") && /[a-z]{3,}/.test(w));
     mw.push(...strongCodes(name));
+    const multi = (t: string) => /^\s*\d+\s?x\s/i.test(t) && !/^\s*\d+\s?x\s/i.test(full); // „2x Zestaw…” to dwupak
     const named = (t: string) => mw.some((w) => fold(t).split(/[^a-z0-9]+/).includes(w));
-    let stores = wrongProduct ? [] : name ? pickStores(raw).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t))) : pickStores(raw);
+    let stores = wrongProduct ? [] : name ? pickStores(raw).filter((o) => !multi(o.t) && sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t))) : pickStores(raw);
     // Kamil 2027-01-01 („Nigdzie nie ma jej w tych sklepach”): liczą się oferty z adresem w sklepie. Gdy jest ich mało, szukamy
     // nazwy i bierzemy listę sklepów pełniejszego produktu Google; jego token wraca w polu k, więc jutro wystarczy jedno wyszukiwanie.
-    let better = "";
+    let better = "", failed = false;
     if (stores.length < 3 && name) {
       try {
         const j2 = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(name), 20_000)).j as {
@@ -717,21 +720,20 @@ async function sklepy(tok: string, full: string): Promise<Response> {
           const r3 = (await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(other.k!), 20_000)).j as { product_results?: { stores?: unknown[] } };
           const more = r3.product_results?.stores;
           if (Array.isArray(more)) {
-            const good = pickStores(more).filter((o) => sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t)));
+            const good = pickStores(more).filter((o) => !multi(o.t) && sameVariant(name, o.u) && !wireClash(full, o.t) && !codeClash(name, o.t) && (!named(o.t) || fits(o.t)));
             if (good.length > stores.length) better = other.k!;
             stores = mergeStores(good, stores);
           }
         }
-        // oferty bez adresu w sklepie (tylko karta Google) pokazujemy jedynie wtedy, gdy nie ma żadnej innej
-        if (!stores.length) stores = mergeStores([], extra.map(({ k: _k, img: _i, ...o }) => ({ ...o, img: "" })));
+        else if (!stores.length) stores = mergeStores([], extra.map(({ k: _k, img: _i, ...o }) => ({ ...o, img: "" })));
       } catch {
-        /* zostają sklepy z Google */
+        failed = true; // zostają sklepy z Google
       }
     }
     if (!stores.length && !j.product_results) return json({ error: "blad" }, 502);
     stores = (await addPageStock(stores)).filter((o) => !o.gone).map(shopLink);
     return Response.json(
-      { stores, ...(better ? { k: better } : {}), checked: Date.now() },
+      { stores, ...(better ? { k: better } : {}), ...(!stores.length && name && !failed ? { none: true } : {}), checked: Date.now() },
       { headers: { "Cache-Control": "public, s-maxage=43200, stale-while-revalidate=3600", "X-Robots-Tag": "noindex" } },
     );
   } catch {
@@ -740,19 +742,6 @@ async function sklepy(tok: string, full: string): Promise<Response> {
 }
 
 export async function GET(request: Request): Promise<Response> {
-  const dbg = new URL(request.url).searchParams.get("dbg");
-  if (dbg && process.env.VERCEL_ENV === "preview") {
-    const j = (await serp("engine=google_shopping&gl=pl&hl=pl&google_domain=google.pl&location=Poland&q=" + encodeURIComponent(dbg), 20_000)).j as any;
-    const L = j.shopping_results || [];
-    const it = L.find((x: any) => /neonet/i.test(x.source)) || L[0] || {};
-    const im = (await serp("engine=google_immersive_product&gl=pl&hl=pl&more_stores=true&page_token=" + encodeURIComponent(it.immersive_product_page_token || ""), 25_000)).j as any;
-    const pages = await Promise.all((im.product_results?.stores || []).slice(0, 8).map(async (o: any) => {
-      try { const r = await fetch(o.link, { signal: AbortSignal.timeout(7000), headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36", "Accept-Language": "pl-PL", Accept: "text/html" } }); const h = await r.text();
-        return { n: o.name, t: o.title, p: o.price, link: o.link, det: o.details_and_offers, st: r.status, url: r.url, title: /<title[^>]*>([^<]*)/i.exec(h)?.[1], av: [...h.matchAll(/"availability"[^,}]{0,80}/g)].slice(0, 5).map((m) => m[0]) };
-      } catch (e) { return { t: o.title, e: String(e) }; }
-    }));
-    return json({ all: L.slice(0, 15).map((x: any) => [x.title, x.source, x.price]), it: it.title, pt: im.product_results?.title, pages });
-  }
   const tok = new URL(request.url).searchParams.get("sklepy");
   if (tok !== null) {
     if (!tok || tok.length > 4000 || /[\s<>"]/.test(tok)) return json({ error: "zle-dane" }, 400);

@@ -170,7 +170,7 @@ export const setPrices = internalMutation({
       const i = next.findIndex((p: any) => p && String(p.id) === id);
       if (i < 0) { out.push(null); continue; }
       const old = best(next[i].offers);
-      const p = { ...next[i], chk: Date.now(), ...(offers && offers.length ? { offers: offers.slice(0, 10) } : {}), ...(k ? { k } : {}) };
+      const p = { ...next[i], chk: Date.now(), ...(offers ? { offers: offers.slice(0, 10) } : {}), ...(k ? { k } : {}) };
       // historia najniższej ceny, jeden wpis na dzień (do „Taniej niż zwykle”)
       const nb = best(p.offers);
       if (nb) {

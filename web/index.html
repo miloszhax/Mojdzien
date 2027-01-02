@@ -2831,7 +2831,7 @@ async function sfFix(id,hand){if(sfWork.has(id))return;const be=await szBackend(
   if(x.sale!=='sold'&&(hand||!x.web))found=await sfFind(be,id,c);if(hand)showToastPlain(found?'Wstawiono zdjęcie ze sklepu.':'Poprawiono zdjęcie. Nie znalazłem w sieci dokładnie tej rzeczy.')
  }catch(e){if(hand)showToastPlain(szErr(e));else throw e}finally{sfWork.delete(id);renderSzafa()}}
 let sfUpOn=false;
-async function sfUpgrade(){if(sfUpOn||!szBgOn()||$('#s-szafa').hidden||$('#szOn').hidden||szBusy)return;const todo=()=>data.wardrobe.find(x=>x.photo&&!sfWork.has(x.id)&&(x.ok>=3?!x.ir&&!sfTried.has('i'+x.id):!sfTried.has(x.id)));if(!todo())return;
+async function sfUpgrade(){if(sfUpOn||!szBgOn()||$('#s-szafa').hidden||$('#szOn').hidden||szBusy)return;const todo=()=>data.wardrobe.find(x=>x.photo&&!sfWork.has(x.id)&&(x.ok>=3?!x.raw&&!(x.ir>=2)&&!sfTried.has('i'+x.id):!sfTried.has(x.id)));if(!todo())return;
  sfUpOn=true;try{const be=await szBackend();if(!be||!be.locate)return;let x;while((x=todo())&&!$('#s-szafa').hidden){const ir=x.ok>=3;sfTried.add(ir?'i'+x.id:x.id);try{if(ir){sfWork.add(x.id);renderSzafa();try{await sfIron(x.id)}finally{sfWork.delete(x.id);renderSzafa()}}else await sfFix(x.id)}catch(e){console.warn('poprawa',e);if(e&&e.code==='rate_limited')break}}}finally{sfUpOn=false}}
 addEventListener('hashchange',()=>setTimeout(sfUpgrade,300));
 /* jedno zdjęcie → zapis, rozpoznanie, czyste zdjęcie każdej rzeczy; one = na zdjęciu jest jedna rzecz (skanowanie) */
@@ -2846,7 +2846,7 @@ async function sfAddPhoto(be,file,one,st){const raw=await szShrink(file);if(st)s
  return{items,err}}
 /* ---------- moje ciało, prasowanie i przymierzanie (Kamil 2027-01-02). Liczenie: bg/cialo/silnik.js w osobnym wątku ---------- */
 let cbWk=null,cbN=0;const cbP=new Map();
-function cbEng(op,o,tr){if(!cbWk){cbWk=new Worker('bg/cialo/silnik.js?v=1');const bad=()=>{cbWk=null;cbP.forEach(p=>p[1](new Error('silnik')));cbP.clear()};cbWk.onerror=bad;cbWk.onmessage=e=>{const p=cbP.get(e.data.id);cbP.delete(e.data.id);if(p)e.data.err?(console.warn('silnik',e.data.err),p[1](new Error(e.data.err))):p[0](e.data.r)}}
+function cbEng(op,o,tr){if(!cbWk){cbWk=new Worker('bg/cialo/silnik.js?v=2');const bad=()=>{cbWk=null;cbP.forEach(p=>p[1](new Error('silnik')));cbP.clear()};cbWk.onerror=bad;cbWk.onmessage=e=>{const p=cbP.get(e.data.id);cbP.delete(e.data.id);if(p)e.data.err?(console.warn('silnik',e.data.err),p[1](new Error(e.data.err))):p[0](e.data.r)}}
  return new Promise((ok,no)=>{const id=++cbN;cbP.set(id,[ok,no]);cbWk.postMessage({id,op,...o},tr||[])})}
 const sfRaw=x=>({...x,own:true,raw:true}),sfRnd=v=>Math.round(v*1e4)/1e4;
 /* punkty kroju zapisujemy jako ułamki zdjęcia */
@@ -2865,13 +2865,13 @@ async function sfGeom(x,D){const k=sfKey(x),p=sfPic(x);if(x.iron&&p.id===x.iron.
  return sfGeoSave(x,k,{kind,neck:g.neck||'',print:g.print||'',open:!!g.open,worn:!!g.worn,K:gmPack(K,D.im.width,D.im.height)})}
 function sfGeoSave(x,key,g){const y=sfGetW(x.id);if(y){y.gm={key,g};save('wardrobe',y)}return g}
 /* prasowanie własnego zdjęcia */
-async function sfIron(id){const x=sfGetW(id);if(!x||!x.photo)return false;const r=sfRaw(x),D=await sfData(r);if(!D)return false;const g=await sfGeom(r,D);if(!g.K||g.worn){sfPut(id,{ir:1});return false}
+async function sfIron(id){const x=sfGetW(id);if(!x||!x.photo)return false;if(x.ir===1&&!(x.gm&&x.gm.g&&x.gm.g.man))delete x.gm;const r=sfRaw(x),D=await sfData(r);if(!D)return false;const g=await sfGeom(r,D);if(!g.K||g.worn){sfPut(id,{ir:2});return false}
  const o=await cbEng('press',{img:sfImgD(D.im),K:gmUnpack(g.K,D.im.width,D.im.height),g:{neck:g.neck,print:g.print,open:g.open,color:(x.color||x.name||'')}}),c=document.createElement('canvas');c.width=o.img.width;c.height=o.img.height;c.getContext('2d').putImageData(new ImageData(o.img.data,o.img.width,o.img.height),0,0);
  // bez pustych brzegów: później zdjęcie i tak jest przycinane, a punkty kroju muszą do niego pasować
  const A=o.img.data,W=c.width,H=c.height;let x0=W,y0=H,x1=-1,y1=-1;for(let v=0;v<H;v++)for(let u=0;u<W;u++)if(A[(v*W+u)*4+3]>40){if(u<x0)x0=u;if(u>x1)x1=u;if(v<y0)y0=v;if(v>y1)y1=v}if(x1<0)return false;
  const cw=x1-x0+1,ch=y1-y0+1,t=document.createElement('canvas');t.width=cw;t.height=ch;t.getContext('2d').drawImage(c,-x0,-y0);for(const n in o.K)if(Array.isArray(o.K[n]))o.K[n]=[o.K[n][0]-x0,o.K[n][1]-y0];else if(n==='ct'||n==='cx')o.K[n]-=n==='ct'?y0:x0;
  const be=await szBackend();if(!be)return false;const up=await be.upload(await sfPng(t));const y=sfGetW(id);if(!y){be.del(String(up.id));return false}
- delete y.raw;sfPut(id,{iron:{id:String(up.id),url:String(up.url||''),g:{...g,K:gmPack(o.K,cw,ch)}},ir:1});return true}
+ delete y.raw;sfPut(id,{iron:{id:String(up.id),url:String(up.url||''),g:{...g,K:gmPack(o.K,cw,ch)}},ir:2});return true}
 /* ---- zdjęcia ciała: tylko w tym urządzeniu (IndexedDB), nigdy na serwerze ---- */
 const cbWho=()=>(webUser&&webUser.name)||'ja';
 function cbDb(mode,fn){return new Promise((ok,no)=>{const r=indexedDB.open('moj-dzien-cialo',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onerror=()=>no(r.error);r.onsuccess=()=>{const t=r.result.transaction('f',mode),q=fn(t.objectStore('f'));t.oncomplete=()=>{r.result.close();ok(q&&q.result)};t.onerror=()=>{r.result.close();no(t.error)}}})}

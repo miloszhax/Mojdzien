@@ -4,7 +4,7 @@ import { putReminders } from "./reminders";
 // Wpisy profilu leżą osobno dla każdej zakładki (tabela parts), a nie w jednym dużym dokumencie:
 // zmiana w Zakupach czyta i zapisuje tylko Zakupy. Tabela vers trzyma numer wersji każdej zakładki,
 // więc telefon obserwuje tylko ją i pobiera wyłącznie zakładki, które się zmieniły.
-export const KINDS = ["tasks", "shop", "habits", "codes", "logins", "dates", "debts", "films", "gifts", "wardrobe", "meals", "games", "recipes", "workouts", "prices", "routine", "fortnite"] as const;
+export const KINDS = ["tasks", "shop", "habits", "codes", "logins", "dates", "debts", "films", "gifts", "wardrobe", "meals", "games", "recipes", "workouts", "prices", "routine", "fortnite", "outfits"] as const;
 export type Kind = (typeof KINDS)[number];
 export type Vers = Record<string, number>;
 

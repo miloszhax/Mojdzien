@@ -3,7 +3,7 @@
  * przez Gemini (klucz GEMINI_API_KEY w Vercelu; opcjonalnie GEMINI_MODEL).
  *
  * GET                                        -> {ok} albo 503, gdy brak klucza
- * POST {action:"describe", image:"base64"}   -> {items:[{name,cat,color,style,season}]}
+ * POST {action:"describe", image:"base64"}   -> {items:[{name,brand,cat,color,style,season}]}
  * POST {action:"find", image?:"base64", name?}  -> {name, results:[{title,url,image,site}]} (zdjęcia produktu ze sklepów)
  * POST {action:"page", url}                  -> {title,url,image,site} ze strony produktu (og:image)
  * GET ?find=opis                            -> to samo bez zdjęcia (do sprawdzania)
@@ -131,7 +131,7 @@ export async function POST(request: Request): Promise<Response> {
         {
           text:
             "To zdjęcie z szafy. Wypisz każde widoczne ubranie, buty lub dodatek osobno (najwyżej 25). Pomiń tło, wieszaki i meble. " +
-            'Zwróć wyłącznie JSON: {"items":[{"name":"krótka nazwa po polsku z kolorem, np. granatowa bluza z kapturem","cat":"jedna z: ' +
+            'Zwróć wyłącznie JSON: {"items":[{"name":"krótka nazwa po polsku z kolorem, np. granatowa bluza z kapturem","brand":"marka tylko wtedy, gdy widać logo, napis albo metkę, inaczej pusty tekst","cat":"jedna z: ' +
             CATS.join(", ") +
             '","color":"główny kolor","style":"styl, np. sportowy, elegancki, casual","season":"np. lato, zima, cały rok"}]}. Jeśli nie ma ubrań, zwróć {"items":[]}.',
         },
@@ -139,7 +139,7 @@ export async function POST(request: Request): Promise<Response> {
       ])) as { items?: unknown[] };
       const items = (Array.isArray(v?.items) ? v.items : []).slice(0, 25).map((x) => {
         const o = (x || {}) as Record<string, unknown>;
-        return { name: s(o.name, 80) || "ubranie", cat: CATS.includes(String(o.cat)) ? String(o.cat) : "Dodatki", color: s(o.color, 40), style: s(o.style, 60), season: s(o.season, 40) };
+        return { name: s(o.name, 80) || "ubranie", brand: s(o.brand, 40), cat: CATS.includes(String(o.cat)) ? String(o.cat) : "Dodatki", color: s(o.color, 40), style: s(o.style, 60), season: s(o.season, 40) };
       });
       return json({ items });
     }

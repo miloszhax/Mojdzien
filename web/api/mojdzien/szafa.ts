@@ -151,8 +151,8 @@ async function points(img: string, name: string) {
           "kind: top (koszulka, bluza, koszula, kurtka, sukienka, kombinezon), bottom (spodnie, szorty), skirt (spódnica) albo other (buty, torby, czapki, dodatki). " +
           "Dla top: neckL i neckR = miejsca, gdzie kołnierz lub dekolt styka się ze szwem barku (najwyższe punkty barków); neckFront = najniższy punkt dekoltu z przodu na środku; shoulderL i shoulderR = koniec szwu barku, gdzie zaczyna się rękaw; armpitL i armpitR = pachy, gdzie spód rękawa styka się z bokiem tułowia; hemL i hemR = lewy i prawy dolny róg tułowia (nie rękawa); sleeveOutL, sleeveInL, sleeveOutR, sleeveInR = końce mankietów: Out to koniec zewnętrznej (górnej) krawędzi rękawa, In to koniec wewnętrznej (dolnej) krawędzi od strony tułowia. " +
           "Dla bottom: waistL, waistR = rogi pasa; crotch = krocze; legOutL, legInL, legInR, legOutR = zewnętrzne i wewnętrzne rogi końców nogawek. Dla skirt: waistL, waistR, hemL, hemR. " +
-          "sleeves: short, long albo none. worn: true, gdy na zdjęciu widać człowieka lub manekin w tej rzeczy. print: plain (jeden kolor, najwyżej małe logo), graphic (jednolite tło z dużym nadrukiem) albo pattern (kratka, paski, wzór na całości). hood: true, gdy jest kaptur. open: true, gdy rozpięta z przodu. " +
-          'Zwróć wyłącznie JSON: {"kind":"…","sleeves":"…","worn":false,"print":"…","hood":false,"open":false,"points":{"nazwa":[y,x],…}}.',
+          "sleeves: short, long albo none. worn: true, gdy na zdjęciu widać człowieka lub manekin w tej rzeczy. print: plain (jeden kolor, najwyżej małe logo), graphic (jednolite tło z dużym nadrukiem) albo pattern (kratka, paski, wzór na całości). hood: true, gdy jest kaptur. open: true, gdy rozpięta z przodu. neck: crew (okrągły dekolt bez kołnierza), v (dekolt w szpic), polo, shirt (kołnierz koszulowy), hood, high (golf, stójka) albo other. " +
+          'Zwróć wyłącznie JSON: {"kind":"…","sleeves":"…","worn":false,"print":"…","hood":false,"open":false,"neck":"…","points":{"nazwa":[y,x],…}}.',
       },
       { inline_data: { mime_type: "image/jpeg", data: img } },
     ],
@@ -165,7 +165,7 @@ async function points(img: string, name: string) {
     const q = o.points?.[k];
     if (Array.isArray(q) && q.length === 2 && q.every((n: unknown) => typeof n === "number" && n >= 0 && n <= 1000)) p[k] = [q[1], q[0]];
   }
-  return { kind, sleeves: ["short", "long", "none"].includes(o.sleeves) ? o.sleeves : "", worn: o.worn === true, print: ["plain", "graphic", "pattern"].includes(o.print) ? o.print : "", hood: o.hood === true, open: o.open === true, p };
+  return { kind, sleeves: ["short", "long", "none"].includes(o.sleeves) ? o.sleeves : "", worn: o.worn === true, print: ["plain", "graphic", "pattern"].includes(o.print) ? o.print : "", hood: o.hood === true, open: o.open === true, neck: ["crew", "v", "polo", "shirt", "hood", "high"].includes(o.neck) ? o.neck : "", p };
 }
 /* ---------- Wymiary z tabeli rozmiarów ---------- */
 const CM: Record<string, [number, number]> = { chest: [20, 110], len: [25, 190], sh: [20, 90], sleeve: [4, 100], hem: [20, 130], waist: [20, 90], hip: [25, 110], rise: [12, 55], inseam: [3, 110], thigh: [12, 60], cuff: [6, 60] };

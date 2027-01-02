@@ -298,7 +298,7 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 /* przepisy */
 .prOwn{margin:8px 0}.prOwn summary{cursor:pointer;color:var(--soft);font-size:14px}.prOwn textarea{margin-top:8px;width:100%;box-sizing:border-box}
 .prGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin:8px 0 18px}
-.prC{position:relative;background:var(--card);border-radius:16px;overflow:hidden;cursor:pointer;border:0;padding:0;text-align:left;color:var(--ink);font:inherit;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.prC{position:relative;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;background:var(--card);border-radius:16px;overflow:hidden;cursor:pointer;border:0;padding:0;text-align:left;color:var(--ink);font:inherit;box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .prC .ph,.prBig{display:grid;place-items:center;width:100%;aspect-ratio:4/3;object-fit:cover;font-size:52px;background:linear-gradient(135deg,color-mix(in srgb,var(--pen) 22%,var(--paper)),color-mix(in srgb,#ffb36b 30%,var(--paper)))}
 .prC .n{padding:8px 10px 10px;font-weight:600;line-height:1.25}.prC .n small{display:block;font-weight:400;color:var(--soft);font-size:12.5px;margin-top:2px}
 .prC:hover{transform:translateY(-2px)}.prC{transition:transform .15s}
@@ -314,6 +314,9 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 .prOpt .d{color:var(--soft);font-size:14px;margin:6px 0 0}.prOpt .prBtns{margin:10px 0 0}.prOpt .more{margin-top:10px;font-size:14.5px}.prOpt .more h3{font-size:15px;margin:10px 0 4px}
 .prBtns{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
 /* przepisy z serwisów */
+.prTh{flex:none;width:92px;height:92px;object-fit:cover;border-radius:12px;background:var(--line)}.prOpt .h:has(.prTh){align-items:flex-start}
+.prCr{display:block;font-size:12px;line-height:1.35;color:var(--soft);margin-top:6px;overflow-wrap:anywhere}.prCr a{color:inherit}
+.prPg{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;line-height:1.4}
 .prGo2{display:flex;align-items:center;justify-content:center;min-height:48px;box-sizing:border-box;padding:10px 16px;border-radius:12px;background:var(--pen);color:var(--card);font-weight:700;font-size:16.5px;text-decoration:none;text-align:center;margin:10px 0 0}
 .prSite{font-size:13px;color:var(--soft)}.prRate{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:4px;font-size:15px}.prOpt .prRate b{display:inline;font-size:inherit;color:var(--ink)}.prRate span{color:var(--soft)}.prSort{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.prSort .chip{min-height:40px}.prSi{margin-top:10px}.prSi .prMeta{margin:0 0 8px}.prSi .prMeta span{border:1px solid var(--line)}
 #s-przepisy .prIng li.g{display:block;border:0;background:none;box-shadow:none;margin:0;min-height:0;padding:12px 2px 4px;font-weight:700;color:var(--pen)}
@@ -3202,8 +3205,8 @@ function renderPrSites(){
  if(S.busy){box.innerHTML='<div class="szSt">Szukam w serwisach z przepisami…</div>';return}
  if(!S.list.length){box.innerHTML=`<div class="szSt">${S.err?'Nie udało się przeszukać serwisów z przepisami. Spróbuj jeszcze raz.':'W serwisach nie ma przepisu na „'+esc(S.q)+'”.'}</div>`;return}
  const L=prSorted(S.list),vis=S.all?L:L.slice(0,PR_SHOW),fulls=L.some(x=>x.full);
- box.innerHTML=`<h2>Z serwisów: ${esc(S.q)} <small>${S.list.length}</small></h2><div class="prSort" role="group" aria-label="Sortowanie">${PR_SORT.map(([k,l])=>`<button type="button" class="chip" data-prso="${k}" aria-pressed="${prSort===k}">${l}</button>`).join('')}</div>`+vis.map((x,k)=>{const r=x.open&&!x.busy?x.r:null,saved=data.recipes.some(y=>y.src&&y.src.url===x.url);
-  return`${fulls&&!x.full&&(!k||vis[k-1].full)?'<h2>Podobne przepisy</h2>':''}<div class="prOpt" data-k="${S.list.indexOf(x)}"><div class="h"><div class="t"><b>${esc(x.title)}</b><small class="prSite">${esc(x.site)}</small><div class="prRate">${prRate(x)}</div></div></div>${prSteps(x.url,x.site)}
+ box.innerHTML=`<h2>Z serwisów: ${esc(S.q)} <small>${S.list.length}</small></h2><div class="prSort" role="group" aria-label="Sortowanie">${PR_SORT.map(([k,l])=>`<button type="button" class="chip" data-prso="${k}" aria-pressed="${prSort===k}">${l}</button>`).join('')}</div>`+vis.map((x,k)=>{const r=x.open&&!x.busy?x.r:null,ft=prFoto(x.title,x.url),saved=data.recipes.some(y=>y.src&&y.src.url===x.url);
+  return`${fulls&&!x.full&&(!k||vis[k-1].full)?'<h2>Podobne przepisy</h2>':''}<div class="prOpt" data-k="${S.list.indexOf(x)}"><div class="h">${ft?`<img class="prTh" src="${esc(ft.src)}" alt="" loading="lazy">`:''}<div class="t"><b>${esc(x.title)}</b><small class="prSite">${esc(x.site)}</small><div class="prRate">${prRate(x)}</div></div></div>${ft?prCred(ft):''}${prSteps(x.url,x.site)}
   ${r?`<div class="prSi"><div class="prMeta">${prInfo(r)}</div>${r.ingredients.length?`<ul class="prIng">${prIngs(r.ingredients,i=>`<li>${esc(i.item)}${i.amount?`<b>${esc(i.amount)}</b>`:''}</li>`)}</ul>`:'<p class="lbl">Składników nie udało się odczytać. Są na stronie przepisu.</p>'}</div>`:x.err?`<p class="lbl">${esc(x.err)}</p>`:''}
   <div class="prBtns">${r?'':`<button type="button" data-prsi ${x.busy?'disabled':''}>${x.busy?'Wczytuję…':'🧾 Składniki'}</button>`}${r&&r.ingredients.length?'<button type="button" data-prsb>🛒 Dodaj do Zakupów</button>':''}<button type="button" data-prss ${saved||x.busy?'disabled':''}>${saved?'✓ Zapisany':'💾 Zapisz'}</button></div></div>`}).join('')
   +(S.list.length>vis.length?`<div class="prBtns"><button type="button" data-prsm>Pokaż więcej (${S.list.length-vis.length})</button></div>`:'')
@@ -3247,9 +3250,9 @@ $('#prF').addEventListener('submit',async e=>{
 });
 function renderPrRes(){
  const box=$('#prRes');if(!prFound||!prFound.list.length){box.innerHTML='';return}
- box.innerHTML=`<h2>Propozycje AI: ${esc(prFound.q)} <small>${prFound.list.length}</small></h2>`+prFound.list.map(r=>{const saved=data.recipes.some(x=>x.fromQ===prFound.q&&x.name===r.name);
-  return`<div class="prOpt" data-k="${r.k}"><div class="h"><div class="e" aria-hidden="true">${esc(r.emoji||'🍽️')}</div><div class="t"><b>${esc(r.name)}</b><small>${[r.time?flTime(r.time):'',r.servings?r.servings+' porc.':'',r.macro?r.macro.kcal+' kcal/porc.':'',r.ingredients.length+' składników'].filter(Boolean).join(' · ')}</small></div></div>
-  ${r.desc?`<p class="d">${esc(r.desc)}</p>`:''}${prMacro(r)}
+ box.innerHTML=`<h2>Propozycje AI: ${esc(prFound.q)} <small>${prFound.list.length}</small></h2>`+prFound.list.map(r=>{const saved=data.recipes.some(x=>x.fromQ===prFound.q&&x.name===r.name),ft=prFoto(r.name);
+  return`<div class="prOpt" data-k="${r.k}"><div class="h">${ft?`<img class="prTh" src="${esc(ft.src)}" alt="" loading="lazy">`:`<div class="e" aria-hidden="true">${esc(r.emoji||'🍽️')}</div>`}<div class="t"><b>${esc(r.name)}</b><small>${[r.time?flTime(r.time):'',r.servings?r.servings+' porc.':'',r.macro?r.macro.kcal+' kcal/porc.':'',r.ingredients.length+' składników'].filter(Boolean).join(' · ')}</small></div></div>
+  ${ft?prCred(ft):''}${r.desc?`<p class="d">${esc(r.desc)}</p>`:''}${prMacro(r)}
   <details class="more"><summary>Pokaż składniki i kroki</summary><h3>Składniki</h3><ul>${r.ingredients.map(i=>`<li>${esc(i.item)}${i.amount?' · '+esc(i.amount):''}</li>`).join('')}</ul><h3>Przygotowanie</h3><ol>${r.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></details>
   <div class="prBtns"><button type="button" class="primary" data-prsave ${saved?'disabled':''}>${saved?'✓ Zapisany':'💾 Zapisz'}</button></div></div>`}).join('')+`<div class="prBtns"><button type="button" data-prclose>Zamknij propozycje</button></div>`;
 }
@@ -3279,9 +3282,23 @@ $('#prq').addEventListener('input',()=>renderPrzepisy());
 function prMacro(r,open){const m=r.macro;if(!m||!m.kcal)return'';
  return`<details class="prMac"${open?' open':''}><summary>📊 Wartości odżywcze (1 porcja)</summary><div class="prMacG">${JD_K.map(([k,l,u])=>`<div><b>${Math.round(m[k]||0)}</b><small>${u==='kcal'?'kcal':u+' '+l.toLowerCase()}</small></div>`).join('')}</div>
  <p class="lbl">Szacunek z ilości składników${r.servings?`, przepis na ${r.servings} porc.`:''}.</p>${open===undefined?'':`<button type="button" class="chip" data-prmeal>🥗 Dodaj porcję do Jedzenia (dziś)</button>`}</details>`}
-function prPic(r,big){const u=szUrl(r);return u?`<img class="${big?'prBig':'ph'}" src="${esc(u)}" alt="">`:`<div class="${big?'prBig':'ph'}" aria-hidden="true">${esc(r.emoji||'🍽️')}</div>`}
+/* darmowe zdjęcia poglądowe (Wikimedia Commons) z /dania: spis.json = {d:[{k:["sernik malina"],f:["plik"]}],f:{plik:{a:autor,l:licencja,lu,u:strona zdjęcia}}} */
+let prDan=null,prDanQ=null;
+function prDanLoad(){if(prDan||prDanQ||!WEB||!API)return;prDanQ=fetch('/dania/spis.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{prDan=j;j.d.forEach(x=>x.w=x.k.map(prWords));renderPrzepisy();renderPrRes();renderPrSites()}).catch(()=>{setTimeout(()=>prDanQ=null,60000)})}
+addEventListener('hashchange',()=>{if(location.hash==='#przepisy')prDanLoad()});
+const PR_PRE=new Set(['z','ze','w','we','na','do','od','po','bez','dla','i','pod']);
+function prWords(t){return String(t||'').toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(Boolean).map(w=>w.length>6?w.replace(/ami$/,''):w)}
+function prSame(a,b){let n=0;while(n<a.length&&n<b.length&&a[n]===b[n])n++;return n>=3&&n>=Math.max(a.length,b.length)-2}
+/* danie musi być główną częścią nazwy (przed „z”, „na”…), a reszta słów klucza gdziekolwiek; bez pewnego dopasowania nie ma zdjęcia */
+function prFoto(name,seed){if(!prDan)return null;const W=prWords(name),c=W.findIndex((w,i)=>i&&PR_PRE.has(w)),H=c<0?W:W.slice(0,c);let b=null;
+ prDan.d.forEach(x=>x.w.forEach(k=>{const p=H.findIndex(w=>!PR_PRE.has(w)&&prSame(w,k[0]));if(p<0||!k.slice(1).every(q=>W.some(w=>prSame(w,q))))return;if(!b||p<b.p||p===b.p&&k.length>b.n)b={p,n:k.length,f:x.f}}));
+ if(!b||!b.f.length)return null;let h=0;for(const ch of String(seed||name))h=(h*31+ch.charCodeAt(0))>>>0;const id=b.f[h%b.f.length],m=prDan.f[id];return m?{src:'/dania/'+id+'.jpg',...m}:null}
+function prCred(f){const l=(u,t)=>/^https:\/\//.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`:esc(t);return`<small class="prCr">Zdjęcie poglądowe: ${l(f.u,f.a)}, ${l(f.lu,f.l)}</small>`}
+function prPic(r,big){const u=szUrl(r);if(u)return`<img class="${big?'prBig':'ph'}" src="${esc(u)}" alt="">`;const f=prFoto(r.name,r.id);
+ if(f)return`<img class="${big?'prBig':'ph'}" src="${esc(f.src)}" alt=""${big?'':' loading="lazy"'}>${big?prCred(f):'<span class="prPg">poglądowe</span>'}`;
+ return`<div class="${big?'prBig':'ph'}" aria-hidden="true">${esc(r.emoji||'🍽️')}</div>`}
 function renderPrzepisy(){
- if(!$('#prL'))return;const R=data.recipes,q=$('#prq').value.trim().toLowerCase();
+ if(!$('#prL'))return;if(location.hash==='#przepisy')prDanLoad();const R=data.recipes,q=$('#prq').value.trim().toLowerCase();
  const cur=prOpen&&R.find(r=>r.id===prOpen);if(!cur)prOpen=null;
  const hid=!!cur||pfOn;$('#pfF').hidden=!pfOn;$('#prL').hidden=hid;$('#prRes').hidden=hid;$('#prSites').hidden=hid;if(prSit)renderPrSites();$('#prTools').hidden=hid||!R.length;$('#prF').hidden=hid;$('#prD').hidden=!cur||pfOn;
  $('#pfNew').textContent=pfHas(pfDraft)?'✍️ Dokończ swój przepis':'➕ Stwórz własny przepis';if(pfOn)return;

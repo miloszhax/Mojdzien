@@ -107,24 +107,29 @@ async function findProduct(image: string, name: string) {
 
 /* ---------- Gdzie jest rzecz na zdjęciu (do wycinania i prostowania) ---------- */
 const GEO =
-  '"box":[ymin,xmin,ymax,xmax],"top":[y,x],"bottom":[y,x],"pts":[[y,x],[y,x],[y,x],[y,x]]';
+  '"box":[ymin,xmin,ymax,xmax],"top":[y,x],"bottom":[y,x],"pts":[[y1,x1],[y2,x2],[y3,x3],[y4,x4]]';
 const GEO_TXT =
   "Współrzędne to liczby całkowite 0–1000 względem wysokości i szerokości zdjęcia. box = ciasna ramka wokół całej rzeczy (z rękawami i nogawkami, bez dłoni, podłogi i innych ubrań). " +
   "top = środek GÓRNEJ krawędzi rzeczy tak, jak się ją nosi (dekolt lub kołnierz, pas spodni, czubek czapki, uchwyt torby), bottom = środek jej DOLNEJ krawędzi (dół koszulki, końce nogawek, podeszwa), także gdy rzecz leży krzywo, bokiem albo do góry nogami. " +
   "pts = 4 punkty leżące na materiale tej rzeczy, w różnych miejscach, nie na tle ani na dłoni.";
 type Geo = { box: number[]; top: number[] | null; bottom: number[] | null; pts: number[][] };
 function geo(o: Record<string, unknown>): Geo | null {
-  const nums = (v: unknown, n: number) => (Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && x >= 0 && x <= 1000) ? (v as number[]) : null);
-  const box = nums(o.box, 4);
+  // model czasem podaje punkt jako {"y":…,"x":…} albo ramkę w polu box_2d
+  const nums = (v: unknown, n: number): number[] | null => {
+    const q = v && typeof v === "object" && !Array.isArray(v) && n === 2 ? [(v as any).y, (v as any).x] : Array.isArray(v) && v.length === 1 && Array.isArray(v[0]) ? v[0] : v;
+    return Array.isArray(q) && q.length === n && q.every((x) => typeof x === "number" && x >= 0 && x <= 1000) ? (q as number[]) : null;
+  };
+  const box = nums(o.box ?? o.box_2d, 4);
   if (!box || box[2] - box[0] < 20 || box[3] - box[1] < 20) return null;
   const pts = (Array.isArray(o.pts) ? o.pts : []).map((p) => nums(p, 2)).filter((p): p is number[] => !!p && p[0] >= box[0] && p[0] <= box[2] && p[1] >= box[1] && p[1] <= box[3]).slice(0, 5);
   return { box, top: nums(o.top, 2), bottom: nums(o.bottom, 2), pts };
 }
-async function locate(img: string, name: string): Promise<Geo | null> {
+async function locate(img: string, name: string, raw?: unknown[]): Promise<Geo | null> {
   const v = (await ask([
     { text: `Znajdź na zdjęciu tę rzecz: "${name.replace(/"/g, "'") || "główne ubranie, but albo dodatek"}". Jeśli opis nie pasuje idealnie, weź główną rzecz na zdjęciu. ${GEO_TXT} Zwróć wyłącznie JSON: {${GEO}}.` },
     { inline_data: { mime_type: "image/jpeg", data: img } },
   ])) as Record<string, unknown>;
+  raw?.push(v);
   return geo((Array.isArray(v) ? v[0] : v) || {});
 }
 
@@ -156,7 +161,7 @@ async function webPhoto(image: string, name: string, brand: string) {
   if (!r.ok) throw { status: 502 };
   const seen = new Set<string>();
   const all: (Match & { price: boolean })[] = (Array.isArray(r.j.visual_matches) ? r.j.visual_matches : [])
-    .map((m: any) => ({ title: s(m.title, 140), url: s(m.link, 800), site: s(m.source, 60), image: s(m.image, 1200), thumb: s(m.thumbnail, 1200), price: !!m.price }))
+    .map((m: any) => ({ title: s(m.title, 140), url: s(m.link, 800), site: s(m.source, 60), image: s(m.image, 1200).replace(/^http:/, "https:"), thumb: s(m.thumbnail, 1200), price: !!m.price }))
     .filter((m: Match) => okUrl(m.url) && okUrl(m.thumb) && !/instagram|facebook|pinterest|tiktok|youtube/i.test(m.url) && !seen.has(m.url) && !!seen.add(m.url));
   const top = all.sort((a, b) => Number(b.price) - Number(a.price)).slice(0, 8);
   const alts = top.map(({ price: _p, ...m }) => m);
@@ -190,9 +195,11 @@ export async function GET(req: Request): Promise<Response> {
     const p = await picture(proba);
     if (!p) return json({ error: "brak-zdjecia" }, 404);
     const nm = new URL(req.url).searchParams.get("nazwa") || "";
-    const g = await locate(p.data, nm).catch((e) => String(e?.status || e));
+    const raw: unknown[] = [];
+    const g = await locate(p.data, nm, raw).catch((e) => String(e?.status || e));
+    if (new URL(req.url).searchParams.get("web") === "0") return json({ raw, g });
     const w = await webPhoto(proba, nm, "").catch((e) => ({ error: String(e?.status || e) }) as any);
-    return json({ klucze: serpKeys().length, g, w: { ...w, data: String(w.data || "").length } });
+    return json({ klucze: serpKeys().length, raw, g, w: { ...w, data: String(w.data || "").length } });
   }
   const q = (new URL(req.url).searchParams.get("find") || "").trim().slice(0, 120);
   if (!q) return json({ ok: true });

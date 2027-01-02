@@ -6,7 +6,8 @@
  * POST {action:"describe", image:"base64"}   -> {items:[{name,brand,cat,color,style,season}]}
  * POST {action:"find", image?:"base64", name?}  -> {name, results:[{title,url,image,site}]} (zdjęcia produktu ze sklepów)
  * POST {action:"page", url}                  -> {title,url,image,site} ze strony produktu (og:image)
- * POST {action:"locate", image, name}        -> {box,top,bottom,pts} (gdzie na zdjęciu jest ta rzecz, 0–1000)
+ * POST {action:"locate", image, name}        -> {geo:{box,pts}} (gdzie na zdjęciu jest ta rzecz, 0–1000)
+ * POST {action:"upright", image, n, name}     -> {pick} (który z n obróconych podglądów pokazuje rzecz prosto)
  * POST {action:"web", image:"https://…", name, brand} -> {same, data, mime, title, url, site, alts:[…]} (ta sama rzecz w sklepach: Google Lens przez SerpApi)
  * POST {action:"img", url}                   -> {data, mime} (zdjęcie produktu, żeby telefon mógł wyciąć tło)
  * GET ?find=opis                            -> to samo bez zdjęcia (do sprawdzania)
@@ -107,12 +108,11 @@ async function findProduct(image: string, name: string) {
 
 /* ---------- Gdzie jest rzecz na zdjęciu (do wycinania i prostowania) ---------- */
 const GEO =
-  '"box":[ymin,xmin,ymax,xmax],"top":[y,x],"bottom":[y,x],"pts":[[y1,x1],[y2,x2],[y3,x3],[y4,x4]]';
+  '"box":[ymin,xmin,ymax,xmax],"pts":[[y1,x1],[y2,x2],[y3,x3],[y4,x4]]';
 const GEO_TXT =
   "Współrzędne to liczby całkowite 0–1000 względem wysokości i szerokości zdjęcia. box = ciasna ramka wokół całej rzeczy (z rękawami i nogawkami, bez dłoni, podłogi i innych ubrań). " +
-  "top = środek GÓRNEJ krawędzi rzeczy tak, jak się ją nosi (dekolt lub kołnierz, pas spodni, czubek czapki, uchwyt torby), bottom = środek jej DOLNEJ krawędzi (dół koszulki, końce nogawek, podeszwa), także gdy rzecz leży krzywo, bokiem albo do góry nogami. " +
   "pts = 4 punkty leżące na materiale tej rzeczy, w różnych miejscach, nie na tle ani na dłoni.";
-type Geo = { box: number[]; top: number[] | null; bottom: number[] | null; pts: number[][] };
+type Geo = { box: number[]; pts: number[][] };
 function geo(o: Record<string, unknown>): Geo | null {
   // model czasem podaje punkt jako {"y":…,"x":…} albo ramkę w polu box_2d
   const nums = (v: unknown, n: number): number[] | null => {
@@ -122,7 +122,7 @@ function geo(o: Record<string, unknown>): Geo | null {
   const box = nums(o.box ?? o.box_2d, 4);
   if (!box || box[2] - box[0] < 20 || box[3] - box[1] < 20) return null;
   const pts = (Array.isArray(o.pts) ? o.pts : []).map((p) => nums(p, 2)).filter((p): p is number[] => !!p && p[0] >= box[0] && p[0] <= box[2] && p[1] >= box[1] && p[1] <= box[3]).slice(0, 5);
-  return { box, top: nums(o.top, 2), bottom: nums(o.bottom, 2), pts };
+  return { box, pts };
 }
 async function locate(img: string, name: string, raw?: unknown[]): Promise<Geo | null> {
   const v = (await ask([
@@ -245,6 +245,22 @@ export async function POST(request: Request): Promise<Response> {
       const img = typeof body.image === "string" ? body.image.replace(/^data:image\/\w+;base64,/, "") : "";
       if (!img || !/^[A-Za-z0-9+/=]+$/.test(img)) return json({ error: "zle-dane" }, 400);
       return json({ geo: await locate(img, s(body.name, 120)) });
+    }
+    if (body.action === "upright") {
+      const img = typeof body.image === "string" ? body.image : "";
+      const n = Math.min(12, Math.max(1, Number(body.n) || 1));
+      if (!img || !/^[A-Za-z0-9+/=]+$/.test(img)) return json({ error: "zle-dane" }, 400);
+      const v = (await ask([
+        {
+          text:
+            `To ta sama rzecz (${s(body.name, 120).replace(/"/g, "'") || "ubranie"}) pokazana ${n} razy w różnych obrotach, w polach z czerwonymi numerami 1–${n}. ` +
+            "Wskaż pole, w którym rzecz jest ustawiona prosto, tak jak na zdjęciu w sklepie: koszulka, bluza, kurtka i sukienka mają dekolt lub kołnierz na górze, rękawy po lewej i prawej, a dół poziomo na dole; spodnie i spódnica mają pas na górze; buty stoją na podeszwie; torba ma uchwyt na górze; napisy i logo nie są do góry nogami. " +
+            'Zwróć wyłącznie JSON: {"pick":numer}.',
+        },
+        { inline_data: { mime_type: "image/jpeg", data: img } },
+      ])) as { pick?: unknown };
+      const pick = Math.round(Number(v?.pick));
+      return json({ pick: pick >= 1 && pick <= n ? pick : 0 });
     }
     if (body.action === "web") {
       if (!serpKeys().length) return json({ error: "brak-klucza" }, 503);

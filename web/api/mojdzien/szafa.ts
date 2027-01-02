@@ -8,6 +8,8 @@
  * POST {action:"page", url}                  -> {title,url,image,site} ze strony produktu (og:image)
  * POST {action:"locate", image, name}        -> {geo:{box,pts}} (gdzie na zdjęciu jest ta rzecz, 0–1000)
  * POST {action:"upright", image, n, name}     -> {pick} (który z n obróconych podglądów pokazuje rzecz prosto)
+ * POST {action:"points", image, name}        -> {points:{kind,sleeves,worn,print,p:{neckL:[x,y]…}}} (punkty kroju na wyciętym ubraniu, 0–1000)
+ * POST {action:"sizes", image, name, size}   -> {size, cm:{…}} (wymiary z tabeli rozmiarów na zdjęciu)
  * POST {action:"web", image:"https://…", name, brand} -> {same, data, mime, title, url, site, alts:[…]} (ta sama rzecz w sklepach: Google Lens przez SerpApi)
  * POST {action:"img", url}                   -> {data, mime} (zdjęcie produktu, żeby telefon mógł wyciąć tło)
  * GET ?find=opis                            -> to samo bez zdjęcia (do sprawdzania)
@@ -133,6 +135,62 @@ async function locate(img: string, name: string, raw?: unknown[]): Promise<Geo |
   return geo((Array.isArray(v) ? v[0] : v) || {});
 }
 
+/* ---------- Punkty kroju: na nich opiera się prasowanie i przymierzanie ---------- */
+const PTS: Record<string, string[]> = {
+  top: ["neckL", "neckR", "neckFront", "shoulderL", "shoulderR", "armpitL", "armpitR", "hemL", "hemR", "sleeveOutL", "sleeveInL", "sleeveOutR", "sleeveInR"],
+  bottom: ["waistL", "waistR", "crotch", "legOutL", "legInL", "legInR", "legOutR"],
+  skirt: ["waistL", "waistR", "hemL", "hemR"],
+};
+async function points(img: string, name: string) {
+  const v = (await ask(
+    [
+      {
+        text:
+          `Na zdjęciu jest jedna rzecz wycięta na białym tle (${name.replace(/"/g, "'") || "ubranie"}), ustawiona prosto. Podaj punkty kroju. L = lewa strona ZDJĘCIA, R = prawa strona ZDJĘCIA. ` +
+          "Współrzędne [y,x] to liczby całkowite 0–1000 względem wysokości i szerokości zdjęcia. Punkty mają leżeć dokładnie na krawędzi materiału; gdy materiał jest pognieciony albo naciągnięty, wskaż, gdzie ten punkt kroju naprawdę jest. " +
+          "kind: top (koszulka, bluza, koszula, kurtka, sukienka, kombinezon), bottom (spodnie, szorty), skirt (spódnica) albo other (buty, torby, czapki, dodatki). " +
+          "Dla top: neckL i neckR = miejsca, gdzie kołnierz lub dekolt styka się ze szwem barku (najwyższe punkty barków); neckFront = najniższy punkt dekoltu z przodu na środku; shoulderL i shoulderR = koniec szwu barku, gdzie zaczyna się rękaw; armpitL i armpitR = pachy, gdzie spód rękawa styka się z bokiem tułowia; hemL i hemR = lewy i prawy dolny róg tułowia (nie rękawa); sleeveOutL, sleeveInL, sleeveOutR, sleeveInR = końce mankietów: Out to koniec zewnętrznej (górnej) krawędzi rękawa, In to koniec wewnętrznej (dolnej) krawędzi od strony tułowia. " +
+          "Dla bottom: waistL, waistR = rogi pasa; crotch = krocze; legOutL, legInL, legInR, legOutR = zewnętrzne i wewnętrzne rogi końców nogawek. Dla skirt: waistL, waistR, hemL, hemR. " +
+          "sleeves: short, long albo none. worn: true, gdy na zdjęciu widać człowieka lub manekin w tej rzeczy. print: plain (jeden kolor, najwyżej małe logo), graphic (jednolite tło z dużym nadrukiem) albo pattern (kratka, paski, wzór na całości). hood: true, gdy jest kaptur. open: true, gdy rozpięta z przodu. " +
+          'Zwróć wyłącznie JSON: {"kind":"…","sleeves":"…","worn":false,"print":"…","hood":false,"open":false,"points":{"nazwa":[y,x],…}}.',
+      },
+      { inline_data: { mime_type: "image/jpeg", data: img } },
+    ],
+    "low",
+  )) as Record<string, any>;
+  const o = (Array.isArray(v) ? v[0] : v) || {};
+  const kind = ["top", "bottom", "skirt"].includes(o.kind) ? String(o.kind) : "other";
+  const p: Record<string, number[]> = {};
+  for (const k of PTS[kind] || []) {
+    const q = o.points?.[k];
+    if (Array.isArray(q) && q.length === 2 && q.every((n: unknown) => typeof n === "number" && n >= 0 && n <= 1000)) p[k] = [q[1], q[0]];
+  }
+  return { kind, sleeves: ["short", "long", "none"].includes(o.sleeves) ? o.sleeves : "", worn: o.worn === true, print: ["plain", "graphic", "pattern"].includes(o.print) ? o.print : "", hood: o.hood === true, open: o.open === true, p };
+}
+/* ---------- Wymiary z tabeli rozmiarów ---------- */
+const CM: Record<string, [number, number]> = { chest: [20, 110], len: [25, 190], sh: [20, 90], sleeve: [4, 100], hem: [20, 130], waist: [20, 90], hip: [25, 110], rise: [12, 55], inseam: [3, 110], thigh: [12, 60], cuff: [6, 60] };
+async function sizes(img: string, name: string, size: string) {
+  const v = (await ask(
+    [
+      {
+        text:
+          `Na zdjęciu jest tabela rozmiarów albo opis z wymiarami ubrania (${name.replace(/"/g, "'") || "ubranie"}). Odczytaj wymiary SAMEGO UBRANIA w centymetrach dla rozmiaru "${size.replace(/"/g, "'") || "jedynego podanego"}". Cale przelicz na centymetry. ` +
+          "Szerokości podaj na płasko (pół obwodu): jeśli tabela podaje obwód ubrania, podziel przez 2. Jeśli tabela podaje wymiary CIAŁA, a nie ubrania, ustaw body na true. Niczego nie zgaduj: czego nie ma w tabeli, tego nie podawaj. " +
+          "Pola: chest = szerokość pod pachami, len = długość całkowita, sh = szerokość w ramionach, sleeve = długość rękawa od szwu barku, hem = szerokość dołu, waist = szerokość w pasie, hip = szerokość w biodrach, rise = stan od krocza do pasa z przodu, inseam = długość nogawki po wewnętrznej stronie, thigh = szerokość uda, cuff = szerokość dołu nogawki. " +
+          'Zwróć wyłącznie JSON: {"size":"odczytany rozmiar","body":false,"cm":{"chest":52.5}}. Gdy na zdjęciu nie ma tabeli lub tego rozmiaru, zwróć puste cm.',
+      },
+      { inline_data: { mime_type: "image/jpeg", data: img } },
+    ],
+    "low",
+  )) as Record<string, any>;
+  const cm: Record<string, number> = {};
+  for (const [k, [a, b]] of Object.entries(CM)) {
+    const n = Number(v?.cm?.[k]);
+    if (Number.isFinite(n) && n >= a && n <= b) cm[k] = Math.round(n * 10) / 10;
+  }
+  return { size: s(v?.size, 20), body: v?.body === true, cm };
+}
+
 /* ---------- Ta sama rzecz w internecie: Google Lens (SerpApi), potem Gemini sprawdza, czy to na pewno ona ---------- */
 function okUrl(u: string): boolean {
   try {
@@ -245,6 +303,11 @@ export async function POST(request: Request): Promise<Response> {
       const img = typeof body.image === "string" ? body.image.replace(/^data:image\/\w+;base64,/, "") : "";
       if (!img || !/^[A-Za-z0-9+/=]+$/.test(img)) return json({ error: "zle-dane" }, 400);
       return json({ geo: await locate(img, s(body.name, 120)) });
+    }
+    if (body.action === "points" || body.action === "sizes") {
+      const img = typeof body.image === "string" ? body.image : "";
+      if (!img || !/^[A-Za-z0-9+/=]+$/.test(img)) return json({ error: "zle-dane" }, 400);
+      return json(body.action === "points" ? { points: await points(img, s(body.name, 120)) } : await sizes(img, s(body.name, 120), s(body.size, 20)));
     }
     if (body.action === "upright") {
       const img = typeof body.image === "string" ? body.image : "";

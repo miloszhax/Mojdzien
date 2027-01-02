@@ -30,7 +30,7 @@ async function model(k: string): Promise<string> {
 
 /** Pyta Gemini i zwraca odpowiedź jako JSON. parts: [{text}] i/lub [{inline_data:{mime_type,data}}].
  *  Gdy model jest przeciążony (503/500), ponawia raz, a potem próbuje lżejszego modelu. */
-export async function askGemini(parts: unknown[]): Promise<unknown> {
+export async function askGemini(parts: unknown[], think: "minimal" | "low" | "medium" = "minimal"): Promise<unknown> {
   const k = geminiKey();
   const main = await model(k);
   // flash-lite odpowiada w kilka sekund; pełny flash bywa bardzo wolny (nawet minuty), więc jest zapasem
@@ -48,7 +48,7 @@ export async function askGemini(parts: unknown[]): Promise<unknown> {
         body: JSON.stringify({
           contents: [{ role: "user", parts }],
           // szybko: bez długiego „myślenia” (Gemini 3: thinkingLevel; starsze modele odrzucają to pole, wtedy ponów bez niego)
-          generationConfig: { responseMimeType: "application/json", temperature: 0.4, ...(fast && !noFast ? { thinkingConfig: { thinkingLevel: "minimal" } } : {}) },
+          generationConfig: { responseMimeType: "application/json", temperature: 0.4, ...(fast && !noFast ? { thinkingConfig: { thinkingLevel: think } } : {}) },
         }),
         signal: AbortSignal.timeout(25000),
       });

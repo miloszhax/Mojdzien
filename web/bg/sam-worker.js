@@ -58,7 +58,9 @@ async function run(d) {
     batched_point_labels: new ort.Tensor("float32", new Float32Array([2, 3, ...P.map(() => 1)]), [1, 1, n]),
     orig_im_size: new ort.Tensor("int64", new BigInt64Array([BigInt(h), BigInt(w)]), [2]),
   });
-  const iou = o.iou_predictions.data, M = o.output_masks.data; let b = 0; for (let i = 1; i < iou.length; i++) if (iou[i] > iou[b]) b = i;
+  const iou = o.iou_predictions.data, M = o.output_masks.data; // z trzech masek: ta, która zawiera najwięcej wskazanych punktów, a przy remisie najpewniejsza
+  const sc = (i) => iou[i] + P.reduce((a, [x, y]) => a + (M[i * N + Math.min(h - 1, y | 0) * w + Math.min(w - 1, x | 0)] > 0 ? 1 : 0), 0);
+  let b = 0; for (let i = 1; i < iou.length; i++) if (sc(i) > sc(b)) b = i;
   return clean(M.subarray(b * N, (b + 1) * N), w, h, d.box);
 }
 let chain = Promise.resolve();

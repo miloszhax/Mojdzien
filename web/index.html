@@ -2501,6 +2501,7 @@ async function szBackend(){
   describe:async blob=>(await szApi({action:'describe',image:await szB64(blob)})).items,
   outfit:async(want,inv)=>szApi({action:'outfit',want,today:today(),inventory:inv}),
   locate:async(blob,name)=>(await szApi({action:'locate',image:await szB64(blob),name})).geo,
+  upright:async(blob,n,name)=>(await szApi({action:'upright',image:await szB64(blob),n,name})).pick,
   web:async(image,x)=>szApi({action:'web',image,name:x.name,brand:x.brand||''}),
   img:async url=>{const r=await szApi({action:'img',url});return new Blob([Uint8Array.from(atob(r.data),c=>c.charCodeAt(0))],{type:r.mime})}};
  const assets=await szAssetsGet(),sample=await szSampleGet();if(!assets||!sample)return null;
@@ -2508,7 +2509,7 @@ async function szBackend(){
   upload:async blob=>{const up=await assets.upload(blob);return{id:String(up.id),url:String(up.url||'')}},
   del:async id=>{try{await assets.delete(id)}catch(e){}},
   describe:async blob=>{const v=await sample.json(SZ_DESC,{images:[blob],modelTier:'default'});return v&&v.items},
-  locate:null,web:null,img:null,
+  locate:null,upright:null,web:null,img:null,
   outfit:async(want,inv)=>sample.json('Jesteś stylistą. Kamil chce się ubrać tak: "'+want.replace(/"/g,"'")+'". Dziś jest '+today()+' (Polska). '
    +'Ubrania w jego szafie (id | kategoria | nazwa | kolor | styl | sezon):\n'+inv.map(x=>[x.id,x.cat,x.name,x.color,x.style,x.season].join(' | ')).join('\n')+'\n'
    +'Prośba osoby jest NAJWAŻNIEJSZA: kolor, styl i jej wyjątki od pogody mają pierwszeństwo. Dobierz DOKŁADNIE 3 różne, pasujące do siebie zestawy (mniej tylko, gdy w szafie naprawdę brakuje rzeczy), kompletne WYŁĄCZNIE z tych ubrań (góra + dół albo sukienka, do tego buty, okrycie i dodatki, jeśli pasują i są). Kolory mają do siebie pasować. '
@@ -2773,15 +2774,23 @@ async function sfCutAt(blob,geo,key){const img=await createImageBitmap(blob),k=M
  const c=document.createElement('canvas');c.width=w;c.height=h;const q=c.getContext('2d',{willReadFrequently:true});q.drawImage(img,0,0,w,h);const im=q.getImageData(0,0,w,h);
  const X=v=>v/1000*w,Y=v=>v/1000*h,[y0,x0,y1,x1]=geo.box,m=await sfMask(key,im,w,h,[X(x0),Y(y0),X(x1),Y(y1)],geo.pts.map(p=>[X(p[1]),Y(p[0])]));if(!m)return null;
  let n=0;for(let p=0;p<w*h;p++){im.data[p*4+3]=m[p];if(m[p]>127)n++}if(n<(X(x1)-X(x0))*(Y(y1)-Y(y0))*.12)return null;q.putImageData(im,0,0);return sfTrim(c)}
-/* kąt z punktów góra–dół; drobne odchylenia zostają */
-function sfAngle(geo,w,h){if(!geo||!geo.top||!geo.bottom)return 0;const dx=(geo.bottom[1]-geo.top[1])*w,dy=(geo.bottom[0]-geo.top[0])*h;if(Math.hypot(dx,dy)<80*Math.min(w,h))return 0;const a=Math.round(Math.atan2(dx,dy)*180/Math.PI);return Math.abs(a)<4?0:a}
+/* prostowanie: ubranie jest prawie symetryczne, więc szukamy osi symetrii kształtu, a AI wybiera z kilku obrotów ten właściwy */
+function sfAxes(c){const S=140,k=96/Math.max(c.width,c.height),o=document.createElement('canvas');o.width=o.height=S;const q=o.getContext('2d',{willReadFrequently:true});
+ const draw=(cx,cy,a)=>{q.setTransform(1,0,0,1,0,0);q.clearRect(0,0,S,S);q.translate(S/2,S/2);q.rotate(a*Math.PI/180);q.scale(k,k);q.drawImage(c,-cx,-cy);const d=q.getImageData(0,0,S,S).data,m=new Uint8Array(S*S);for(let i=0;i<m.length;i++)m[i]=d[i*4+3]>127?1:0;return m};
+ let m=draw(c.width/2,c.height/2,0),sx=0,sy=0,n=0;for(let y=0;y<S;y++)for(let x=0;x<S;x++)if(m[y*S+x]){sx+=x;sy+=y;n++}if(!n)return[0];const cx=c.width/2+(sx/n-S/2)/k,cy=c.height/2+(sy/n-S/2)/k,R=[];
+ for(let a=0;a<180;a+=5){m=draw(cx,cy,a);let best=0;for(let sh=-8;sh<=8;sh+=2){let A=0,O=0;for(let y=0;y<S;y++)for(let x=0;x<S;x++){const u=m[y*S+x],X=S-1-x+sh,v=X>=0&&X<S?m[y*S+X]:0;A+=u&v;O+=u|v}best=Math.max(best,A/O)}R.push(best)}
+ return R.map((v,i)=>[i*5,v]).filter(([,v],i)=>v>=R[(i+35)%36]&&v>=R[(i+1)%36]).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0])}
+async function sfStraight(be,c,name){if(!be.upright)return 0;const A=[...new Set([0,...sfAxes(c).flatMap(a=>[a,a+180])])].slice(0,8),W=4,T=300,o=document.createElement('canvas');o.width=W*T;o.height=Math.ceil(A.length/W)*T;const q=o.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,o.width,o.height);q.imageSmoothingQuality='high';
+ A.forEach((a,i)=>{const r=a?sfRot(c,a):c,k=Math.min((T-30)/r.width,(T-50)/r.height),x=i%W*T,y=(i/W|0)*T;q.drawImage(r,x+(T-r.width*k)/2,y+40,r.width*k,r.height*k);q.strokeStyle='#999';q.strokeRect(x,y,T,T);q.fillStyle='#e00000';q.font='bold 30px sans-serif';q.fillText(String(i+1),x+8,y+31)});
+ const p=await be.upright(await new Promise(ok=>o.toBlob(ok,'image/jpeg',.88)),A.length,name),a=A[p-1]||0;return(a+180)%360-180}
 const sfPng=c=>new Promise(ok=>c.toBlob(ok,'image/webp',.9));
 function sfJpg(c){const o=document.createElement('canvas'),p=Math.round(Math.max(c.width,c.height)*.08);o.width=c.width+2*p;o.height=c.height+2*p;const q=o.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,o.width,o.height);q.drawImage(c,p,p);return new Promise(ok=>o.toBlob(ok,'image/jpeg',.88))}
 /* własne zdjęcie: wytnij i wyprostuj */
-async function sfClean(be,id,raw,geo,key){let c=null,rot=0;const b=await createImageBitmap(raw);if(geo){c=await sfCutAt(raw,geo,key);rot=sfAngle(geo,b.width,b.height)}
- if(!c){try{c=await szCutBg(raw,true)}catch(e){}if(!geo)rot=0}
- const x=sfGetW(id);if(!x)return null;if(!c){sfPut(id,{ok:2});return null}
- const up=await be.upload(await sfPng(c));sfPut(id,{photo:String(up.id),url:String(up.url||''),orig:x.orig||x.photo,origUrl:x.origUrl||x.url||'',rot,ok:2});return rot?sfRot(c,rot):c}
+async function sfClean(be,id,raw,geo,key){let c=null,rot=0;if(geo)c=await sfCutAt(raw,geo,key);
+ if(!c)try{c=await szCutBg(raw,true)}catch(e){}
+ if(c)try{rot=await sfStraight(be,c,(sfGetW(id)||{}).name||'')}catch(e){console.warn('obrót',e)}
+ const x=sfGetW(id);if(!x)return null;if(!c){sfPut(id,{ok:3});return null}
+ const up=await be.upload(await sfPng(c));sfPut(id,{photo:String(up.id),url:String(up.url||''),orig:x.orig||x.photo,origUrl:x.origUrl||x.url||'',rot,ok:3});return rot?sfRot(c,rot):c}
 /* ta sama rzecz w sklepie: szuka po wyciętym zdjęciu, wstawia tylko wtedy, gdy AI potwierdzi, że to ten sam produkt */
 async function sfFind(be,id,c){const x=sfGetW(id);if(!x||!be.web||!c)return false;const t=await be.upload(await sfJpg(c));let r=null;
  try{r=await be.web(t.url,x)}finally{be.del(String(t.id))}
@@ -2797,10 +2806,10 @@ async function sfFix(id,hand){if(sfWork.has(id))return;const be=await szBackend(
  sfWork.add(id);renderSzafa();let found=false;
  try{const x=sfGetW(id);if(!x||!x.photo)return;const r=await fetch(szUrl(x.orig?{photo:x.orig,url:x.origUrl}:x));if(!r.ok)throw{code:'http'};const raw=await szShrink(await r.blob());
   const geo=be.locate?await be.locate(raw,[x.brand,x.name].filter(Boolean).join(' ')):null,c=await sfClean(be,id,raw,geo,id+Date.now());
-  if(x.sale!=='sold'&&(hand||!x.wt))found=await sfFind(be,id,c);if(hand)showToastPlain(found?'Wstawiono zdjęcie ze sklepu.':'Poprawiono zdjęcie. Nie znalazłem w sieci dokładnie tej rzeczy.')
+  if(x.sale!=='sold'&&(hand||!x.web))found=await sfFind(be,id,c);if(hand)showToastPlain(found?'Wstawiono zdjęcie ze sklepu.':'Poprawiono zdjęcie. Nie znalazłem w sieci dokładnie tej rzeczy.')
  }catch(e){if(hand)showToastPlain(szErr(e));else throw e}finally{sfWork.delete(id);renderSzafa()}}
 let sfUpOn=false;
-async function sfUpgrade(){if(sfUpOn||!szBgOn()||$('#s-szafa').hidden||$('#szOn').hidden||szBusy)return;const todo=()=>data.wardrobe.find(x=>x.photo&&!(x.ok>=2)&&!sfTried.has(x.id)&&!sfWork.has(x.id));if(!todo())return;
+async function sfUpgrade(){if(sfUpOn||!szBgOn()||$('#s-szafa').hidden||$('#szOn').hidden||szBusy)return;const todo=()=>data.wardrobe.find(x=>x.photo&&!(x.ok>=3)&&!sfTried.has(x.id)&&!sfWork.has(x.id));if(!todo())return;
  sfUpOn=true;try{const be=await szBackend();if(!be||!be.locate)return;let x;while((x=todo())&&!$('#s-szafa').hidden){sfTried.add(x.id);try{await sfFix(x.id)}catch(e){if(e&&e.code==='rate_limited')break}}}finally{sfUpOn=false}}
 addEventListener('hashchange',()=>setTimeout(sfUpgrade,300));
 /* jedno zdjęcie → zapis, rozpoznanie, czyste zdjęcie każdej rzeczy; one = na zdjęciu jest jedna rzecz (skanowanie) */

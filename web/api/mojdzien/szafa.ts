@@ -6,12 +6,16 @@
  * POST {action:"describe", image:"base64"}   -> {items:[{name,brand,cat,color,style,season}]}
  * POST {action:"find", image?:"base64", name?}  -> {name, results:[{title,url,image,site}]} (zdjęcia produktu ze sklepów)
  * POST {action:"page", url}                  -> {title,url,image,site} ze strony produktu (og:image)
+ * POST {action:"locate", image, name}        -> {box,top,bottom,pts} (gdzie na zdjęciu jest ta rzecz, 0–1000)
+ * POST {action:"web", image:"https://…", name, brand} -> {same, data, mime, title, url, site, alts:[…]} (ta sama rzecz w sklepach: Google Lens przez SerpApi)
+ * POST {action:"img", url}                   -> {data, mime} (zdjęcie produktu, żeby telefon mógł wyciąć tło)
  * GET ?find=opis                            -> to samo bez zdjęcia (do sprawdzania)
  * POST {action:"outfit", want, today, inventory:[{id,cat,name,color,style,season}]}
  *                                            -> {outfits:[{title,items,why}], missing}
  */
 
 import { askGemini, askGeminiSearch, geminiKey } from "../../lib/gemini";
+import { serp, serpKeys } from "../../lib/serp";
 
 const CATS = ["Góra", "Dół", "Sukienka / kombinezon", "Okrycie", "Buty", "Dodatki"];
 function json(body: unknown, status = 200): Response {
@@ -101,8 +105,95 @@ async function findProduct(image: string, name: string) {
   return { name: s(v.name, 120), query: s(v.name, 120) || name, exact: v.exact === true, results };
 }
 
+/* ---------- Gdzie jest rzecz na zdjęciu (do wycinania i prostowania) ---------- */
+const GEO =
+  '"box":[ymin,xmin,ymax,xmax],"top":[y,x],"bottom":[y,x],"pts":[[y,x],[y,x],[y,x],[y,x]]';
+const GEO_TXT =
+  "Współrzędne to liczby całkowite 0–1000 względem wysokości i szerokości zdjęcia. box = ciasna ramka wokół całej rzeczy (z rękawami i nogawkami, bez dłoni, podłogi i innych ubrań). " +
+  "top = środek GÓRNEJ krawędzi rzeczy tak, jak się ją nosi (dekolt lub kołnierz, pas spodni, czubek czapki, uchwyt torby), bottom = środek jej DOLNEJ krawędzi (dół koszulki, końce nogawek, podeszwa), także gdy rzecz leży krzywo, bokiem albo do góry nogami. " +
+  "pts = 4 punkty leżące na materiale tej rzeczy, w różnych miejscach, nie na tle ani na dłoni.";
+type Geo = { box: number[]; top: number[] | null; bottom: number[] | null; pts: number[][] };
+function geo(o: Record<string, unknown>): Geo | null {
+  const nums = (v: unknown, n: number) => (Array.isArray(v) && v.length === n && v.every((x) => typeof x === "number" && x >= 0 && x <= 1000) ? (v as number[]) : null);
+  const box = nums(o.box, 4);
+  if (!box || box[2] - box[0] < 20 || box[3] - box[1] < 20) return null;
+  const pts = (Array.isArray(o.pts) ? o.pts : []).map((p) => nums(p, 2)).filter((p): p is number[] => !!p && p[0] >= box[0] && p[0] <= box[2] && p[1] >= box[1] && p[1] <= box[3]).slice(0, 5);
+  return { box, top: nums(o.top, 2), bottom: nums(o.bottom, 2), pts };
+}
+async function locate(img: string, name: string): Promise<Geo | null> {
+  const v = (await ask([
+    { text: `Znajdź na zdjęciu tę rzecz: "${name.replace(/"/g, "'") || "główne ubranie, but albo dodatek"}". Jeśli opis nie pasuje idealnie, weź główną rzecz na zdjęciu. ${GEO_TXT} Zwróć wyłącznie JSON: {${GEO}}.` },
+    { inline_data: { mime_type: "image/jpeg", data: img } },
+  ])) as Record<string, unknown>;
+  return geo((Array.isArray(v) ? v[0] : v) || {});
+}
+
+/* ---------- Ta sama rzecz w internecie: Google Lens (SerpApi), potem Gemini sprawdza, czy to na pewno ona ---------- */
+function okUrl(u: string): boolean {
+  try {
+    const x = new URL(u);
+    return x.protocol === "https:" && x.hostname.includes(".") && !/^[\d.]+$|^\[|(^|\.)(localhost|local|internal)$/i.test(x.hostname);
+  } catch {
+    return false;
+  }
+}
+async function picture(u: string, max = 2_800_000): Promise<{ data: string; mime: string } | null> {
+  if (!okUrl(u)) return null;
+  try {
+    const r = await fetch(u, { headers: { "User-Agent": UA, Accept: "image/jpeg,image/png,image/webp,image/*;q=0.8" }, signal: AbortSignal.timeout(8000) });
+    const mime = (r.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!r.ok || !/^image\/(jpeg|png|webp|avif)$/.test(mime) || Number(r.headers.get("content-length") || 0) > max) return null;
+    const b = Buffer.from(await r.arrayBuffer());
+    return b.length > 1500 && b.length <= max ? { data: b.toString("base64"), mime } : null;
+  } catch {
+    return null;
+  }
+}
+type Match = { title: string; url: string; site: string; image: string; thumb: string };
+async function webPhoto(image: string, name: string, brand: string) {
+  const r = await serp("engine=google_lens&hl=pl&country=pl&url=" + encodeURIComponent(image), 30000);
+  if (r.limit) throw { status: 429 };
+  if (!r.ok) throw { status: 502 };
+  const seen = new Set<string>();
+  const all: (Match & { price: boolean })[] = (Array.isArray(r.j.visual_matches) ? r.j.visual_matches : [])
+    .map((m: any) => ({ title: s(m.title, 140), url: s(m.link, 800), site: s(m.source, 60), image: s(m.image, 1200), thumb: s(m.thumbnail, 1200), price: !!m.price }))
+    .filter((m: Match) => okUrl(m.url) && okUrl(m.thumb) && !/instagram|facebook|pinterest|tiktok|youtube/i.test(m.url) && !seen.has(m.url) && !!seen.add(m.url));
+  const top = all.sort((a, b) => Number(b.price) - Number(a.price)).slice(0, 8);
+  const alts = top.map(({ price: _p, ...m }) => m);
+  if (!top.length) return { same: false, alts };
+  const [mine, ...thumbs] = await Promise.all([picture(image), ...top.map((m) => picture(m.thumb, 400_000))]);
+  const cand = top.map((m, i) => ({ m, p: thumbs[i] })).filter((c) => c.p);
+  if (!mine || !cand.length) return { same: false, alts };
+  const parts: unknown[] = [
+    {
+      text:
+        `Zdjęcie 0 to ubranie użytkownika (${[brand, name].filter(Boolean).join(" ").replace(/"/g, "'")}). Dalej są zdjęcia ${cand.length} produktów ze sklepów. ` +
+        "Wskaż ten, który jest TYM SAMYM produktem: ta sama marka i logo w tym samym miejscu, ten sam kolor, krój, wzór i długość rękawów. Kolor na zdjęciu 0 może być lekko zmieniony przez światło. Gdy pasuje kilka, wybierz zdjęcie samego ubrania z przodu, bez człowieka, na jednolitym tle. " +
+        'Jeśli żaden nie jest tym samym produktem (inne logo, inny kolor, inny krój), zwróć pick 0. Zwróć wyłącznie JSON: {"pick":numer albo 0}.',
+    },
+    { text: "Zdjęcie 0:" },
+    { inline_data: { mime_type: mine.mime, data: mine.data } },
+  ];
+  cand.forEach((c, i) => parts.push({ text: `Produkt ${i + 1}: ${c.m.title}` }, { inline_data: { mime_type: c.p!.mime, data: c.p!.data } }));
+  const v = (await ask(parts)) as { pick?: unknown };
+  const c = cand[Number(v?.pick) - 1];
+  if (!c) return { same: false, alts };
+  const full = (c.m.image && (await picture(c.m.image))) || c.p!;
+  return { same: true, title: c.m.title, url: c.m.url, site: c.m.site, ...full, alts };
+}
+
 export async function GET(req: Request): Promise<Response> {
   if (!key()) return json({ error: "brak-klucza" }, 503);
+  // tylko na podglądzie (nie na prawdziwej stronie): sprawdzenie całej drogi na zdjęciu z adresu
+  const proba = new URL(req.url).searchParams.get("proba") || "";
+  if (proba && process.env.VERCEL_ENV === "preview") {
+    const p = await picture(proba);
+    if (!p) return json({ error: "brak-zdjecia" }, 404);
+    const nm = new URL(req.url).searchParams.get("nazwa") || "";
+    const g = await locate(p.data, nm).catch((e) => String(e?.status || e));
+    const w = await webPhoto(proba, nm, "").catch((e) => ({ error: String(e?.status || e) }) as any);
+    return json({ klucze: serpKeys().length, g, w: { ...w, data: String(w.data || "").length } });
+  }
   const q = (new URL(req.url).searchParams.get("find") || "").trim().slice(0, 120);
   if (!q) return json({ ok: true });
   try {
@@ -133,15 +224,31 @@ export async function POST(request: Request): Promise<Response> {
             "To zdjęcie z szafy. Wypisz każde widoczne ubranie, buty lub dodatek osobno (najwyżej 25). Pomiń tło, wieszaki i meble. " +
             'Zwróć wyłącznie JSON: {"items":[{"name":"krótka nazwa po polsku z kolorem, np. granatowa bluza z kapturem","brand":"marka tylko wtedy, gdy widać logo, napis albo metkę, inaczej pusty tekst","cat":"jedna z: ' +
             CATS.join(", ") +
-            '","color":"główny kolor","style":"styl, np. sportowy, elegancki, casual","season":"np. lato, zima, cały rok"}]}. Jeśli nie ma ubrań, zwróć {"items":[]}.',
+            '","color":"główny kolor","style":"styl, np. sportowy, elegancki, casual","season":"np. lato, zima, cały rok",' + GEO + "}]}. " + GEO_TXT + ' Jeśli nie ma ubrań, zwróć {"items":[]}.',
         },
         { inline_data: { mime_type: "image/jpeg", data: img } },
       ])) as { items?: unknown[] };
       const items = (Array.isArray(v?.items) ? v.items : []).slice(0, 25).map((x) => {
         const o = (x || {}) as Record<string, unknown>;
-        return { name: s(o.name, 80) || "ubranie", brand: s(o.brand, 40), cat: CATS.includes(String(o.cat)) ? String(o.cat) : "Dodatki", color: s(o.color, 40), style: s(o.style, 60), season: s(o.season, 40) };
+        return { name: s(o.name, 80) || "ubranie", brand: s(o.brand, 40), cat: CATS.includes(String(o.cat)) ? String(o.cat) : "Dodatki", color: s(o.color, 40), style: s(o.style, 60), season: s(o.season, 40), geo: geo(o) };
       });
       return json({ items });
+    }
+    if (body.action === "locate") {
+      const img = typeof body.image === "string" ? body.image.replace(/^data:image\/\w+;base64,/, "") : "";
+      if (!img || !/^[A-Za-z0-9+/=]+$/.test(img)) return json({ error: "zle-dane" }, 400);
+      return json({ geo: await locate(img, s(body.name, 120)) });
+    }
+    if (body.action === "web") {
+      if (!serpKeys().length) return json({ error: "brak-klucza" }, 503);
+      const url = s(body.image, 800);
+      // tylko zdjęcia z bazy aplikacji, żeby nikt nie zużywał limitu na obce adresy
+      if (!okUrl(url) || !/\.convex\.cloud$/.test(new URL(url).hostname)) return json({ error: "zly-link" }, 400);
+      return json(await webPhoto(url, s(body.name, 120), s(body.brand, 40)));
+    }
+    if (body.action === "img") {
+      const p = await picture(s(body.url, 1200));
+      return p ? json(p) : json({ error: "brak-zdjecia" }, 404);
     }
     if (body.action === "find") {
       const img = typeof body.image === "string" ? body.image.replace(/^data:image\/\w+;base64,/, "") : "";
